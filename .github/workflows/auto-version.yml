@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  PROJECT_NAME: "R-Type"
+  PROJECT_NAME: "AreA"
 
 concurrency:
   group: auto-version
