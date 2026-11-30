@@ -1,40 +1,34 @@
-# Technology selection: back-end
+# Back-end
 
-Status: decided · Scope: the application server (business logic, hooks, OAuth2/OIDC, OpenAPI).
-
-## Need
-
-One server that owns all business rules, serves an OpenAPI description tested against the implementation in CI, runs hooks without any client open, and stores third-party tokens safely.
+Scope: application server (business logic, hooks, OAuth2/OIDC, OpenAPI).
 
 ## Criteria
 
-| # | Criterion | Why it matters here |
+| # | Criterion | Why |
 | --- | --- | --- |
-| C1 | OpenAPI contract | A failing test must catch contract drift |
-| C2 | Security building blocks | OIDC/OAuth2, rate limiting, encryption of tokens |
-| C3 | Background work | Hooks must run with nobody connected |
-| C4 | Team experience | Four weeks to an MVP |
-| C5 | Testability | Tests in CI on every contribution |
+| C1 | OpenAPI contract | A test must catch contract drift in CI |
+| C2 | Security | OIDC/OAuth2, rate limiting, token encryption |
+| C3 | Background work | Hooks run with nobody connected |
+| C4 | Team experience | Four weeks to the MVP |
+| C5 | Testability | Tests on every contribution |
 
-## Comparison (3 languages)
+## Comparison
 
-| Option | C1 OpenAPI | C2 Security | C3 Background work | C4 Experience | C5 Testing |
+| Option | C1 OpenAPI | C2 Security | C3 Background | C4 Experience | C5 Tests |
 | --- | --- | --- | --- | --- | --- |
-| **C# / ASP.NET Core 10 (minimal API)** | Built-in OpenAPI generation; contract test possible in CI | OIDC/OAuth2 client, rate limiter and `AesGcm` encryption are part of the platform | Hosted services; Hangfire or Quartz.NET for scheduling | C# already used by the team | xUnit and `WebApplicationFactory` for in-memory API tests |
-| TypeScript / Fastify | Good OpenAPI plugin (schema-first) | Good, but OIDC, rate limit and crypto come from separate packages to monitor | BullMQ or similar, needs Redis | One language for front and back | Vitest/Jest, fine |
-| Go | Contract-first with generated code, very clean | Very good standard library crypto; OIDC via libraries | Goroutines are easy; scheduling libraries are thinner | None | Built-in `testing`, fast |
+| **C# / ASP.NET Core 10** | Built-in generation | OIDC, rate limiter, `AesGcm` built in | Hosted services, Hangfire/Quartz | Team knows C# | xUnit, `WebApplicationFactory` |
+| TypeScript / Fastify | Good plugin | Separate packages to maintain | BullMQ, needs Redis | Same language as front | Vitest/Jest |
+| Go | Contract-first, generated code | Strong crypto, OIDC via libraries | Goroutines easy, thin schedulers | None | Built-in, fast |
 
 ## Evidence
 
-- Not available yet. There is no server code in the repository, so the verdict above comes from reading the documentation, not from a spike.
-- Planned spike (1 day, before the MVP): one endpoint exposed through OpenAPI, plus one test that fails when the response shape changes.
+No server code yet. Planned spike: one endpoint in OpenAPI and a test that fails when the response shape changes.
 
 ## Decision
 
-**ASP.NET Core 10 (minimal API).** Everything we need for security and background work is inside the platform, and the team already knows C#.
+**ASP.NET Core 10 (minimal API):** security and background work are in the platform, and the team knows C#.
 
-## Consequences and risks
+## Risks
 
-- Tied to the .NET ecosystem and container images.
-- Full-stack frameworks are discouraged by the brief: we use minimal APIs only, with no server-rendered pages.
-- If the spike shows OpenAPI generation is too limited, fallback is schema-first with TypeScript/Fastify.
+- No server-rendered pages: minimal APIs only (full-stack frameworks are discouraged by the brief).
+- If OpenAPI generation is too limited, fallback: TypeScript/Fastify.
