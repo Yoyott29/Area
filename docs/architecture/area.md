@@ -7,10 +7,10 @@ Stack (decided): ASP.NET Core 10 minimal API (C#), PostgreSQL, Svelte 5 web clie
 
 Companion files:
 
-- [`examples/mvp-bug-triage.json`](examples/mvp-bug-triage.json): the MVP workflow, as stored.
-- [`examples/final-bug-triage-4-reactions.json`](examples/final-bug-triage-4-reactions.json): a workflow with 4 reaction nodes on one path (final defense requirement).
-- [`examples/workflow.schema.json`](examples/workflow.schema.json): JSON Schema of a workflow definition (both examples validate against it).
-- [`examples/about.json`](examples/about.json): catalogue generated from the node registry.
+- [`explorations/area-format/mvp-bug-triage.json`](../../explorations/area-format/mvp-bug-triage.json): the MVP workflow, as stored.
+- [`explorations/area-format/final-bug-triage-4-reactions.json`](../../explorations/area-format/final-bug-triage-4-reactions.json): a workflow with 4 reaction nodes on one path (final defense requirement).
+- [`explorations/area-format/workflow.schema.json`](../../explorations/area-format/workflow.schema.json): JSON Schema of a workflow definition (both examples validate against it).
+- [`explorations/area-format/about.json`](../../explorations/area-format/about.json): catalogue generated from the node registry.
 - Architecture Decision Records (ADRs): [`decision-records/`](decision-records/README.md).
 
 ---
@@ -390,7 +390,7 @@ trigger -> steps[] -> condition? -> then[] | else[]
 | At least one reaction somewhere | Without condition, `steps` must be non-empty (schema); with condition, checked by the validator |
 | Node ids unique | Validator |
 
-Full MVP example: [`examples/mvp-bug-triage.json`](examples/mvp-bug-triage.json). The API body wraps it:
+Full MVP example: [`explorations/area-format/mvp-bug-triage.json`](../../explorations/area-format/mvp-bug-triage.json). The API body wraps it:
 
 ```json
 POST /api/areas
@@ -425,7 +425,7 @@ POST /api/areas
 }
 ```
 
-The final-defense example with **4 reactions on one path** and data passed **from a reaction to the next** (`{{archive.file_url}}` produced by Drive, used by Discord and Gmail) is in [`examples/final-bug-triage-4-reactions.json`](examples/final-bug-triage-4-reactions.json).
+The final-defense example with **4 reactions on one path** and data passed **from a reaction to the next** (`{{archive.file_url}}` produced by Drive, used by Discord and Gmail) is in [`explorations/area-format/final-bug-triage-4-reactions.json`](../../explorations/area-format/final-bug-triage-4-reactions.json).
 
 ### Data between nodes (templating)
 
@@ -439,7 +439,7 @@ The final-defense example with **4 reactions on one path** and data passed **fro
 
 ### Validation approach (two layers)
 
-1. **Structural:** [`workflow.schema.json`](examples/workflow.schema.json) (JSON Schema 2020-12). The server applies it by deserializing into C# records (`WorkflowDefinition`) with `JsonSerializerOptions { UnmappedMemberHandling = Disallow }` plus checks equivalent to the schema; the same schema file is published for the web client so the builder can check before sending. (Optional: validate with the `JsonSchema.Net` package in a CI test that runs both examples against the schema, so the file never drifts.)
+1. **Structural:** [`workflow.schema.json`](../../explorations/area-format/workflow.schema.json) (JSON Schema 2020-12). The server applies it by deserializing into C# records (`WorkflowDefinition`) with `JsonSerializerOptions { UnmappedMemberHandling = Disallow }` plus checks equivalent to the schema; the same schema file is published for the web client so the builder can check before sending. (Optional: validate with the `JsonSchema.Net` package in a CI test that runs both examples against the schema, so the file never drifts.)
 2. **Semantic, in C#** (`WorkflowValidator`), returning all errors at once:
    - node types exist in the registry and are of the right kind (trigger in `trigger`, reactions elsewhere);
    - `params` valid against the node type: generated JSON Schema + the node's own `Validate()` (e.g. "repository must be owner/name");
@@ -467,6 +467,8 @@ Versioning: `schemaVersion` is stored in the document. A future v2 gets a C# mig
 ---
 
 ## 6. Data model
+
+> Plain-language version, with a step-by-step example and the SQL: **[database.md](database.md)**.
 
 ```mermaid
 erDiagram
@@ -721,7 +723,7 @@ We keep the historical AREA shape (`client.host`, `server.current_time`, `server
 | `default_poll_interval_seconds` | Shown in the UI ("checked every 30 s") |
 | `server.conditions` | Operators of the condition node |
 
-Excerpt (full file: [`examples/about.json`](examples/about.json)):
+Excerpt (full file: [`explorations/area-format/about.json`](../../explorations/area-format/about.json)):
 
 ```json
 {
