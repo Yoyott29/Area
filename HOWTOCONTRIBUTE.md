@@ -100,7 +100,7 @@ Who reviews:
 
 ## 5. Workflow rules
 
-**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. Work in one-week iterations, with a short review at the end of each week (what is done, what blocks, what moves to the next week).
+**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in [docs/planning/sprints/](docs/planning/sprints/README.md): tick your tasks as you finish them.
 
 - Take a card only from `To do`, assign yourself, move it to `In progress`.
 - Opening the PR moves it to `In review`; merging closes the issue (`Closes #N`) and moves it to `Done`.

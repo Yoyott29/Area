@@ -36,6 +36,7 @@ docs/
   architecture/decision-records/   décisions d'architecture (01, 02, 03)
   additional-features.md     features additionnelles choisies
   planning/roadmap.md        rôles, services, tâches, planning
+  planning/sprints/          sprints d'une semaine (tâches à cocher, réunion le vendredi)
   maquette.pdf               maquette
 explorations/                démo server + web + db + mobile (Docker Compose)
 explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json

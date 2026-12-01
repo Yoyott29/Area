@@ -6,7 +6,7 @@
 
 ## Method and tools
 
-- Kanban in GitHub Project, one-week iterations, short weekly review.
+- One-week sprints (Monday to Friday) with a team meeting every Friday: review, retro, planning. One file per sprint in [sprints/](sprints/README.md).
 - One branch per task, pull request with one mandatory review, `main` protected.
 - CI (GitHub Actions) runs lint, tests and build on every pull request.
 
