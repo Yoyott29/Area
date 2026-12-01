@@ -1,5 +1,6 @@
 <script>
   import Button from './components/Button.svelte';
+  import PingDemo from './components/PingDemo.svelte';
   import ServiceCard from './components/ServiceCard.svelte';
 
   // the page we are showing: 'home' or 'services'
@@ -27,6 +28,7 @@
   {#if page === 'home'}
     <h2>Bienvenue sur AREA</h2>
     <p>Quand quelque chose se passe dans un service, AREA fait quelque chose dans un autre.</p>
+    <PingDemo />
   {:else}
     <h2>Mes services</h2>
     {#each services as service}

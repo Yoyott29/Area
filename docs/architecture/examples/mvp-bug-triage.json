@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "trigger": {
+    "id": "trigger",
+    "type": "github.issue_opened",
+    "label": "When an issue is opened in area-team/area",
+    "params": {
+      "repository": "area-team/area"
+    }
+  },
+  "steps": [],
+  "condition": {
+    "id": "is_bug",
+    "type": "core.condition",
+    "label": "Only if the issue has the label 'bug'",
+    "params": {
+      "left": "{{trigger.labels}}",
+      "operator": "contains",
+      "right": "bug"
+    }
+  },
+  "then": [
+    {
+      "id": "alert_discord",
+      "type": "discord.send_message",
+      "label": "Alert the team on Discord",
+      "params": {
+        "content": "[BUG] #{{trigger.number}} {{trigger.title}} (opened by {{trigger.author}})\n{{trigger.url}}"
+      }
+    },
+    {
+      "id": "mail_lead",
+      "type": "gmail.send_mail",
+      "label": "Mail the tech lead",
+      "params": {
+        "to": "lead@example.com",
+        "subject": "[BUG] {{trigger.title}}",
+        "body": "A bug was reported by {{trigger.author}}.\n\n{{trigger.body}}\n\nOpen it: {{trigger.url}}"
+      }
+    }
+  ],
+  "else": [
+    {
+      "id": "info_discord",
+      "type": "discord.send_message",
+      "label": "Post the new issue on Discord",
+      "params": {
+        "content": "New issue #{{trigger.number}}: {{trigger.title}}\n{{trigger.url}}"
+      }
+    }
+  ]
+}

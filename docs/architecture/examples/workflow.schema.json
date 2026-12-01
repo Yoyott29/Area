@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://area.local/schemas/workflow/v1.json",
+  "title": "AREA workflow definition, version 1",
+  "description": "Structural rules only. Semantic rules (node types exist, params match the node's own schema, template references point to declared outputs of earlier nodes, services connected) are checked by the server in C#.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "trigger", "steps"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "trigger": {
+      "allOf": [
+        { "$ref": "#/$defs/node" },
+        { "properties": { "id": { "const": "trigger" } } }
+      ]
+    },
+    "steps": {
+      "description": "Reactions executed in order, before the condition (or alone if there is no condition).",
+      "$ref": "#/$defs/reactionList"
+    },
+    "condition": { "$ref": "#/$defs/condition" },
+    "then": {
+      "description": "Branch taken when the condition is true. May be empty: the workflow simply ends.",
+      "$ref": "#/$defs/reactionList"
+    },
+    "else": {
+      "description": "Branch taken when the condition is false. May be empty: the workflow simply ends.",
+      "$ref": "#/$defs/reactionList"
+    }
+  },
+  "dependentRequired": {
+    "condition": ["then", "else"],
+    "then": ["condition"],
+    "else": ["condition"]
+  },
+  "if": { "not": { "required": ["condition"] } },
+  "then": { "properties": { "steps": { "minItems": 1 } } },
+  "$defs": {
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "nodeType": {
+      "description": "Stable identifier '<service>.<name>' from about.json.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "params"],
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "$ref": "#/$defs/nodeType" },
+        "label": { "type": "string", "maxLength": 80 },
+        "params": {
+          "description": "Validated against the node type's own parameter schema (published in about.json). String values may contain {{ key.path }} references.",
+          "type": "object"
+        }
+      }
+    },
+    "reactionList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" },
+      "maxItems": 20
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "params"],
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "type": { "const": "core.condition" },
+        "label": { "type": "string", "maxLength": 80 },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "operator"],
+          "properties": {
+            "left": {
+              "description": "Exactly one reference, e.g. {{trigger.labels}}.",
+              "type": "string",
+              "pattern": "^\\{\\{\\s*[a-z][a-z0-9_]*(\\.[A-Za-z0-9_]+)+\\s*\\}\\}$"
+            },
+            "operator": {
+              "enum": [
+                "equals", "not_equals",
+                "contains", "not_contains",
+                "starts_with", "ends_with",
+                "greater_than", "less_than",
+                "is_empty", "is_not_empty"
+              ]
+            },
+            "right": { "type": ["string", "number", "boolean"] }
+          },
+          "if": {
+            "properties": { "operator": { "enum": ["is_empty", "is_not_empty"] } }
+          },
+          "then": { "not": { "required": ["right"] } },
+          "else": { "required": ["right"] }
+        }
+      }
+    }
+  }
+}

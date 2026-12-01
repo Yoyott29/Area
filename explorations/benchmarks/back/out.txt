@@ -1,0 +1,9 @@
+aspnetcore round=1 startup_ms=148 idle_rss_kb=69116 rps_p50_p99_err=[82451 1 2 0] rss_after_load_kb=85228
+aspnetcore round=2 startup_ms=146 idle_rss_kb=69116 rps_p50_p99_err=[-] rss_after_load_kb=-
+aspnetcore round=3 startup_ms=145 idle_rss_kb=68976 rps_p50_p99_err=[-] rss_after_load_kb=-
+fastify round=1 startup_ms=108 idle_rss_kb=74832 rps_p50_p99_err=[68474 1 2 0] rss_after_load_kb=103520
+fastify round=2 startup_ms=121 idle_rss_kb=74684 rps_p50_p99_err=[-] rss_after_load_kb=-
+fastify round=3 startup_ms=116 idle_rss_kb=75676 rps_p50_p99_err=[-] rss_after_load_kb=-
+go-nethttp round=1 startup_ms=6 idle_rss_kb= 4936 rps_p50_p99_err=[85958 1 2 0] rss_after_load_kb=15388
+go-nethttp round=2 startup_ms=37 idle_rss_kb= 5424 rps_p50_p99_err=[-] rss_after_load_kb=-
+go-nethttp round=3 startup_ms=6 idle_rss_kb= 5424 rps_p50_p99_err=[-] rss_after_load_kb=-
