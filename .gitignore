@@ -4,3 +4,7 @@ bin/
 obj/
 .env
 .claude/
+.dart_tool/
+build/
+explorations/benchmarks/**/app-*/
+*.db
