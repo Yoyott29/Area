@@ -1,6 +1,8 @@
 #!/bin/sh
-# Format: [name] [branch] Type: message
-# Example: [E.DU] [Test_Branch] Feat: added a test
+# Format: [X.YY] [branch] type: message
+#   X  = first letter of your first name, YY = first two letters of your last name
+#   branch = the branch you are on, type = lowercase
+# Example: [E.DU] [github-connector] feat: add new-issue action
 
 msg_file="$1"
 first_line=$(head -n 1 "$msg_file")
@@ -10,15 +12,15 @@ case "$first_line" in
     Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
 esac
 
-pattern='^\[[A-Z]\.[A-Z]{2}\] \[[^]]+\] (Feat|Fix|Refactor|Docs|Style|Chore|Merge): .+'
+pattern='^\[[A-Z]\.[A-Z]{2}\] \[[^]]+\] (feat|fix|refactor|docs|style|chore|merge): .+'
 
 if ! printf '%s\n' "$first_line" | grep -Eq "$pattern"; then
     echo "Invalid commit message:"
     echo "  $first_line"
     echo
-    echo "Expected: [name] [branch] Type: message"
-    echo "Example:  [E.DU] [Test_Branch] Feat: added a test"
-    echo "Types:    Feat, Fix, Refactor, Docs, Style, Chore, Merge"
+    echo "Expected: [X.YY] [branch] type: message"
+    echo "Example:  [E.DU] [github-connector] feat: add new-issue action"
+    echo "Types:    feat, fix, refactor, docs, style, chore, merge (lowercase)"
     exit 1
 fi
 
