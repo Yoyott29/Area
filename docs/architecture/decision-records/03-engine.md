@@ -2,10 +2,9 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-01
-- **Deciders:** AREA team (Flexible role for hooks, Server role for the engine)
-- **Related:** [area.md section 7](../area.md#7-hooks-and-engine-execution-model), ENG-RETRY, [02](02-workflow-storage.md)
+- **See also:** [area.md section 7](../area.md#7-hooks-and-engine-execution-model), ENG-RETRY, [02](02-workflow-storage.md)
 
-## Why this deserves a record
+## Why this decision matters
 
 This is the workflow engine decision (ENG-ADR requires one). It decides how events are detected with nobody logged in, why the same event never fires twice, and how retries avoid duplicate side effects.
 

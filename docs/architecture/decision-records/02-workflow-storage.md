@@ -2,10 +2,9 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-01
-- **Deciders:** AREA team (Server role, Web role for the builder format)
-- **Related:** [area.md section 5](../area.md#5-how-a-users-area-is-stored), [persistence.md](../../tech/persistence.md), [01](01-connectors.md)
+- **See also:** [area.md section 5](../area.md#5-how-a-users-area-is-stored), [persistence.md](../../tech/persistence.md), [01](01-connectors.md)
 
-## Why this deserves a record
+## Why this decision matters
 
 The workflow format is the contract between the web builder, the API, the validator and the engine, and it is what the jury asked about ("JSON?"). It also decides how hard save-time validation, versioning and a future export feature are.
 
@@ -23,7 +22,7 @@ For the shape of the document: a generic graph (`nodes` + `edges`) versus a **st
 
 ## Decision
 
-Option 3 (hybrid), with the **structured** document shape, `schemaVersion: 1`, validated on save by a JSON Schema ([workflow.schema.json](../examples/workflow.schema.json)) plus a C# semantic validator (node types, params, references, connections). Empty branches are valid and end the run.
+Option 3 (hybrid), with the **structured** document shape, `schemaVersion: 1`, validated on save by a JSON Schema ([workflow.schema.json](../../../explorations/area-format/workflow.schema.json)) plus a C# semantic validator (node types, params, references, connections). Empty branches are valid and end the run.
 
 ## Consequences
 
