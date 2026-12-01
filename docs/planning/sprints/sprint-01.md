@@ -36,7 +36,7 @@
 ## Tous
 
 - [ ] Activer le hook : `git config core.hooksPath .githooks`
-- [ ] Lire [HOWTOCONTRIBUTE.md](../../../HOWTOCONTRIBUTE.md). Nouvelle norme : `[A.PI] [branche] feat: message` (type en minuscule)
+- [ ] Lire [HOWTOCONTRIBUTE.md](../../../HOWTOCONTRIBUTE.md). Norme : `[A.PI] [branche] Feat: message` (type avec une majuscule)
 - [ ] Relire sa doc dans [docs/tech/](../../tech/)
 - [ ] Répéter la démo : `cd explorations && cp .env.example .env && docker compose up --build`
 
