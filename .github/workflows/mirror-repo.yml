@@ -15,10 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TARGET_REPO: EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13.git
+  TARGET_REPO: EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13
 jobs:
   mirror:
-    if: github.repository != 'EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13.git'
+    if: github.repository != 'EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,8 +30,9 @@ jobs:
           SSH_KEY: ${{ secrets.GIT_SSH_PRIVATE_KEY }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_mirror
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_mirror
           chmod 600 ~/.ssh/id_mirror
+          ssh-keygen -y -f ~/.ssh/id_mirror > /dev/null || { echo "::error::GIT_SSH_PRIVATE_KEY is not a valid private key"; exit 1; }
           ssh-keyscan github.com >> ~/.ssh/known_hosts
 
       - name: Sync all branches and tags

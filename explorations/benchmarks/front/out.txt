@@ -1,0 +1,34 @@
+template,run,build_s
+svelte-ts,1,.778598380
+svelte-ts,2,.671094981
+svelte-ts,3,.633774100
+svelte-ts,4,.663686795
+svelte-ts,5,.735659237
+react-ts,1,.495315890
+react-ts,2,.387769788
+react-ts,3,.410058275
+react-ts,4,.387851686
+react-ts,5,.419054510
+vue-ts,1,.515693717
+vue-ts,2,.499786434
+vue-ts,3,.499075215
+vue-ts,4,.468537881
+vue-ts,5,.425597946
+vanilla-ts,1,.303166120
+vanilla-ts,2,.337565357
+vanilla-ts,3,.331667738
+vanilla-ts,4,.306685687
+vanilla-ts,5,.330094493
+SIZES
+svelte-ts,index-JF0zFL5w.js,41336,16004,0
+svelte-ts deps: 49 packages; node_modules 78M
+{"@sveltejs/vite-plugin-svelte":"^7.3.1","@tsconfig/svelte":"^5.0.9","@types/node":"^26.6.6","svelte":"^5.59.1","svelte-check":"^4.7.8","typescript":"~6.0.3","vite":"^8.4.0"}
+react-ts,index-C1aSjDV5.js,221928,68260,0
+react-ts deps: 29 packages; node_modules 98M
+{"react":"^19.3.1","react-dom":"^19.3.1","@types/node":"^26.6.6","@types/react":"^19.3.0","@types/react-dom":"^19.3.0","@vitejs/plugin-react":"^6.3.0","oxlint":"^1.94.0","typescript":"~7.0.2","vite":"^8.4.0"}
+vue-ts,index-B9v--wCt.js,66560,25747,0
+vue-ts deps: 54 packages; node_modules 84M
+{"vue":"^3.5.46","@types/node":"^26.6.6","@vitejs/plugin-vue":"^6.0.11","@vue/tsconfig":"^0.9.1","typescript":"~6.0.3","vite":"^8.4.0","vue-tsc":"^3.3.14"}
+vanilla-ts,index-wktXvZw9.js,4496,2000,0
+vanilla-ts deps: 18 packages; node_modules 67M
+{"typescript":"~7.0.2","vite":"^8.4.0"}

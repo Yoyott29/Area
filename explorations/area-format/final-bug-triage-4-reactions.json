@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "trigger": {
+    "id": "trigger",
+    "type": "github.issue_opened",
+    "params": {
+      "repository": "area-team/area"
+    }
+  },
+  "steps": [],
+  "condition": {
+    "id": "is_bug",
+    "type": "core.condition",
+    "params": {
+      "left": "{{trigger.labels}}",
+      "operator": "contains",
+      "right": "bug"
+    }
+  },
+  "then": [
+    {
+      "id": "archive",
+      "type": "drive.save_file",
+      "label": "Archive the report in Drive",
+      "params": {
+        "folder": "Bug reports",
+        "file_name": "bug-{{trigger.number}}.md",
+        "content": "# {{trigger.title}}\n\nReported by {{trigger.author}} on {{trigger.created_at}}\n\n{{trigger.body}}"
+      }
+    },
+    {
+      "id": "alert_discord",
+      "type": "discord.send_message",
+      "params": {
+        "content": "[BUG] #{{trigger.number}} {{trigger.title}}\nIssue: {{trigger.url}}\nArchive: {{archive.file_url}}"
+      }
+    },
+    {
+      "id": "mail_lead",
+      "type": "gmail.send_mail",
+      "params": {
+        "to": "lead@example.com",
+        "subject": "[BUG] {{trigger.title}}",
+        "body": "Archived report: {{archive.file_url}}\nIssue: {{trigger.url}}"
+      }
+    },
+    {
+      "id": "triage_slot",
+      "type": "calendar.create_event",
+      "label": "Book a triage slot tomorrow",
+      "params": {
+        "title": "Triage bug #{{trigger.number}}",
+        "start_in_hours": 24,
+        "duration_minutes": 30,
+        "description": "{{trigger.url}}"
+      }
+    }
+  ],
+  "else": [
+    {
+      "id": "info_discord",
+      "type": "discord.send_message",
+      "params": {
+        "content": "New issue #{{trigger.number}}: {{trigger.title}}\n{{trigger.url}}"
+      }
+    }
+  ]
+}

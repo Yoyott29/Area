@@ -1,0 +1,11 @@
+node_modules/
+dist/
+bin/
+obj/
+.env
+.claude/
+.dart_tool/
+build/
+explorations/benchmarks/**/app-*/
+*.db
+student_resources_AREA*/
