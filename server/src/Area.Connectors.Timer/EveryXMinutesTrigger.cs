@@ -1,0 +1,31 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Area.Abstractions;
+
+namespace Area.Connectors.Timer;
+
+public sealed record EveryXMinutesParams(
+    [property: Required, Range(1, 1440), Description("Interval in minutes")] int Minutes);
+
+public sealed record EveryXMinutesOutput(
+    [property: Description("ISO 8601 time of the tick")] string FiredAt);
+
+public sealed class EveryXMinutesTrigger(TimeProvider clock) : Trigger<EveryXMinutesParams, EveryXMinutesOutput>
+{
+    public override string Type => "timer.every_x_minutes";
+
+    public override string Description => "Fires every X minutes.";
+
+    protected override Task<PollResult> PollAsync(EveryXMinutesParams parameters, TriggerContext ctx, CancellationToken ct)
+    {
+        // Time is cut into slots of X minutes. The event key is the start of the current slot,
+        // so polling several times in the same slot fires only once (the engine dedups by key).
+        var period = parameters.Minutes * 60L;
+        var slotStart = clock.GetUtcNow().ToUnixTimeSeconds() / period * period;
+        var firedAt = DateTimeOffset.FromUnixTimeSeconds(slotStart).ToString("O", CultureInfo.InvariantCulture);
+
+        var tick = Event(slotStart.ToString(CultureInfo.InvariantCulture), new EveryXMinutesOutput(firedAt));
+        return Task.FromResult(new PollResult([tick], NextCursor: null));
+    }
+}
