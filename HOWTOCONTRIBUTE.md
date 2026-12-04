@@ -30,30 +30,30 @@ Never commit secrets. Put them in a local `.env` (already in `.gitignore`) and d
 The `commit-msg` hook rejects any commit whose first line does not match:
 
 ```
-[X.YY] [branch] type: message
+[X.YY] [branch] Type: message
 ```
 
 - `[X.YY]`: `X` = first letter of your first name, `YY` = first two letters of your last name, uppercase (Arthur PIron → `A.PI`, Eliott DUchene → `E.DU`).
 - `[branch]`: **exactly** the name of the branch you are on (the hook compares it with `git rev-parse --abbrev-ref HEAD`).
-- `type`: what kind of change, **lowercase**: `feat`, `fix`, `refactor`, `docs`, `style`, `chore`, `merge`.
+- `Type`: what kind of change, **capitalised**: `Feat`, `Fix`, `Refactor`, `Docs`, `Style`, `Chore`, `Merge`.
 - `message`: what was changed, short, imperative, no final period. One logical change per commit.
 
 Good:
 
 ```
-[A.PI] [github-connector] feat: add GitHub new-issue action
-[E.DU] [token-refresh] fix: refresh OAuth2 token before expiry
-[A.PI] [init-area] docs: add HOWTOCONTRIBUTE
+[A.PI] [github-connector] Feat: add GitHub new-issue action
+[E.DU] [token-refresh] Fix: refresh OAuth2 token before expiry
+[A.PI] [init-area] Docs: add HOWTOCONTRIBUTE
 ```
 
 Bad:
 
 ```
 added github connector                                  (no prefix)
-[A.PI] feat: add connector                     (no branch)
-[A.PI] [main] feat: add connector              (branch does not match the current one)
-[A.PI] [github-connector] Feat: add connector  (type must be lowercase)
-[A.PI] [github-connector] feature: add it      (unknown type)
+[A.PI] Feat: add connector                     (no branch)
+[A.PI] [main] Feat: add connector              (branch does not match the current one)
+[A.PI] [github-connector] feat: add connector  (type must be capitalised)
+[A.PI] [github-connector] Feature: add it      (unknown type)
 ```
 
 Rules:
@@ -80,7 +80,7 @@ Rules:
 
 1. Push your branch and open a PR early. Use a **draft PR** while the work is in progress, and mark it "Ready for review" when done.
 2. Fill the PR template (`.github/pull_request_template.md`). Link the issue with `Closes #N`.
-3. Title: same style as a commit without the prefix, for example `feat: GitHub new-issue action`.
+3. Title: same style as a commit without the prefix, for example `Feat: GitHub new-issue action`.
 4. **CI must be green** (lint, tests, build) and **one approval is mandatory** before merging.
 5. The author does not merge their own PR without an approval. Answer every review comment (fix it, or explain why not).
 
@@ -94,13 +94,13 @@ Who reviews:
 | API contract (`openapi`), shared models, `about.json` | Cross-review: the author's layer plus **one client** (Web or Mobile) |
 | CI, Docker, infra | Flexible plus one other person |
 
-**Merge policy: squash and merge.** One PR becomes one commit on `main`, so the history stays readable and `auto-version` release notes list one line per feature. The squash commit message must follow the commit norm (`[X.YY] [branch] type: message`). Review fixes stay as small commits inside the PR and disappear at merge.
+**Merge policy: squash and merge.** One PR becomes one commit on `main`, so the history stays readable and `auto-version` release notes list one line per feature. The squash commit message must follow the commit norm (`[X.YY] [branch] Type: message`). Review fixes stay as small commits inside the PR and disappear at merge.
 
 **Size guideline:** aim for under 400 changed lines and one concern per PR. If a PR grows, split it (for example connector first, UI after). Generated files (lockfiles, OpenAPI clients) do not count.
 
 ## 5. Workflow rules
 
-**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. Work in one-week iterations, with a short review at the end of each week (what is done, what blocks, what moves to the next week).
+**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in [docs/planning/sprints/](docs/planning/sprints/README.md): tick your tasks as you finish them.
 
 - Take a card only from `To do`, assign yourself, move it to `In progress`.
 - Opening the PR moves it to `In review`; merging closes the issue (`Closes #N`) and moves it to `Done`.

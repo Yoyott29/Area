@@ -8,12 +8,12 @@ Closes #
 
 ## Type
 
-- [ ] feat
-- [ ] fix
-- [ ] refactor
-- [ ] docs
-- [ ] style
-- [ ] chore
+- [ ] Feat
+- [ ] Fix
+- [ ] Refactor
+- [ ] Docs
+- [ ] Style
+- [ ] Chore
 
 ## Layer
 
@@ -25,7 +25,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Branch is up to date with `main`, commits follow `[X.YY] [branch] type: message`
+- [ ] Branch is up to date with `main`, commits follow `[X.YY] [branch] Type: message`
 - [ ] Tests added or updated, and they pass
 - [ ] Lint / format pass (`dotnet format`, `npm run lint`, `flutter analyze`)
 - [ ] Documentation updated (`docs/`, comments)

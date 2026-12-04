@@ -5,7 +5,8 @@ Minimal demo grouping our 4 technical choices: **ASP.NET Core 10** (server), **P
 ```
 explorations/
   api/      ASP.NET Core minimal API + EF Core (Npgsql), Dockerfile
-  db/       notes (no init.sql: schema created by EF Core EnsureCreated at API startup)
+  db/       notes + schema.sql (proposed full AREA schema; the demo itself uses EF Core EnsureCreated)
+  area-format/  workflow JSON examples, JSON Schema and about.json of the real project
   web/      Svelte 5 + Vite app, Dockerfile (build + nginx on 8081)
   mobile/   Flutter app (android/ is generated at build time), Dockerfile builds the APK
   docker-compose.yml

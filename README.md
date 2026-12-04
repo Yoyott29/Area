@@ -31,13 +31,16 @@ Détail et script de démo : [explorations/README.md](explorations/README.md). S
 docs/
   choix-techniques.md        résumé des choix techniques + accessibilité
   tech/                      comparaison détaillée par couche (critères, benchmarks, libs, équipe)
-  architecture/area.md       fonctionnement des AREA, architecture, format JSON, modèle de données
+  architecture/area.md       fonctionnement des AREA, architecture, format JSON
+  architecture/database.md   schéma de la base (proposition) + SQL testé
   architecture/decision-records/   décisions d'architecture (01, 02, 03)
-  architecture/examples/     exemples JSON (workflow, about.json, JSON Schema)
   additional-features.md     features additionnelles choisies
   planning/roadmap.md        rôles, services, tâches, planning
+  planning/sprints/          sprints d'une semaine (tâches à cocher, réunion le vendredi)
   maquette.pdf               maquette
 explorations/                démo server + web + db + mobile (Docker Compose)
+explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
+explorations/db/schema.sql   schéma SQL proposé (testé sur Postgres 17)
 explorations/benchmarks/     scripts des benchmarks cités dans docs/tech
 HOWTOCONTRIBUTE.md           commits, branches, PR, workflow
 ```

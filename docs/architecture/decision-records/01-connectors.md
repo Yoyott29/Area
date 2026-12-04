@@ -2,10 +2,9 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-01
-- **Deciders:** AREA team (Server + Flexible roles)
-- **Related:** [area.md section 4](../area.md#4-how-services-actions-and-reactions-are-defined), ENG-EXT
+- **See also:** [area.md section 4](../area.md#4-how-services-actions-and-reactions-are-defined), ENG-EXT
 
-## Why this deserves a record
+## Why this decision matters
 
 It decides how every service, action and reaction is added for the rest of the project, what `about.json` is built from, and whether ENG-EXT ("add a connector without touching the engine") can be demonstrated. Changing it later means rewriting every connector.
 

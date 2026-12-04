@@ -119,7 +119,7 @@ Key PostgreSQL features we rely on: `UNIQUE` constraints and `ON CONFLICT DO NOT
 - **The schema is the documentation.** Tables, foreign keys and constraints show the model; a newcomer can read it with any SQL client. In MongoDB this knowledge would live only in the C# code.
 - **Migrations are code.** Each change is an EF Core migration file in Git, reviewed in a PR, applied automatically at startup or by a command.
 - **Standard SQL.** Everything we use is in the PostgreSQL docs; no proprietary query language.
-- **Persistence model doc.** Task S9 writes the persistence model (tables, important structures, dedup rule) as the subject requires.
+- **Persistence model doc.** A first proposal (tables, diagram, dedup rule, tested SQL) is in [architecture/database.md](../architecture/database.md); task S9 finalises it as the subject requires.
 - **Operations.** One official Docker image, one volume, one `pg_dump` command for backups.
 
 ## 8. Ecosystem health
