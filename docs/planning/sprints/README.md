@@ -7,6 +7,7 @@ Un fichier par sprint : `sprint-01.md`, `sprint-02.md`… Chacun coche ses tâch
 | Sprint | Dates | Objectif |
 | --- | --- | --- |
 | [Sprint 1](sprint-01.md) | 30/11 → 04/12 | Préparer la mid-term : démo Docker, archi validée, squelettes |
+| [Sprint 2](sprint-02.md) | 07/12 → 11/12 | Tout pour la Defense 2 (MVP) : tout se lance, workflow MVP testable sur le web et le mobile |
 
 ## Les codes de tâche
 
