@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Documentation/**'
+      - 'documentation/AREA/**'
   workflow_dispatch:
 
 jobs:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: Documentation
+        working-directory: documentation/AREA
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
