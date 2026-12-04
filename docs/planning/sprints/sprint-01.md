@@ -7,10 +7,10 @@
 
 ## Arthur P (back, S)
 
-- [ ] **S1** : squelette du serveur ASP.NET, avec l'OpenAPI servi ([#2](https://github.com/Yoyott29/Area/issues/2))
-- [ ] **S4** : interfaces des services, actions et réactions + registre qui génère `about.json` ([#5](https://github.com/Yoyott29/Area/issues/5))
+- [x] **S1** : squelette du serveur ASP.NET, avec l'OpenAPI servi ([#2](https://github.com/Yoyott29/Area/issues/2))
+- [x] **S4** : interfaces des services, actions et réactions + registre qui génère `about.json` ([#5](https://github.com/Yoyott29/Area/issues/5))
 - [ ] **Archi** : réunion d'équipe pour valider l'[architecture](../../architecture/area.md) et les 3 [décisions](../../architecture/decision-records/README.md) (Proposed → Accepted)
-- [ ] **PR #11** : la faire relire et la merger
+- [x] **PR #11** : la faire relire et la merger
 - [ ] **Soutenance** : préparer la partie « comment marchent les AREA »
 
 ## JB (flexible, F)

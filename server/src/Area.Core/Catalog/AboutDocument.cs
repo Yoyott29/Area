@@ -1,0 +1,40 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace Area.Core.Catalog;
+
+// Shape of /about.json, documented in docs/architecture/area.md section 8.
+// Names are explicit so the OpenAPI document shows the real (snake_case) keys.
+
+public sealed record AboutDocument(
+    [property: JsonPropertyName("client")] ClientInfo Client,
+    [property: JsonPropertyName("server")] ServerInfo Server);
+
+public sealed record ClientInfo(
+    [property: JsonPropertyName("host")] string? Host);
+
+public sealed record ServerInfo(
+    [property: JsonPropertyName("current_time")] long CurrentTime,
+    [property: JsonPropertyName("about_version")] int AboutVersion,
+    [property: JsonPropertyName("services")] IReadOnlyList<ServiceDoc> Services);
+
+public sealed record ServiceDoc(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("display_name")] string DisplayName,
+    [property: JsonPropertyName("auth")] string Auth,
+    [property: JsonPropertyName("actions")] IReadOnlyList<NodeDoc> Actions,
+    [property: JsonPropertyName("reactions")] IReadOnlyList<NodeDoc> Reactions);
+
+public sealed record NodeDoc(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("default_poll_interval_seconds"),
+               JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DefaultPollIntervalSeconds,
+    [property: JsonPropertyName("params")] JsonNode Params,
+    [property: JsonPropertyName("outputs")] IReadOnlyList<OutputDoc> Outputs);
+
+public sealed record OutputDoc(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("description")] string? Description);
