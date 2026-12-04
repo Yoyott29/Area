@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  PROJECT_NAME: "AreA"
+  PROJECT_NAME: "AREA"
 
 concurrency:
   group: auto-version
