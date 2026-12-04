@@ -4,10 +4,10 @@ on:
     branches: [main]
     paths:
       - 'documentation/AREA/**'
-  workflow_dispatch:
 
 jobs:
   deploy:
+    if: github.repository != 'EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13.git'
     runs-on: ubuntu-latest
     defaults:
       run:
