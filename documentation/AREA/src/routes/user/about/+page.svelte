@@ -19,7 +19,7 @@
 
 <h2 class="mt-9 text-lg font-semibold">Project status</h2>
 <p class="mt-3 max-w-[100ch] leading-7">
-  AREA is under development. The architecture and technical pages describe the current design
+  AREA is under development, the architecture and technical pages describe the current design
   and proposals; they are not a claim that every planned feature is already available.
 </p>
 
