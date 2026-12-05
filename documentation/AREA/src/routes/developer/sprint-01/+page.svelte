@@ -53,9 +53,7 @@
 <li class="task-list-item"><input type="checkbox" disabled> Lire <a
   href="https://github.com/Yoyott29/Area/blob/main/HOWTOCONTRIBUTE.md"
 >HOWTOCONTRIBUTE.md</a>. Norme : <code>[A.PI] [branche] Feat: message</code> (type avec une majuscule)</li>
-<li class="task-list-item"><input type="checkbox" disabled> Relire sa doc dans <a
-  href="https://github.com/Yoyott29/Area/tree/main/documentation/tech/"
->docs/tech/</a></li>
+<li class="task-list-item"><input type="checkbox" disabled> Relire sa documentation dans <a href="/developer/technical-choices">les choix techniques</a></li>
 <li class="task-list-item"><input type="checkbox" disabled> Répéter la démo : <code>cd explorations && cp .env.example .env && docker compose up --build</code></li>
 </ul>
 <h2 id="bilan-rempli-à-la-réunion-du-0412">Bilan (rempli à la réunion du 04/12)</h2>

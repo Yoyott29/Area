@@ -5,7 +5,7 @@
 <article class="doc-content">
 <h1 id="sprints">Sprints</h1>
 <p>On travaille en <strong>sprints d’une semaine</strong>, du lundi au vendredi, avec une <strong>réunion le vendredi</strong>.</p>
-<p>Un fichier par sprint : <code>sprint-01.md</code>, <code>sprint-02.md</code>… Chacun coche ses tâches (<code>- [x]</code>) au fur et à mesure et pousse la mise à jour avec sa PR.</p>
+<p>Une page par sprint : Sprint 1, Sprint 2… Chacun coche ses tâches (<code>- [x]</code>) au fur et à mesure et pousse la mise à jour avec sa PR.</p>
 <table>
 <thead>
 <tr>
@@ -19,6 +19,11 @@
 <td><a href="/developer/sprint-01">Sprint 1</a></td>
 <td>30/11 → 04/12</td>
 <td>Préparer la mid-term : démo Docker, archi validée, squelettes</td>
+</tr>
+<tr>
+<td><a href="/developer/sprint-02">Sprint 2</a></td>
+<td>07/12 → 11/12</td>
+<td>Tout pour la Defense 2 (MVP) : tout se lance, workflow MVP testable sur le web et le mobile</td>
 </tr>
 </tbody>
 </table>
@@ -65,7 +70,7 @@
 <ul class="contains-task-list">
 <li class="task-list-item"><input type="checkbox" disabled> le code est mergé sur <code>main</code> via une PR relue par 1 personne ;</li>
 <li class="task-list-item"><input type="checkbox" disabled> la CI est verte ;</li>
-<li class="task-list-item"><input type="checkbox" disabled> la doc est à jour si besoin (OpenAPI, <code>docs/</code>) ;</li>
+<li class="task-list-item"><input type="checkbox" disabled> la doc est à jour si besoin (OpenAPI, pages Svelte) ;</li>
 <li class="task-list-item"><input type="checkbox" disabled> pour une interface : testée au clavier / lecteur d’écran.</li>
 </ul>
 <h2 id="modèle-pour-un-nouveau-sprint">Modèle pour un nouveau sprint</h2>

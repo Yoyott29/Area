@@ -100,7 +100,7 @@ Who reviews:
 
 ## 5. Workflow rules
 
-**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in [docs/planning/sprints/](docs/planning/sprints/README.md): tick your tasks as you finish them.
+**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in the [Svelte documentation](documentation/AREA/src/routes/developer/sprints/+page.svelte): tick your tasks as you finish them.
 
 - Take a card only from `To do`, assign yourself, move it to `In progress`.
 - Opening the PR moves it to `In review`; merging closes the issue (`Closes #N`) and moves it to `Done`.
@@ -117,7 +117,7 @@ Who reviews:
 **Definition of Done.** A task is done when:
 
 - The code builds and CI is green; new logic has tests.
-- Documentation is updated (`docs/`, code comments for public APIs, this guide if the workflow changed).
+- Documentation is updated (`documentation/AREA/src/routes/`, code comments for public APIs, this guide if the workflow changed).
 - The OpenAPI file is updated if an endpoint changed.
 - For any UI change: keyboard navigation, visible focus, contrast, labels for screen readers (TalkBack on mobile, axe on web) were checked, and screenshots are in the PR.
 - No secret, no debug leftover, no commented-out code.
@@ -144,13 +144,13 @@ In short:
 1. Create or open the connector project of the service.
 2. Implement `IService` (name, authentication), then `IAction` (trigger, parameters, output) or `IReaction` (parameters, execution).
 3. Add unit tests, and check that the node appears in `/about.json`.
-4. Document it in `docs/` and open a PR with the `server` label.
+4. Document it in `documentation/AREA/src/routes/` and open a PR with the `server` label.
 
-See `docs/architecture/area.md` for details (interfaces, registration, parameters, OAuth2, polling vs webhooks).
+See the [architecture documentation](documentation/AREA/src/routes/developer/architecture/+page.svelte) for details (interfaces, registration, parameters, OAuth2, polling vs webhooks).
 
 ## 8. Getting help
 
 - Questions about a task: comment on the issue, mention the owner of the layer.
 - Blocked more than half a day: say it in the team chat, do not wait for the weekly review.
-- Doubt about a decision: open an issue labelled `question`; important decisions end up as a short ADR in `docs/`.
+- Doubt about a decision: open an issue labelled `question`; important decisions end up as a short ADR in `documentation/AREA/src/routes/developer/`.
 - Team discussions can be in French; everything written in the repository (code, issues, PRs, docs) is in English.

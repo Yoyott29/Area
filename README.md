@@ -6,7 +6,7 @@ Projet Epitech. **État : exploration terminée, démarrage du MVP.**
 
 ## Stack
 
-| Couche | Choix | Pourquoi (détail dans [docs/choix-techniques.md](docs/choix-techniques.md)) |
+| Couche | Choix | Pourquoi (détail dans [technical choices](documentation/AREA/src/routes/developer/technical-choices/+page.svelte)) |
 | --- | --- | --- |
 | Serveur | ASP.NET Core 10 (C#) | Sécurité et tâches de fond intégrées, déjà pratiqué dans l'équipe |
 | Base de données | PostgreSQL | Contraintes d'unicité (anti-doublon), `jsonb`, déjà connu de tous |
@@ -28,20 +28,13 @@ Détail et script de démo : [explorations/README.md](explorations/README.md). S
 ## Dépôt
 
 ```
-docs/
-  choix-techniques.md        résumé des choix techniques + accessibilité
-  tech/                      comparaison détaillée par couche (critères, benchmarks, libs, équipe)
-  architecture/area.md       fonctionnement des AREA, architecture, format JSON
-  architecture/database.md   schéma de la base (proposition) + SQL testé
-  architecture/decision-records/   décisions d'architecture (01, 02, 03)
-  additional-features.md     features additionnelles choisies
-  planning/roadmap.md        rôles, services, tâches, planning
-  planning/sprints/          sprints d'une semaine (tâches à cocher, réunion le vendredi)
+documentation/
   maquette.pdf               maquette
+  AREA/src/routes/developer/  documentation Svelte des choix, architecture, roadmap et sprints
 explorations/                démo server + web + db + mobile (Docker Compose)
 explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
 explorations/db/schema.sql   schéma SQL proposé (testé sur Postgres 17)
-explorations/benchmarks/     scripts des benchmarks cités dans docs/tech
+explorations/benchmarks/     scripts des benchmarks cités dans la documentation
 HOWTOCONTRIBUTE.md           commits, branches, PR, workflow
 ```
 

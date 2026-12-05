@@ -1464,6 +1464,6 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <li><strong>Editing an enabled workflow:</strong> keep <code>trigger_state</code> if the trigger params are unchanged, reset (baseline) if the trigger changed. Agreed?</li>
 <li><strong>Webhooks:</strong> do we spend time on GitHub webhooks for the final (needs a tunnel for the demo), or stay 100% polling?</li>
 <li><strong>Gmail in Google “testing” mode:</strong> test users must be added by hand, and refresh tokens expire after 7 days in testing mode. Who owns the Google Cloud project and the test user list before the demo?</li>
-<li><strong>ADR location:</strong> the bootstrap suggests <code>docs/adr/</code>; we keep them in <code>docs/architecture/decision-records/</code> next to the architecture they justify. Confirm before ENG-ADR is evaluated.</li>
+<li><strong>ADR location:</strong> the ADR pages live next to the architecture documentation under <code>/developer/decisions</code>. Confirm before ENG-ADR is evaluated.</li>
 </ol>
 </article>

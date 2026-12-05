@@ -25,6 +25,7 @@ export const developerPages = [
   { title: 'Roadmap', path: '/developer/roadmap', section: 2 },
   { title: 'Sprints', path: '/developer/sprints', section: 2 },
   { title: 'Sprint 1', path: '/developer/sprint-01', section: 2 },
+  { title: 'Sprint 2', path: '/developer/sprint-02', section: 2 },
   { title: 'Additional features', path: '/developer/additional-features', section: 2 },
 
   { title: 'Decision records', path: '/developer/decisions', section: 3 },
