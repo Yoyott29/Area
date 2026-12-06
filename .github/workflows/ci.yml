@@ -1,0 +1,122 @@
+name: CI
+
+# No repository guard here, unlike mirror-repo.yml: CI is read-only and useful on
+# the organisation mirror too, so it runs wherever a pull request is opened.
+on:
+  pull_request:
+    branches: [main, dev]
+  # dev and main also receive direct pushes, and those used to be never built at all
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only PR runs are superseded: a push to main or dev must finish, it is the state
+# a release is cut from
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Same check as "dotnet format" in HOWTOCONTRIBUTE.md, but it fails instead of rewriting files
+      - name: Check formatting
+        run: dotnet format server/Area.sln --verify-no-changes
+
+      # -warnaserror: the contributor guide says warnings must not be merged
+      - name: Build
+        run: dotnet build server/Area.sln -c Release -warnaserror
+
+      # The logger prints the test count in the log, so a silent zero-test run is visible
+      - name: Test
+        run: dotnet test server/Area.sln -c Release --no-build --logger "console;verbosity=normal"
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: documentation/AREA
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: documentation/AREA/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # --if-present: the docs site has no lint or check script yet, so a missing
+      # script is skipped instead of failing the job. They start running once added.
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Type check
+        run: npm run check --if-present
+
+      - name: Build
+        run: npm run build
+
+      # Says out loud which of the guide's checks actually ran, so a green job is never silent
+      - name: "Report the scripts this site has"
+        run: |
+          node -e 'const s = require("./package.json").scripts; console.log("::notice::docs site scripts: " + Object.keys(s).join(", "))'
+
+  # The web client is not in the repo yet. hashFiles only works on a step, so the
+  # steps stay skipped until web/package.json is added, then they run by themselves.
+  web:
+    # No working-directory default here: web/ is not in the repository yet, and a
+    # missing directory makes every step in the job fail on its implicit "cd".
+    # The steps that need the client say "cd web" themselves, and each one is
+    # skipped while the client is absent.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Without this the job would look green while every step below was skipped
+      - name: Say when the client is absent
+        if: hashFiles('web/package.json') == ''
+        run: echo "::notice::web/package.json is absent, this job checks nothing until the client lands"
+
+      # No npm cache here: there is no lock file yet and the cache step fails without one
+      - uses: actions/setup-node@v4
+        if: hashFiles('web/package.json') != ''
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        if: hashFiles('web/package.json') != ''
+        run: cd web && npm install
+
+      # --if-present: the client owner has not written these scripts yet, and the
+      # job must not fail because of a missing one. Each starts running once added.
+      - name: Lint
+        if: hashFiles('web/package.json') != ''
+        run: cd web && npm run lint --if-present
+
+      - name: Type check
+        if: hashFiles('web/package.json') != ''
+        run: cd web && npm run check --if-present
+
+      - name: Test
+        if: hashFiles('web/package.json') != ''
+        run: cd web && npm test --if-present
+
+      - name: Build
+        if: hashFiles('web/package.json') != ''
+        run: cd web && npm run build
