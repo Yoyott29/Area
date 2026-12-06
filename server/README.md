@@ -1,12 +1,21 @@
 # AREA server
 
-ASP.NET Core (.NET 10) application server. Architecture: [docs/architecture/area.md](../docs/architecture/area.md).
+ASP.NET Core (.NET 10) application server. Architecture: [the architecture page of the documentation site](../documentation/AREA/src/routes/developer/architecture/+page.svelte).
 
 ## Run
 
 ```bash
 cd server
 dotnet run --project src/Area.Api      # http://localhost:8080
+```
+
+The server starts with or without a database. With one, it applies the migrations found in
+`src/Area.Infrastructure/Migrations` before serving the first request. Without one, the data
+layer stays off and OpenAPI, `/about.json` and the tests keep working - nothing is guessed.
+
+```bash
+ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=area;Password=***" \
+  dotnet run --project src/Area.Api
 ```
 
 | URL | What |
@@ -21,12 +30,27 @@ dotnet test
 dotnet format
 ```
 
+The `Integration` tests (the database ones) need Docker:
+`dotnet test --filter Category!=Integration` runs everything else.
+
+## Migrations
+
+`dotnet tool restore` installs `dotnet ef` (the version is pinned in `dotnet-tools.json`). From the repo root:
+
+```bash
+dotnet ef migrations add <Name> --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure --output-dir Migrations
+dotnet ef database update      --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure
+```
+
+The schema is the one the team validated ([database model page](../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
+
 ## Layout
 
 | Project | Role |
 | --- | --- |
 | `src/Area.Abstractions` | Connector contracts: `INodeType`, `ITriggerNode`, `IReactionNode`, `Trigger<,>`, `Reaction<,>`, `AddService` / `AddNode<T>()` |
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
+| `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
@@ -35,7 +59,7 @@ Connectors reference only `Area.Abstractions`: they cannot touch the engine, the
 
 ## Add a connector
 
-Full walkthrough: [area.md section 9](../docs/architecture/area.md#9-adding-a-new-service-step-by-step). In short:
+Full walkthrough: [the architecture page of the documentation site](../documentation/AREA/src/routes/developer/architecture/+page.svelte). In short:
 
 1. `dotnet new classlib -n Area.Connectors.Xxx` in `src/`, reference `Area.Abstractions`, add it to `Area.sln`.
 2. One class per action (`Trigger<TParams, TOutput>`) or reaction (`Reaction<TParams, TOutput>`). Parameters and outputs are records; DataAnnotations (`[Required]`, `[Range]`, `[RegularExpression]`, `[StringLength]`, `[Description]`) become the JSON Schema in `about.json`. See `Area.Connectors.Timer` for an example.
