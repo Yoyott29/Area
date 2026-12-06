@@ -42,7 +42,10 @@ public static class ServiceCollectionExtensions
     /// Applies the EF Core migrations at startup, as the persistence page prescribes: the
     /// schema a running server has is the schema in Git, never one someone edited by hand.
     /// Retries because docker compose starts PostgreSQL and the server together and PostgreSQL
-    /// needs a few seconds. Gives up loudly if the database never answers.
+    /// needs a few seconds. Gives up loudly if the database never answers: an unreachable or
+    /// half-migrated database must stop the process, not serve requests against an unknown schema.
+    /// The retry is for availability only — two instances starting together both call MigrateAsync,
+    /// which serialises on a PostgreSQL advisory lock, so one applies and the other finds it current.
     /// </summary>
     public static async Task<bool> ApplyAreaMigrationsAsync(
         this IServiceProvider services,
