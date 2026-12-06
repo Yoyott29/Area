@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Area.Core\Area.Core.csproj" />
+    <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
     <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
   </ItemGroup>
 </Project>
