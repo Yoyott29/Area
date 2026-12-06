@@ -1,11 +1,12 @@
 using Area.Api.Endpoints;
+using Area.Api.Health;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddHealthDocument());
 builder.Services.AddAreaCore();
 
 // Connectors: one line per service.
