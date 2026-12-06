@@ -54,7 +54,7 @@
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F5</strong> : hook runner sans double déclenchement (<a href="https://github.com/Yoyott29/Area/issues/30" rel="nofollow">#30</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F7</strong> : connecteurs GitHub + Discord (<a href="https://github.com/Yoyott29/Area/issues/32" rel="nofollow">#32</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F10</strong> : connecteur Gmail (<a href="https://github.com/Yoyott29/Area/issues/34" rel="nofollow">#34</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>F9</strong> : endpoint <code>/health</code> qui dit quelle dépendance est en panne, SYS-HEALTH (<a href="https://github.com/Yoyott29/Area/issues/18" rel="nofollow">#18</a>)</li>
+<li class="task-list-item"><input type="checkbox" disabled checked> <strong>F9</strong> : endpoint <code>/health</code> qui dit quelle dépendance est en panne, SYS-HEALTH (<a href="https://github.com/Yoyott29/Area/issues/18" rel="nofollow">#18</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> Créer les utilisateurs de test Google OAuth2 dès lundi</li>
 <li class="task-list-item"><input type="checkbox" disabled> <em>Bonus</em> <strong>F11</strong> : commencer SEC-CRYPTO, tokens chiffrés en base (<a href="https://github.com/Yoyott29/Area/issues/35" rel="nofollow">#35</a>)</li>
 </ul>
