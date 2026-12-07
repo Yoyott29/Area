@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Lance le front (Svelte) et le serveur .NET (+ postgres).
 # Usage : bash start.sh            (dev local, Ctrl+C arrete tout)
-#         bash start.sh --docker   (toute la stack via docker compose)
+#         bash start.sh --docker   (db + serveur + web via le docker-compose.yml de la racine)
 set -e
 cd "$(dirname "$0")"
 
 if [ "$1" = "--docker" ]; then
-  cd explorations
   [ -f .env ] || cp .env.example .env
   exec docker compose up --build
 fi
