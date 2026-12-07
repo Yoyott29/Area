@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Default")
+var connectionString = builder.Configuration.GetConnectionString("Database")
     ?? "Host=localhost;Port=5432;Database=area;Username=area;Password=area";
 
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(connectionString));

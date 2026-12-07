@@ -23,7 +23,7 @@ services:
     build: ./api
     restart: unless-stopped
     environment:
-      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-area};Username=${POSTGRES_USER:-area};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Database: Host=db;Port=5432;Database=${POSTGRES_DB:-area};Username=${POSTGRES_USER:-area};Password=${POSTGRES_PASSWORD}
     ports:
       - "8080:8080"
     depends_on:
