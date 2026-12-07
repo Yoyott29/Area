@@ -300,12 +300,25 @@
 </table>
 <p>Dart alone is a small language, but almost all of its users write Flutter; Flutter itself was the most used cross-platform framework in the last survey that measured it.</p>
 <h3 id="53-measured-by-us">5.3 Measured by us</h3>
-<p>Nothing measured yet: the Flutter SDK is not installed on our machines today, and an honest startup or size measurement needs a release <code>.apk</code> on a real phone. Task <strong>M1</strong> (Flutter spike tested with TalkBack) will record, in <code>explorations/</code> (server+web+db+mobile demo):</p>
+<p>Measured on 2026-12-06 with the demo app in <code>explorations/mobile/</code>, built with <code>docker build --no-cache</code> from the image <code>ghcr.io/cirruslabs/flutter:stable</code> (Flutter 3.44.0, Dart 3.12.0), on one developer laptop. One run each, so treat the times as an order of magnitude.</p>
+<table>
+<thead>
+<tr><th>Build</th><th>Command</th><th>Build time</th><th>.apk size</th></tr>
+</thead>
+<tbody>
+<tr><td>Debug (what the demo Dockerfile ships today)</td><td><code>flutter build apk --debug</code></td><td>504 s</td><td>146 MB</td></tr>
+<tr><td>Release, all architectures, real app (<code>mobile/</code>, built on a laptop, not in Docker)</td><td><code>flutter build apk --release</code></td><td>not measured</td><td>51.3 MB</td></tr>
+<tr><td>Release, arm64 only</td><td><code>flutter build apk --release --analyze-size --target-platform android-arm64</code></td><td>461 s</td><td><strong>16.6 MB</strong></td></tr>
+</tbody>
+</table>
 <ul>
-<li>release <code>.apk</code> size (<code>flutter build apk --release --analyze-size</code>);</li>
-<li>time to build the <code>.apk</code> in Docker;</li>
-<li>TalkBack walkthrough of a list with a toggle, and the result of the automatic guideline tests (5.4).</li>
+<li>Pulling the Flutter image the first time took about 388 s. It is not included in the build times above.</li>
+<li>Do not compare the 16.6 MB with the 41.6 MB cited in 5.1: that benchmark measured a different app, and our demo has a single screen and one CPU architecture. The real app will be bigger.</li>
+<li>The demo Dockerfile builds a debug <code>.apk</code>. The delivered <code>.apk</code> must be a release build (task M5).</li>
+<li>The demo needs the Docker Compose v2 plugin (<code>docker compose</code>; on Ubuntu 24.04: <code>sudo apt install docker-compose-v2</code>). Checked on 2026-12-07 from a clean copy: database, server and web start, the click is stored and survives a restart, and the demo <code>.apk</code> is served on <code>:8081/client.apk</code>.</li>
 </ul>
+<p><p>The real app (address screen) was installed from its <code>.apk</code> on a physical Android phone and connected to a server on the local network (2026-12-06).</p>
+<p><strong>TalkBack result (2026-12-06, tested by the mobile owner on a physical phone):</strong> every element of the server address screen (title, text field, button, status and error messages) is read correctly. The automatic guideline tests (5.4) also pass on this screen. Not tested yet: a list with a toggle, which comes with task M4, and the phone model and Android version are not recorded here (to add for the accessibility audit report).</p>
 <h3
   id="54-accessibility-checks-available-in-flutter-documented"
 >5.4 Accessibility checks available in Flutter (documented)</h3>
