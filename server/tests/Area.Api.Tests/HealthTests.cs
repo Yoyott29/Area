@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Area.Api.Health;
+using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -163,8 +164,17 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
 
     // The words only depend on the connection string. Startup migrates a configured database and
     // stops if none answers, so the context goes: the migration step then skips, as it does
-    // without a connection string, and the test needs no server.
-    private static void WithoutDatabase(IServiceCollection services) => services.RemoveAll<AreaDb>();
+    // without a connection string, and the test needs no server. The engine's stores and loops go
+    // too: the host validates that every service can be built, and they all need the context.
+    private static void WithoutDatabase(IServiceCollection services)
+    {
+        services.RemoveAll<AreaDb>();
+        services.RemoveAll<ISchedulerStore>();
+        foreach (var loop in services.Where(d => d.ImplementationType == typeof(HookScheduler)).ToList())
+        {
+            services.Remove(loop);
+        }
+    }
 
     // Program registers its own database probe; this drops that one registration and puts the
     // test probe in its place, leaving any other probe (oidc, scheduler) untouched.
