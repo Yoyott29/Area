@@ -4,7 +4,7 @@
 #   client_mobile (profile "mobile") builds the APK into the shared volume
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-area}

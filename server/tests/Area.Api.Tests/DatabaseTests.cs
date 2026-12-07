@@ -17,7 +17,7 @@ namespace Area.Api.Tests;
 [Trait("Category", "Integration")]
 public sealed class DatabaseTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:19")
         .WithDatabase("area")
         .WithUsername("area")
         .WithPassword("area-test")

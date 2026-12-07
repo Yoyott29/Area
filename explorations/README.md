@@ -38,7 +38,7 @@ If the browser is not on the same machine as Docker, set `PUBLIC_API_URL=http://
 
 ```bash
 # db
-docker run --rm -p 5432:5432 -e POSTGRES_USER=area -e POSTGRES_PASSWORD=area -e POSTGRES_DB=area postgres:17
+docker run --rm -p 5432:5432 -e POSTGRES_USER=area -e POSTGRES_PASSWORD=area -e POSTGRES_DB=area postgres:19
 # api (default connection string matches the line above; override with ConnectionStrings__Database)
 cd api && dotnet run                  # http://localhost:8080
 # web

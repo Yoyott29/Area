@@ -24,7 +24,7 @@ if command -v docker >/dev/null 2>&1; then
   echo "-> Postgres sur localhost:5432"
   docker rm -f area-dev-db >/dev/null 2>&1 || true
   docker run -d --name area-dev-db -p 5432:5432 -e POSTGRES_USER=area \
-    -e POSTGRES_PASSWORD=area -e POSTGRES_DB=area postgres:17 >/dev/null
+    -e POSTGRES_PASSWORD=area -e POSTGRES_DB=area postgres:19 >/dev/null
   started_db=1
 else
   echo "-> Docker absent : lance Postgres toi-meme (voir explorations/README.md)"
