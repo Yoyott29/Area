@@ -4,8 +4,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Project files first: the restore layer stays cached until a project file changes,
-# so a code-only change goes straight to the publish step.
+# Project files first, one COPY per project: the restore layer stays cached until a project file
+# changes, so a code-only change goes straight to publish. The price is that the list below is the
+# whole truth about the solution, so a new project has to be added here. CI compares it against
+# server/src, because the alternative is a build that passes every test and dies at
+# "docker compose up".
 COPY server/Directory.Build.props server/
 COPY server/src/Area.Abstractions/Area.Abstractions.csproj server/src/Area.Abstractions/
 COPY server/src/Area.Core/Area.Core.csproj server/src/Area.Core/
