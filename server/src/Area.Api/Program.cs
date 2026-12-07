@@ -12,7 +12,7 @@ builder.Services.AddOpenApi(options => options.AddHealthDocument());
 builder.Services.AddAreaHealth();
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
-builder.Services.AddHookScheduler(builder.Configuration);
+builder.Services.AddAreaEngine(builder.Configuration);
 
 // Connectors: one line per service.
 builder.Services.AddTimerConnector();

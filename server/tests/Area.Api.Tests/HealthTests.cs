@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Area.Api.Health;
+using Area.Engine.Runs;
 using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -170,7 +171,9 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     {
         services.RemoveAll<AreaDb>();
         services.RemoveAll<ISchedulerStore>();
-        foreach (var loop in services.Where(d => d.ImplementationType == typeof(HookScheduler)).ToList())
+        services.RemoveAll<IRunQueue>();
+        foreach (var loop in services.Where(d =>
+                     d.ImplementationType == typeof(HookScheduler) || d.ImplementationType == typeof(RunWorker)).ToList())
         {
             services.Remove(loop);
         }

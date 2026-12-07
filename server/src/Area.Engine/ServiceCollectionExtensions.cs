@@ -1,3 +1,4 @@
+using Area.Engine.Runs;
 using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -10,10 +11,12 @@ namespace Area.Engine;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// The hook scheduler. Without a database there is nothing to schedule, so it stays off,
-    /// and /health keeps reporting the scheduler as not configured.
+    /// The engine: the hook scheduler that queues a poll run for every area whose turn it is, and
+    /// the run worker that polls it. Both need the database, so without a connection string they
+    /// stay off; /health then keeps reporting the scheduler as not configured, as it does for any
+    /// part of the stack that is not wired.
     /// </summary>
-    public static IServiceCollection AddHookScheduler(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddAreaEngine(this IServiceCollection services, IConfiguration configuration)
     {
         if (!configuration.HasAreaData())
         {
@@ -22,7 +25,9 @@ public static class ServiceCollectionExtensions
 
         services.AddEngineOptions();
         services.AddScoped<ISchedulerStore, SchedulerStore>();
+        services.AddScoped<IRunQueue, RunQueue>();
         services.AddHostedService<HookScheduler>();
+        services.AddHostedService<RunWorker>();
         return services;
     }
 
