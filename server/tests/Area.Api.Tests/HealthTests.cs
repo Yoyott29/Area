@@ -1,9 +1,11 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Area.Api.Health;
+using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -28,7 +30,10 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     public async Task Health_stays_healthy_and_reports_the_database_as_pending_when_a_connection_string_is_configured()
     {
         using var configured = factory.WithWebHostBuilder(host =>
-            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area"));
+        {
+            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area");
+            host.ConfigureTestServices(WithoutDatabase);
+        });
 
         var response = await configured.CreateClient().GetAsync("/health");
 
@@ -155,6 +160,11 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
             .AsArray().Select(node => (string?)node);
         Assert.All(body["dependencies"]!.AsObject(), pair => Assert.Contains((string?)pair.Value, dependencyWords));
     }
+
+    // The words only depend on the connection string. Startup migrates a configured database and
+    // stops if none answers, so the context goes: the migration step then skips, as it does
+    // without a connection string, and the test needs no server.
+    private static void WithoutDatabase(IServiceCollection services) => services.RemoveAll<AreaDb>();
 
     // Program registers its own database probe; this drops that one registration and puts the
     // test probe in its place, leaving any other probe (oidc, scheduler) untouched.
