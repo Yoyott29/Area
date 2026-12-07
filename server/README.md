@@ -18,6 +18,12 @@ ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=are
   dotnet run --project src/Area.Api
 ```
 
+With Docker, from the repo root, the same server runs next to PostgreSQL 19 and the web client:
+
+```bash
+cp .env.example .env && docker compose up --build    # http://localhost:8080
+```
+
 | URL | What |
 | --- | --- |
 | `GET /openapi.json` | OpenAPI document of the API |
