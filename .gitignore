@@ -9,3 +9,4 @@ build/
 explorations/benchmarks/**/app-*/
 *.db
 student_resources_AREA*/
+.vscode/
