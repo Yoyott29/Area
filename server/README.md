@@ -33,6 +33,10 @@ dotnet format
 The `Integration` tests (the database ones) need Docker:
 `dotnet test --filter Category!=Integration` runs everything else.
 
+No test needs a database. If you exported `ConnectionStrings__Database` to run the server in another
+terminal, `dotnet test` inherits it and the API tries to migrate that database at startup: run the
+tests with `Database__MigrateAtStartup=false`, or unset the variable first.
+
 ## Migrations
 
 `dotnet tool restore` installs `dotnet ef` (the version is pinned in `dotnet-tools.json`). From the repo root:
@@ -41,6 +45,11 @@ The `Integration` tests (the database ones) need Docker:
 dotnet ef migrations add <Name> --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure --output-dir Migrations
 dotnet ef database update      --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure
 ```
+
+The server applies migrations before serving its first request. To run it against a database someone
+else migrates - a managed instance, or a stub in a test that only describes a dependency - set
+`Database:MigrateAtStartup=false` in appsettings or `Database__MigrateAtStartup=false` in the
+environment. The process then starts against that connection string without touching the schema.
 
 The schema is the one the team validated ([database model page](../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
 
