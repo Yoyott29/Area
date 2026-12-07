@@ -35,7 +35,7 @@
 </tr>
 <tr>
 <td>Persistence</td>
-<td>PostgreSQL 18</td>
+<td>PostgreSQL 19</td>
 <td>SQLite, MongoDB</td>
 <td>4.95 vs 4.05</td>
 <td>Unique constraints dedup hook events even with 8 concurrent writers (measured), <code>jsonb</code> for node settings, everyone knows SQL</td>

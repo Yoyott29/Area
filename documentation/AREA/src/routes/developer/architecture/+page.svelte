@@ -1418,7 +1418,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tbody>
 <tr>
 <td><code>db</code></td>
-<td>PostgreSQL 17, healthcheck <code>pg_isready</code>, named volume</td>
+<td>PostgreSQL 19, healthcheck <code>pg_isready</code>, named volume</td>
 <td>internal only</td>
 </tr>
 <tr>

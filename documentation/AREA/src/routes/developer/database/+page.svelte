@@ -6,7 +6,7 @@
 <h1 id="database-model-proposal">Database model (proposal)</h1>
 <p><strong>Status: research proposal.</strong> This is the model we plan to use in PostgreSQL. It will be validated and turned into EF Core migrations in task S2. The SQL version is in <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/db/schema.sql"
->../../explorations/db/schema.sql</a> and runs on PostgreSQL 17 as is.</p>
+>../../explorations/db/schema.sql</a> and runs on PostgreSQL 19 as is.</p>
 <p>Why PostgreSQL: see <a href="/developer/persistence">tech/persistence.md</a>. How the engine uses these tables: see <a
   href="/developer/architecture#7-hooks-and-engine-execution-model"
 >area.md section 7</a>.</p>

@@ -33,7 +33,7 @@ documentation/
   AREA/src/routes/developer/  documentation Svelte des choix, architecture, roadmap et sprints
 explorations/                démo server + web + db + mobile (Docker Compose)
 explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
-explorations/db/schema.sql   schéma SQL proposé (testé sur Postgres 17)
+explorations/db/schema.sql   schéma SQL proposé (testé sur PostgreSQL 19)
 explorations/benchmarks/     scripts des benchmarks cités dans la documentation
 HOWTOCONTRIBUTE.md           commits, branches, PR, workflow
 ```
