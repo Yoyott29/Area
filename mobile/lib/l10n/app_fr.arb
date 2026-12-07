@@ -1,0 +1,17 @@
+{
+  "@@locale": "fr",
+  "appTitle": "AREA",
+  "serverAddressTitle": "Adresse du serveur",
+  "serverAddressIntro": "Saisissez l'adresse de votre serveur AREA.",
+  "serverAddressLabel": "Adresse du serveur",
+  "serverAddressHint": "http://192.168.1.10:8080",
+  "connect": "Se connecter",
+  "checking": "Vérification du serveur...",
+  "errorInvalidUrl": "Saisissez une adresse valide commençant par http:// ou https://",
+  "errorUnreachable": "Le serveur est injoignable. Vérifiez l'adresse et votre réseau.",
+  "errorNotAreaServer": "Cette adresse ne ressemble pas à un serveur AREA.",
+  "homeTitle": "Automatisations",
+  "homeConnectedTo": "Connecté à {url}",
+  "homeComingSoon": "La connexion et les automatisations arrivent bientôt.",
+  "changeServer": "Changer de serveur"
+}
