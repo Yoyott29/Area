@@ -13,6 +13,7 @@ COPY server/Directory.Build.props server/
 COPY server/src/Area.Abstractions/Area.Abstractions.csproj server/src/Area.Abstractions/
 COPY server/src/Area.Core/Area.Core.csproj server/src/Area.Core/
 COPY server/src/Area.Infrastructure/Area.Infrastructure.csproj server/src/Area.Infrastructure/
+COPY server/src/Area.Engine/Area.Engine.csproj server/src/Area.Engine/
 COPY server/src/Area.Connectors.Timer/Area.Connectors.Timer.csproj server/src/Area.Connectors.Timer/
 COPY server/src/Area.Api/Area.Api.csproj server/src/Area.Api/
 RUN dotnet restore server/src/Area.Api/Area.Api.csproj
