@@ -1,5 +1,5 @@
 -- AREA database schema: PROPOSAL (research), not the final migration.
--- Explained in docs/architecture/database.md. Tested on PostgreSQL 17.
+-- Explained in docs/architecture/database.md. Tested on PostgreSQL 19.
 -- The real schema will be written as EF Core migrations (task S2).
 
 -- ---------- Accounts ----------

@@ -1,0 +1,95 @@
+# AREA stack, from the repository root:
+#   cp .env.example .env
+#   docker compose up --build
+#
+#   db      PostgreSQL 19, not published; the server applies the EF Core migrations to it
+#   server  http://localhost:8080  (/health, /about.json, /openapi.json)
+#   web     http://localhost:8081  (the exploration client until W1 lands, see below)
+#
+# Stop with "docker compose down"; add -v only to also wipe the database.
+services:
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env}
+    volumes:
+      # 18+ images keep the data in /var/lib/postgresql/<major>/docker and refuse to
+      # initialise a database with a volume mounted on the old /var/lib/postgresql/data.
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose: during the first initialisation the image runs a temporary
+      # server on the Unix socket only, which a socket check would report as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Assembled from the same three variables as db: one secret serves both.
+      ConnectionStrings__Database: Host=db;Port=5432;Database=${POSTGRES_DB:?copy .env.example to .env};Username=${POSTGRES_USER:?copy .env.example to .env};Password=${POSTGRES_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # GET on purpose: /health answers 405 to HEAD, and wget fails on any 4xx or 5xx,
+      # so a 503 (a dependency is down) marks the container unhealthy.
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      # The server applies the migrations before it listens, retrying 15 times 2 s apart
+      # while PostgreSQL finishes starting. The grace period covers that whole window.
+      start_period: 60s
+
+  # The web service is a stand-in, and it is worth being exact about why.
+  #
+  # It builds the exploration client in explorations/web: a static page whose "Ping server"
+  # button calls /api/clicks, an endpoint only the exploration API has. Against this server
+  # the page loads and that button fails. Two other things are true today: this server has
+  # no CORS policy, so a page served from :8081 calling :8080 is blocked by the browser
+  # until the origin is allowed or the web container proxies the API; and the real client is
+  # not on dev yet.
+  #
+  # The real client has started on branch init-web-client (dbe4504) at src/web-client:
+  # SvelteKit 3 + Svelte 5 + Vite 8 with paraglide for the messages, scripts dev/build/
+  # preview/check, adapter-auto, and no API integration yet. It ships no Dockerfile, so
+  # whoever merges it also decides how it is served. To replace this service at that point:
+  #   - build context ./src/web-client, with a Dockerfile and a .dockerignore of its own;
+  #   - pin the adapter for the image (adapter-auto chooses from the environment: ask for
+  #     adapter-static for a plain static serve, or the node adapter to keep SSR);
+  #   - the API url as the browser sees it, passed as a build argument (Vite reads
+  #     VITE_*; PUBLIC_* has to be set in the environment of the build too) from
+  #     PUBLIC_API_URL in .env;
+  #   - a container listening on 8081, published as 8081, answering GET / with 200 for the
+  #     healthcheck below.
+  web:
+    build:
+      context: ./explorations/web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  db_data:

@@ -14,7 +14,19 @@ Projet Epitech. **État : exploration terminée, démarrage du MVP.**
 | Mobile | Flutter (Android) | Une seule base de code, plus simple pour une équipe qui n'a jamais fait de mobile |
 | Lancement | Docker Compose | Un seul `docker compose up` pour tout lancer |
 
-## Démo (soutenance)
+## Lancer
+
+Depuis la racine d'un clone :
+
+```bash
+cp .env.example .env          # identifiants de la base (fichier ignoré par Git)
+docker compose up --build     # db + serveur (8080) + client web (8081)
+curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
+```
+
+Le service `web` construit pour l'instant le client d'exploration (`explorations/web`) en attendant le vrai client web ; ce qu'il devra fournir est décrit dans [docker-compose.yml](docker-compose.yml). Arrêt : `docker compose down` (`-v` efface aussi la base).
+
+## Démo d'exploration (soutenance)
 
 ```bash
 cd explorations
@@ -48,7 +60,7 @@ documentation/
 src/web-client/              client SvelteKit du MVP (JavaScript, Paraglide FR/EN)
 explorations/                démo server + web + db + mobile (Docker Compose)
 explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
-explorations/db/schema.sql   schéma SQL proposé (testé sur Postgres 17)
+explorations/db/schema.sql   schéma SQL proposé (testé sur PostgreSQL 19)
 explorations/benchmarks/     scripts des benchmarks cités dans la documentation
 HOWTOCONTRIBUTE.md           commits, branches, PR, workflow
 ```

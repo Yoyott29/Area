@@ -1,0 +1,10 @@
+# The build context of the root Dockerfile is the whole repository, but the server image
+# only needs the server sources. Everything is left out, then server/ is let back in.
+*
+!server/Directory.Build.props
+!server/src/
+
+# Local build output: obj/ holds a restore made for the host's package paths, and copying
+# it over the one made in the image breaks "dotnet publish --no-restore".
+**/bin/
+**/obj/
