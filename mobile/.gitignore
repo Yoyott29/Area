@@ -1,0 +1,15 @@
+# Build output and tool caches
+.dart_tool/
+build/
+.flutter-plugins*
+.packages
+
+# Machine-specific files
+local.properties
+*.iml
+.idea/
+
+# Committed on purpose, do not ignore:
+#   pubspec.lock       an app commits its lock file: same dependency versions for everyone and in Docker
+#   .metadata          Flutter's record of the project version, used by `flutter upgrade`
+#   lib/l10n/app_localizations*.dart   generated from the .arb files, kept so that analyze and CI work without a generation step

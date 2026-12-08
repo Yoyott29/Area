@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- BackgroundService and options binding ship with the ASP.NET Core shared framework the server already runs on. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Core\Area.Core.csproj" />
+    <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

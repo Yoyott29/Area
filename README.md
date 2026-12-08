@@ -10,7 +10,7 @@ Projet Epitech. **État : exploration terminée, démarrage du MVP.**
 | --- | --- | --- |
 | Serveur | ASP.NET Core 10 (C#) | Sécurité et tâches de fond intégrées, déjà pratiqué dans l'équipe |
 | Base de données | PostgreSQL | Contraintes d'unicité (anti-doublon), `jsonb`, déjà connu de tous |
-| Web | Svelte 5 + Vite | Warnings d'accessibilité à la compilation, code proche du HTML |
+| Web | SvelteKit + Svelte 5 + JavaScript + Paraglide | Composants partagés et interface FR/EN |
 | Mobile | Flutter (Android) | Une seule base de code, plus simple pour une équipe qui n'a jamais fait de mobile |
 | Lancement | Docker Compose | Un seul `docker compose up` pour tout lancer |
 
@@ -37,12 +37,27 @@ docker compose --profile mobile up --build    # + build de l'APK → http://loca
 
 Détail et script de démo : [explorations/README.md](explorations/README.md). Sans Docker : `bash start.sh`.
 
+## Client web
+
+Le client web du MVP se trouve dans [`src/web-client/`](src/web-client/). C'est une application SvelteKit en JavaScript avec des composants partagés et des messages français/anglais gérés par Paraglide. Son écran actuel est un squelette de démonstration (Quand / Si / Alors) ; l'authentification et les appels à l'API restent à intégrer.
+
+```bash
+cd src/web-client
+npm ci
+npm run dev       # serveur de développement
+npm run check     # vérification Svelte
+npm run build     # build de production
+```
+
+La démo d'exploration dans `explorations/web/` reste séparée du nouveau client MVP.
+
 ## Dépôt
 
 ```
 documentation/
   maquette.pdf               maquette
   AREA/src/routes/developer/  documentation Svelte des choix, architecture, roadmap et sprints
+src/web-client/              client SvelteKit du MVP (JavaScript, Paraglide FR/EN)
 explorations/                démo server + web + db + mobile (Docker Compose)
 explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
 explorations/db/schema.sql   schéma SQL proposé (testé sur PostgreSQL 19)

@@ -4,7 +4,7 @@
 
 <article class="doc-content">
 <h1 id="web-front-end">Web front-end</h1>
-<p><strong>Decision: Svelte 5 + Vite (TypeScript).</strong> Runner-up: Vue 3 (tied with React on score, closer to Svelte’s model). Last reviewed: 2026-12-01.</p>
+<p><strong>Decision: SvelteKit + Svelte 5 + Vite (JavaScript).</strong> Runner-up: Vue 3 (tied with React on score, closer to Svelte’s model). The initial scaffold uses JavaScript as requested by the web client owner.</p>
 <h2
   id="1-scope-what-the-web-client-must-do-in-area"
 >1. Scope: what the web client must do in AREA</h2>
@@ -19,9 +19,10 @@
 <li>work in <strong>two languages</strong> (French and English) on the whole main flow;</li>
 <li>call the server only through the <strong>OpenAPI</strong> contract.</li>
 </ul>
-<p>The subject strongly discourages full-stack frameworks, so the web client is a static single-page app that talks to the ASP.NET Core server (<a
+<p>The current client lives in <code>src/web-client/</code> as a SvelteKit application using Svelte 5, JavaScript, Vite, and Paraglide. Its starter page demonstrates the When / If / Then workflow concept, with reusable components in <code>src/lib/components/</code> and French/English messages in <code>messages/</code>. Authentication, workflow editing, and API calls are not implemented yet.</p>
+<p>The architecture decision is to keep business rules in the ASP.NET Core server (<a
   href="/developer/backend"
->backend.md</a>). It owns no business rule.</p>
+>backend.md</a>) and deploy the web client as a static SPA. The new scaffold still uses SvelteKit's <code>adapter-auto</code> and Paraglide's server middleware for locale handling; the deployment adapter and static-only configuration remain to be set up. SvelteKit server routes must not contain product business logic.</p>
 <h2 id="2-criteria">2. Criteria</h2>
 <p>Criteria C1 to C4 come from the first version of this document. C5 to C8 were added after review. C9 (performance) is kept low on purpose.</p>
 <table>
@@ -123,12 +124,12 @@
 <td>4: text escaped by default, <code>&#123;@html&#125;</code> is the only raw path and is lintable</td>
 <td><strong>5</strong>: closest to HTML, small API</td>
 <td>5</td>
-<td>4: typed with <code>svelte-check</code>, readable files; smaller hiring pool</td>
+<td>3: readable JavaScript and Svelte diagnostics; smaller hiring pool</td>
 <td>3: fewer libraries; i18n, forms and headless widgets exist but with fewer choices</td>
 <td>5: 81 releases in 12 months</td>
 <td><strong>4</strong>: one member has used Svelte</td>
 <td><strong>5</strong>: smallest bundle</td>
-<td><strong>4.35</strong></td>
+<td><strong>4.20</strong></td>
 </tr>
 <tr>
 <td>React 19</td>
@@ -158,7 +159,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Reading the result.</strong> Svelte wins on the two things the subject grades most (accessibility, readability) and on team experience. React wins on libraries. If we remove the team factor completely, Svelte still leads (4.39 vs 4.17 for React and Vue), so the choice does not rest only on familiarity.</p>
+<p><strong>Reading the result.</strong> Svelte wins on the two things the subject grades most (accessibility, readability) and on team experience. React wins on libraries. If we remove the team factor completely, Svelte still leads (4.22 vs 4.17 for React and Vue), so the choice does not rest only on familiarity.</p>
 <h2 id="5-benchmarks">5. Benchmarks</h2>
 <h3
   id="51-cited-js-framework-benchmark-krausest-chrome-158-run"
@@ -294,7 +295,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <ul>
 <li>The three templates are small counter demos, not the same app. They show the fixed cost of each framework, which is what a small app like ours mostly pays.</li>
 <li>Svelte builds slowest (the compiler does more work, including a11y checks), but all builds take under one second.</li>
-<li>Svelte’s template installs more packages than React’s, because it includes <code>svelte-check</code> and TypeScript tooling. At <strong>runtime</strong>, each app depends on its framework only. The old claim “smaller dependency tree” is therefore true for the shipped code, not for the dev tooling.</li>
+<li>Svelte’s template installs more packages than React’s, because it includes <code>svelte-check</code> and its checker tooling. At <strong>runtime</strong>, each app depends on its framework only. The old claim “smaller dependency tree” is therefore true for the shipped code, not for the dev tooling.</li>
 </ul>
 <h3
   id="53-measured-by-us-our-own-exploration"
@@ -364,25 +365,25 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <td>Industry standard</td>
 </tr>
 <tr>
-<td>Routing (static SPA, no server code)</td>
+<td>Routing (target: static SPA, no server business logic)</td>
 <td><code>@sveltejs/kit</code> 3.4.1 with <code>@sveltejs/adapter-static</code> 4.0.1 and <code>ssr = false</code></td>
 <td>2026-11-25</td>
 <td>4.5 M</td>
-<td>Official. Used only as a static build: no <code>+server</code> files, no form actions. Alternative: <code>svelte-spa-router</code> 5.1.1 (52 k/week, one maintainer)</td>
+<td>Official. Static deployment is the target; the current scaffold still uses <code>adapter-auto</code>. No business <code>+server</code> files or form actions. Alternative: <code>svelte-spa-router</code> 5.1.1 (52 k/week, one maintainer)</td>
 </tr>
 <tr>
 <td>API client from OpenAPI</td>
-<td><code>openapi-typescript</code> 7.13.0 + <code>openapi-fetch</code> 0.17.0</td>
+<td><code>openapi-fetch</code> 0.17.0 (candidate)</td>
 <td>2026-02-11</td>
 <td>17.5 M</td>
-<td>Generates TypeScript types from our OpenAPI file; a server change that breaks the client fails <code>tsc</code></td>
+<td>JavaScript-compatible fetch wrapper; no API integration exists in the current skeleton</td>
 </tr>
 <tr>
 <td>(alternative)</td>
-<td><code>@hey-api/openapi-ts</code> 0.99.0</td>
-<td>2026-06-22</td>
-<td>7.3 M</td>
-<td>Generates a full SDK; still 0.x</td>
+<td>Native Fetch API</td>
+<td>Built in</td>
+<td>—</td>
+<td>No dependency; add shared request and error handling when API integration starts</td>
 </tr>
 <tr>
 <td>Server data cache</td>
@@ -447,7 +448,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <p>What a new developer needs to continue the web client:</p>
 <ul>
 <li><strong>Setup:</strong> Node LTS, <code>npm ci</code>, <code>npm run dev</code>. The whole stack also starts with Docker Compose.</li>
-<li><strong>Typing:</strong> TypeScript in strict mode, plus <code>svelte-check</code> in CI. API types are generated from the OpenAPI file, so a server change shows up as a type error, not a runtime bug.</li>
+<li><strong>Language:</strong> JavaScript in <code>.js</code> files and Svelte components, with <code>svelte-check</code> for Svelte diagnostics. Add API contract tests when the client is connected to OpenAPI.</li>
 <li><strong>Structure:</strong> SvelteKit’s file-based routing (<code>src/routes/...</code>) is a convention a newcomer can follow without asking. Shared components go in <code>src/lib/components</code>.</li>
 <li><strong>Readability:</strong> a <code>.svelte</code> file is HTML with a <code>&lt;script&gt;</code> and a <code>&lt;style&gt;</code> block. Reactivity is 4 runes. Someone who knows HTML and a bit of JS can read it on day one.</li>
 <li><strong>Docs:</strong> the official docs and tutorial at svelte.dev are complete and versioned.</li>
@@ -519,7 +520,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <li>Honest limit: if the Svelte-experienced member is unavailable, the others still start from the official tutorial. We accept this because the learning curve is the lowest of the three (C3).</li>
 </ul>
 <h2 id="10-decision">10. Decision</h2>
-<p><strong>Svelte 5 + Vite, in TypeScript, built as a static single-page app.</strong> It gives accessibility feedback at build time, which matters because WCAG AA is graded and the builder is complex. Its code is the closest to plain HTML, so it is the easiest to hand over. It ships the least JavaScript (16.0 kB gzip measured, 9.7 kB in the krausest app). One member already knows it.</p>
+<p><strong>SvelteKit + Svelte 5 + Vite, in JavaScript, targeted for static single-page deployment.</strong> The initial implementation is in <code>src/web-client/</code>, with shared components and Paraglide FR/EN messages. Svelte gives accessibility feedback at build time, which matters because WCAG AA is graded and the builder is complex. Its code is the closest to plain HTML, so it is the easiest to hand over. It ships the least JavaScript (16.0 kB gzip measured, 9.7 kB in the krausest app). One member already knows it.</p>
 <p><strong>Fallback: Vue 3.</strong> Its single-file components and templates are the closest model to Svelte, so components and tests could be ported. We would switch if a library we need (for example an accessible component) is missing in Svelte and too costly to write.</p>
 <h2 id="11-risks-and-mitigations">11. Risks and mitigations</h2>
 <table>
@@ -540,7 +541,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 </tr>
 <tr>
 <td>Using SvelteKit drifts into a full-stack app (server routes)</td>
-<td><code>adapter-static</code> + <code>ssr = false</code>; a PR adding a <code>+server</code> or <code>+page.server</code> file is rejected in review</td>
+<td>Target: <code>adapter-static</code> + <code>ssr = false</code>; the scaffold still has <code>adapter-auto</code>. Reject business <code>+server</code> or <code>+page.server</code> files in review, and configure static deployment before release.</td>
 </tr>
 <tr>
 <td>Very fast release cadence breaks something</td>
