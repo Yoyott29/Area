@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Area.Api.Health;
+using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,8 +28,9 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     [Fact]
     public async Task Health_stays_healthy_and_reports_the_database_as_pending_when_a_connection_string_is_configured()
     {
-        using var configured = factory.WithWebHostBuilder(host =>
-            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area"));
+        using var configured = factory.WithWebHostBuilder(host => host
+            .UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area")
+            .UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false"));
 
         var response = await configured.CreateClient().GetAsync("/health");
 
