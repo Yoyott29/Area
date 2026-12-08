@@ -76,13 +76,18 @@ jobs:
         run: |
           node -e 'const s = require("./package.json").scripts; console.log("::notice::docs site scripts: " + Object.keys(s).join(", "))'
 
-  # The web client is not in the repo yet. hashFiles only works on a step, so the
-  # steps stay skipped until web/package.json is added, then they run by themselves.
+  # The client lives at src/web-client, on its own branch for now. hashFiles only works on a step,
+  # so the steps stay skipped until the client lands on the branch being built, then they run by
+  # themselves without anyone editing this file.
   web:
-    # No working-directory default here: web/ is not in the repository yet, and a
-    # missing directory makes every step in the job fail on its implicit "cd".
-    # The steps that need the client say "cd web" themselves, and each one is
-    # skipped while the client is absent.
+    # No working-directory default here: the client is not on every branch this runs on, and a
+    # missing directory makes every step of the job fail on its implicit "cd". The steps that need
+    # it say "cd src/web-client" themselves, and each one is skipped while the client is absent.
+    #
+    # The path used to be web/, and nothing has ever created web/. Measured on run 12 of the CI
+    # workflow: the job was green, and the only steps that ran were the checkout and the notice
+    # below, the six steps that check anything were skipped. A green job that checks nothing is the
+    # one failure mode CI has to avoid, so the path is now where the client actually is.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -90,33 +95,38 @@ jobs:
 
       # Without this the job would look green while every step below was skipped
       - name: Say when the client is absent
-        if: hashFiles('web/package.json') == ''
-        run: echo "::notice::web/package.json is absent, this job checks nothing until the client lands"
+        if: hashFiles('src/web-client/package.json') == ''
+        run: echo "::notice::src/web-client/package.json is absent, this job checks nothing until the client lands"
 
-      # No npm cache here: there is no lock file yet and the cache step fails without one
+      # The client commits a lock file, so the npm cache can be keyed on it
       - uses: actions/setup-node@v4
-        if: hashFiles('web/package.json') != ''
+        if: hashFiles('src/web-client/package.json') != ''
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: src/web-client/package-lock.json
 
+      # npm ci rather than npm install: the lock file is committed, and ci refuses to quietly
+      # resolve something different when package.json and the lock file stop agreeing
       - name: Install dependencies
-        if: hashFiles('web/package.json') != ''
-        run: cd web && npm install
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm ci
 
-      # --if-present: the client owner has not written these scripts yet, and the
-      # job must not fail because of a missing one. Each starts running once added.
+      # --if-present only on the two scripts the client does not have yet (lint, test), so a
+      # missing one is not an error. check and build exist today, so they stay required: if the
+      # owner renames one, this job should say so instead of going quiet.
       - name: Lint
-        if: hashFiles('web/package.json') != ''
-        run: cd web && npm run lint --if-present
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run lint --if-present
 
       - name: Type check
-        if: hashFiles('web/package.json') != ''
-        run: cd web && npm run check --if-present
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run check
 
       - name: Test
-        if: hashFiles('web/package.json') != ''
-        run: cd web && npm test --if-present
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm test --if-present
 
       - name: Build
-        if: hashFiles('web/package.json') != ''
-        run: cd web && npm run build
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run build
