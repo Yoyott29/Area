@@ -14,9 +14,12 @@ The server starts with or without a database. With one, it applies the migration
 layer stays off and OpenAPI, `/about.json` and the tests keep working - nothing is guessed.
 
 ```bash
-ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=area;Password=***" \
+ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=area;Password=$POSTGRES_PASSWORD" \
   dotnet run --project src/Area.Api
 ```
+
+`POSTGRES_PASSWORD` is the same variable `explorations/docker-compose.yml` feeds to the database, so
+one secret serves both. Never commit a password: read it from your own `.env`, which stays local.
 
 | URL | What |
 | --- | --- |
@@ -52,6 +55,16 @@ else migrates - a managed instance, or a stub in a test that only describes a de
 environment. The process then starts against that connection string without touching the schema.
 
 The schema is the one the team validated ([database model page](../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
+
+Two things bite when you write against this layer, both because ids and defaults come from the
+database rather than from your code:
+
+- `Id`, `CreatedAt` and friends are store-generated, so they are still empty before `SaveChanges`.
+  A child row added in the same batch as its parent (`RunStep` with its `Run`) inserts an empty
+  foreign key and is rejected - save the parent first, then add the children.
+- EF's change tracker rejects a second instance carrying a key it already knows, so a test that
+  wants PostgreSQL itself to refuse a duplicate composite key (`seen_events`) must call
+  `ChangeTracker.Clear()` first, otherwise it proves only that EF is watching.
 
 ## Layout
 
