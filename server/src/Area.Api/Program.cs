@@ -3,6 +3,7 @@ using Area.Api.Health;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
+using Area.Engine;
 using Area.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +12,7 @@ builder.Services.AddOpenApi(options => options.AddHealthDocument());
 builder.Services.AddAreaHealth();
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
+builder.Services.AddAreaEngine(builder.Configuration);
 
 // Connectors: one line per service.
 builder.Services.AddTimerConnector();

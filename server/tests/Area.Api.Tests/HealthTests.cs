@@ -1,10 +1,13 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Area.Api.Health;
+using Area.Engine.Runs;
+using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
@@ -28,9 +31,12 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     [Fact]
     public async Task Health_stays_healthy_and_reports_the_database_as_pending_when_a_connection_string_is_configured()
     {
-        using var configured = factory.WithWebHostBuilder(host => host
-            .UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area")
-            .UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false"));
+        using var configured = factory.WithWebHostBuilder(host =>
+        {
+            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area");
+            host.UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false");
+            host.ConfigureTestServices(WithoutDatabase);
+        });
 
         var response = await configured.CreateClient().GetAsync("/health");
 
@@ -156,6 +162,21 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
         var dependencyWords = schema["properties"]!["dependencies"]!["properties"]!["database"]!["enum"]!
             .AsArray().Select(node => (string?)node);
         Assert.All(body["dependencies"]!.AsObject(), pair => Assert.Contains((string?)pair.Value, dependencyWords));
+    }
+
+    // The words only depend on the connection string, so the test needs no server. The startup
+    // migration is declined through Database:MigrateAtStartup; the context, the engine's stores and
+    // its loops go too, because the loops would otherwise poll a database that does not exist.
+    private static void WithoutDatabase(IServiceCollection services)
+    {
+        services.RemoveAll<AreaDb>();
+        services.RemoveAll<ISchedulerStore>();
+        services.RemoveAll<IRunQueue>();
+        foreach (var loop in services.Where(d =>
+                     d.ImplementationType == typeof(HookScheduler) || d.ImplementationType == typeof(RunWorker)).ToList())
+        {
+            services.Remove(loop);
+        }
     }
 
     // Program registers its own database probe; this drops that one registration and puts the
