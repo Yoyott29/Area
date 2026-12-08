@@ -34,6 +34,7 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
         using var configured = factory.WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area");
+            host.UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false");
             host.ConfigureTestServices(WithoutDatabase);
         });
 
@@ -163,10 +164,9 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
         Assert.All(body["dependencies"]!.AsObject(), pair => Assert.Contains((string?)pair.Value, dependencyWords));
     }
 
-    // The words only depend on the connection string. Startup migrates a configured database and
-    // stops if none answers, so the context goes: the migration step then skips, as it does
-    // without a connection string, and the test needs no server. The engine's stores and loops go
-    // too: the host validates that every service can be built, and they all need the context.
+    // The words only depend on the connection string, so the test needs no server. The startup
+    // migration is declined through Database:MigrateAtStartup; the context, the engine's stores and
+    // its loops go too, because the loops would otherwise poll a database that does not exist.
     private static void WithoutDatabase(IServiceCollection services)
     {
         services.RemoveAll<AreaDb>();

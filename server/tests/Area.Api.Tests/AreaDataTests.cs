@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Area.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -46,5 +47,49 @@ public class AreaDataTests
 
         var services = new ServiceCollection().AddAreaData(configuration);
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(DbContextOptions<AreaDb>));
+    }
+
+    [Fact]
+    public async Task A_configured_connection_string_can_decline_the_startup_migration()
+    {
+        // A connection string names a database, it does not say who owns its schema. A test host
+        // describes a dependency it never intends to reach, and so does an operator whose database
+        // is migrated elsewhere; both need the server to start instead of spending the whole retry
+        // budget on a host it was never meant to migrate.
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Database"] = "Host=localhost;Database=area",
+                [ServiceCollectionExtensions.MigrateAtStartupKey] = "false",
+            }).Build();
+        using var provider = new ServiceCollection().AddAreaData(configuration).BuildServiceProvider();
+
+        var started = Stopwatch.GetTimestamp();
+        Assert.False(await provider.ApplyAreaMigrationsAsync(NullLogger.Instance));
+        Assert.True(
+            Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(5),
+            "the migration was attempted anyway: the retry budget was spent on an unreachable host");
+    }
+
+    [Fact]
+    public void Declining_the_startup_migration_is_the_exception_not_the_rule()
+    {
+        var unset = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Host=localhost;Database=area" }).Build();
+        var on = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Database"] = "Host=localhost;Database=area",
+                [ServiceCollectionExtensions.MigrateAtStartupKey] = "true",
+            }).Build();
+
+        Assert.True(RegisteredMigrateAtStartup(unset));
+        Assert.True(RegisteredMigrateAtStartup(on));
+    }
+
+    private static bool RegisteredMigrateAtStartup(IConfiguration configuration)
+    {
+        using var provider = new ServiceCollection().AddAreaData(configuration).BuildServiceProvider();
+        return provider.GetRequiredService<AreaDataOptions>().MigrateAtStartup;
     }
 }

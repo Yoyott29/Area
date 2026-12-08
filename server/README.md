@@ -14,9 +14,12 @@ The server starts with or without a database. With one, it applies the migration
 layer stays off and OpenAPI, `/about.json` and the tests keep working - nothing is guessed.
 
 ```bash
-ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=area;Password=***" \
+ConnectionStrings__Database="Host=localhost;Port=5432;Database=area;Username=area;Password=$POSTGRES_PASSWORD" \
   dotnet run --project src/Area.Api
 ```
+
+`POSTGRES_PASSWORD` is the same variable `explorations/docker-compose.yml` feeds to the database, so
+one secret serves both. Never commit a password: read it from your own `.env`, which stays local.
 
 | URL | What |
 | --- | --- |
@@ -33,6 +36,10 @@ dotnet format
 The `Integration` tests (the database ones) need Docker:
 `dotnet test --filter Category!=Integration` runs everything else.
 
+No test needs a database. If you exported `ConnectionStrings__Database` to run the server in another
+terminal, `dotnet test` inherits it and the API tries to migrate that database at startup: run the
+tests with `Database__MigrateAtStartup=false`, or unset the variable first.
+
 ## Migrations
 
 `dotnet tool restore` installs `dotnet ef` (the version is pinned in `dotnet-tools.json`). From the repo root:
@@ -42,7 +49,22 @@ dotnet ef migrations add <Name> --project server/src/Area.Infrastructure --start
 dotnet ef database update      --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure
 ```
 
+The server applies migrations before serving its first request. To run it against a database someone
+else migrates - a managed instance, or a stub in a test that only describes a dependency - set
+`Database:MigrateAtStartup=false` in appsettings or `Database__MigrateAtStartup=false` in the
+environment. The process then starts against that connection string without touching the schema.
+
 The schema is the one the team validated ([database model page](../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
+
+Two things bite when you write against this layer, both because ids and defaults come from the
+database rather than from your code:
+
+- `Id`, `CreatedAt` and friends are store-generated, so they are still empty before `SaveChanges`.
+  A child row added in the same batch as its parent (`RunStep` with its `Run`) inserts an empty
+  foreign key and is rejected - save the parent first, then add the children.
+- EF's change tracker rejects a second instance carrying a key it already knows, so a test that
+  wants PostgreSQL itself to refuse a duplicate composite key (`seen_events`) must call
+  `ChangeTracker.Clear()` first, otherwise it proves only that EF is watching.
 
 ## Layout
 

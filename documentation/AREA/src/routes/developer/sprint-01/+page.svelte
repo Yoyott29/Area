@@ -42,10 +42,10 @@
 <h2 id="arthur-v-mobile-m">Arthur V (mobile, M)</h2>
 <ul class="contains-task-list">
 <li class="task-list-item"><input type="checkbox" disabled> <strong>M1</strong> : installer Flutter, tester la démo sur un vrai téléphone (APK buildé par Docker + TalkBack)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>Doc</strong> : noter la taille de l’APK et le temps de build dans <a
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>Doc</strong> : noter la taille de l’APK et le temps de build dans <a
   href="/developer/mobile"
 >mobile.md</a></li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>M2</strong> : squelette de la vraie app Flutter, avec un écran « adresse du serveur »</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>M2</strong> : squelette de la vraie app Flutter, avec un écran « adresse du serveur »</li>
 </ul>
 <h2 id="tous">Tous</h2>
 <ul class="contains-task-list">

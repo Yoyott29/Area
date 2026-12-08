@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+  "appTitle": "AREA",
+  "serverAddressTitle": "Server address",
+  "serverAddressIntro": "Enter the address of your AREA server.",
+  "serverAddressLabel": "Server address",
+  "serverAddressHint": "http://192.168.1.10:8080",
+  "connect": "Connect",
+  "checking": "Checking the server...",
+  "errorInvalidUrl": "Enter a valid address starting with http:// or https://",
+  "errorUnreachable": "The server cannot be reached. Check the address and your network.",
+  "errorNotAreaServer": "This address does not look like an AREA server.",
+  "homeTitle": "Automations",
+  "homeConnectedTo": "Connected to {url}",
+  "@homeConnectedTo": {
+    "placeholders": {
+      "url": { "type": "String" }
+    }
+  },
+  "homeComingSoon": "Login and automations are coming next.",
+  "changeServer": "Change server"
+}
