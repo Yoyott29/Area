@@ -1,0 +1,17 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"page_title": "AREA — Automatisations",
+	"home_link_label": "Accueil AREA",
+	"language_switcher_label": "Changer de langue",
+	"select_language": "Afficher en {language}",
+	"hero_eyebrow": "Automatisez vos services",
+	"welcome_title": "Bienvenue sur AREA",
+	"welcome_description": "Reliez vos services et laissez AREA s'occuper des tâches répétitives.",
+	"features_title": "Une automatisation, trois étapes",
+	"trigger_title": "Quand",
+	"trigger_description": "Choisissez l'événement qui démarre votre automatisation.",
+	"condition_title": "Si",
+	"condition_description": "Ajoutez une condition pour décider quand continuer.",
+	"action_title": "Alors",
+	"action_description": "Déclenchez une ou plusieurs actions dans vos services."
+}
