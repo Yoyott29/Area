@@ -15,8 +15,8 @@
 <table>
 <thead><tr><th>Exigence</th><th>Type</th><th>Tâches</th></tr></thead>
 <tbody>
-<tr><td>Toutes les parties fonctionnent et se lancent</td><td>🔴 obligatoire</td><td>S2, F2, W1, M2, M5</td></tr>
-<tr><td>Un workflow complet, testable sur le web et le mobile</td><td>🔴 obligatoire</td><td>S3, S5, S7, F4, F5, F6, F7, F10, W2, W5, W6, W7, M4, M8</td></tr>
+<tr><td>Toutes les parties fonctionnent et se lancent</td><td>🔴 obligatoire</td><td>S2, F2, W1, W11, M2, M5</td></tr>
+<tr><td>Un workflow complet, testable sur le web et le mobile</td><td>🔴 obligatoire</td><td>S3, S5, S7, S12, F4, F5, F6, F7, F10, W2, W5, W6, W7, M4, M8</td></tr>
 <tr><td>Déploiement reproductible : n'importe qui lance avec les mêmes commandes</td><td>attendu</td><td>F2, M5, test sur un clone propre</td></tr>
 <tr><td>Workflow avec 1 trigger, au moins 2 réactions et 1 condition</td><td>attendu</td><td>workflow MVP (S7, F7, F10)</td></tr>
 <tr><td>Première doc technique de l'architecture centrale</td><td>attendu</td><td>Archi</td></tr>
@@ -40,6 +40,7 @@
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S3</strong> : inscription, confirmation de compte, connexion (<a href="https://github.com/Yoyott29/Area/issues/4" rel="nofollow">#4</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S5</strong> : sauvegarder et valider les workflows (<a href="https://github.com/Yoyott29/Area/issues/6" rel="nofollow">#6</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S7</strong> : moteur : exécuter les nodes, condition, historique des exécutions (<a href="https://github.com/Yoyott29/Area/issues/8" rel="nofollow">#8</a>)</li>
+<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S12</strong> : politique CORS sur le serveur, sinon le navigateur bloque les appels du client web (<code>:8081</code>) vers l'API (<code>:8080</code>) (<a href="https://github.com/Yoyott29/Area/issues/81" rel="nofollow">#81</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F6</strong> : <code>about.json</code> depuis le registre (<a href="https://github.com/Yoyott29/Area/issues/31" rel="nofollow">#31</a>) : reprise de JB, suite directe de S4</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Archi</strong> : valider <a href="/developer/architecture">l'architecture</a> et les <a href="/developer/decisions">ADRs</a> en équipe, puis mettre l'architecture à jour avec ce qui est réellement codé (<a href="https://github.com/Yoyott29/Area/issues/13" rel="nofollow">#13</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Plan</strong> : roadmap mise à jour + analyse des changements depuis la Defense Plan (<a href="https://github.com/Yoyott29/Area/issues/47" rel="nofollow">#47</a>)</li>
@@ -66,9 +67,11 @@
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W5</strong> : écran des services, connexion OAuth2 (<a href="https://github.com/Yoyott29/Area/issues/39" rel="nofollow">#39</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W6</strong> : builder When / Only if / Then, au moins de quoi créer le workflow MVP (<a href="https://github.com/Yoyott29/Area/issues/40" rel="nofollow">#40</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W7</strong> : liste des automatisations + exécutions (<a href="https://github.com/Yoyott29/Area/issues/41" rel="nofollow">#41</a>)</li>
+<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W11</strong> : servir le vrai client (<code>src/web-client</code>) dans Docker Compose, à la place du client d'exploration (<a href="https://github.com/Yoyott29/Area/issues/80" rel="nofollow">#80</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>F1</strong> : CI (build + tests sur chaque PR) (<a href="https://github.com/Yoyott29/Area/issues/16" rel="nofollow">#16</a>) : repris de JB, W4 en dépend</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>W4</strong> : scan des dépendances qui bloque la PR en CI, SEC-DEPS (<a href="https://github.com/Yoyott29/Area/issues/38" rel="nofollow">#38</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>W3</strong> : ADRs, ENG-ADR : les 3 passent en Accepted après la validation de l'archi (<a href="https://github.com/Yoyott29/Area/issues/37" rel="nofollow">#37</a>)</li>
+<li class="task-list-item"><input type="checkbox" disabled> <strong>W12</strong> : passer les 3 ADRs de Proposed à Accepted, pour montrer ENG-ADR (<a href="https://github.com/Yoyott29/Area/issues/82" rel="nofollow">#82</a>)</li>
 </ul>
 
 <h2 id="arthur-v-mobile-m">Arthur V (mobile, M)</h2>
@@ -98,7 +101,7 @@
 <tr><td>ENG-EXT</td><td>2</td><td>Discord et Gmail ajoutés sans modifier le moteur, <code>about.json</code> généré</td><td>S4, F6, F7, F10</td></tr>
 <tr><td>SYS-HEALTH</td><td>1</td><td><code>/health</code> passe en erreur quand on coupe la base</td><td>F9</td></tr>
 <tr><td>SEC-DEPS</td><td>1</td><td>une PR avec une dépendance vulnérable est bloquée par la CI</td><td>F1, W4</td></tr>
-<tr><td>ENG-ADR</td><td>1</td><td>les 3 ADRs en Accepted, dont celui sur le moteur</td><td>W3</td></tr>
+<tr><td>ENG-ADR</td><td>1</td><td>les 3 ADRs en Accepted, dont celui sur le moteur</td><td>W3, W12</td></tr>
 </tbody>
 </table>
 <p><strong>Total : 5 points</strong> (marge de 1). SEC-CRYPTO (F11) est en bonus.</p>
