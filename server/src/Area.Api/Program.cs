@@ -28,6 +28,7 @@ await app.Services.ApplyAreaMigrationsAsync(app.Logger);
 
 app.MapOpenApi("/openapi.json");
 app.MapAboutEndpoints();
+app.MapAuthEndpoints();
 app.MapAreaHealth();
 
 app.Run();
