@@ -7,8 +7,9 @@
   id="03---how-the-engine-detects-and-runs-events"
 >03 - How the engine detects and runs events</h1>
 <ul>
-<li><strong>Status:</strong> Proposed</li>
+<li><strong>Status:</strong> Accepted</li>
 <li><strong>Date:</strong> 2026-12-01</li>
+<li><strong>Accepted on:</strong> 2026-12-10</li>
 <li><strong>See also:</strong> <a
   href="/developer/architecture#7-hooks-and-engine-execution-model"
 >area.md section 7</a>, ENG-RETRY, <a href="/developer/adr-workflow-storage">02</a></li>
