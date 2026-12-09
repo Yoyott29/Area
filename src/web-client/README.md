@@ -1,6 +1,6 @@
 # AREA web client
 
-The MVP web client is a SvelteKit application built with Svelte 5, JavaScript, and Vite. Its current page is a starter UI showing the core automation flow: trigger, optional condition, and action. API integration, authentication, and workflow editing are not implemented yet.
+The MVP web client is a SvelteKit application built with Svelte 5, JavaScript, and Vite. Its home page shows the core automation flow and loads the available services from the API catalogue. Authentication and workflow editing are not implemented yet.
 
 ## Development
 
@@ -8,8 +8,10 @@ From this directory:
 
 ```sh
 npm ci
-npm run dev
+PUBLIC_API_URL=http://localhost:8080 npm run dev
 ```
+
+The home page fetches `GET /about.json` from `PUBLIC_API_URL` in the browser and displays the available services. In Docker Compose this URL is passed into the production build; configure it to the API address reachable by the user's browser.
 
 The dev server prints its local URL. Use these commands before opening a PR:
 
