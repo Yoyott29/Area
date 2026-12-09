@@ -122,6 +122,10 @@ jobs:
         if: hashFiles('src/web-client/package.json') != ''
         run: cd src/web-client && npm ci
 
+      - name: Audit dependencies
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm audit --audit-level=high
+
       # --if-present only on the two scripts the client does not have yet (lint, test), so a
       # missing one is not an error. check and build exist today, so they stay required: if the
       # owner renames one, this job should say so instead of going quiet.
