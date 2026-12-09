@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/api/server_probe.dart';
+import '../../data/storage/session_store.dart';
 import '../../data/storage/settings_store.dart';
 
 enum ServerAddressStatus {
@@ -16,11 +17,16 @@ class ServerAddressViewModel extends ChangeNotifier {
   ServerAddressViewModel({
     required SettingsStore settings,
     required ServerProbe probe,
+    SessionStore? session,
   })  : _settings = settings,
-        _probe = probe;
+        _probe = probe,
+        _session = session;
 
   final SettingsStore _settings;
   final ServerProbe _probe;
+
+  /// Cleared when the address changes: the token was issued by the previous server.
+  final SessionStore? _session;
 
   ServerAddressStatus status = ServerAddressStatus.idle;
 
@@ -57,6 +63,10 @@ class ServerAddressViewModel extends ChangeNotifier {
     final result = await _probe.check(uri);
     switch (result) {
       case ProbeResult.ok:
+        final previous = _settings.serverUrl;
+        if (previous != null && previous != uri.toString()) {
+          await _session?.clear();
+        }
         await _settings.saveServerUrl(uri.toString());
         _set(ServerAddressStatus.saved);
       case ProbeResult.unreachable:

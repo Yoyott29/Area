@@ -3,22 +3,37 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'data/api/server_probe.dart';
+import 'data/auth/auth_repository.dart';
+import 'data/storage/session_store.dart';
 import 'data/storage/settings_store.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
 
 class AreaApp extends StatefulWidget {
-  const AreaApp({super.key, required this.settings, required this.probe});
+  const AreaApp({
+    super.key,
+    required this.settings,
+    required this.session,
+    required this.probe,
+    required this.auth,
+  });
 
   final SettingsStore settings;
+  final SessionStore session;
   final ServerProbe probe;
+  final AuthRepository auth;
 
   @override
   State<AreaApp> createState() => _AreaAppState();
 }
 
 class _AreaAppState extends State<AreaApp> {
-  late final GoRouter _router = buildRouter(widget.settings, widget.probe);
+  late final GoRouter _router = buildRouter(
+    settings: widget.settings,
+    session: widget.session,
+    probe: widget.probe,
+    auth: widget.auth,
+  );
 
   @override
   void dispose() {

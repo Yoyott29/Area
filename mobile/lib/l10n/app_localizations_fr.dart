@@ -52,8 +52,63 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeComingSoon =>
-      'La connexion et les automatisations arrivent bientôt.';
+      'Vous êtes connecté. La liste des automatisations arrive bientôt.';
 
   @override
   String get changeServer => 'Changer de serveur';
+
+  @override
+  String get loginTitle => 'Connexion';
+
+  @override
+  String get loginButton => 'Se connecter';
+
+  @override
+  String get registerTitle => 'Créer un compte';
+
+  @override
+  String get registerButton => 'Créer le compte';
+
+  @override
+  String get goToRegister => 'Créer un compte';
+
+  @override
+  String get goToLogin => 'J\'ai déjà un compte';
+
+  @override
+  String get emailLabel => 'E-mail';
+
+  @override
+  String get passwordLabel => 'Mot de passe';
+
+  @override
+  String get showPassword => 'Afficher le mot de passe';
+
+  @override
+  String get hidePassword => 'Masquer le mot de passe';
+
+  @override
+  String get pleaseWait => 'Veuillez patienter...';
+
+  @override
+  String get logout => 'Se déconnecter';
+
+  @override
+  String get errorInvalidEmail => 'Saisissez une adresse e-mail valide.';
+
+  @override
+  String get errorPasswordRequired => 'Saisissez votre mot de passe.';
+
+  @override
+  String get errorInvalidCredentials => 'E-mail ou mot de passe incorrect.';
+
+  @override
+  String get errorEmailTaken => 'Un compte existe déjà avec cet e-mail.';
+
+  @override
+  String get errorServer =>
+      'Le serveur a rencontré un problème. Réessayez dans un instant.';
+
+  @override
+  String get errorUnknown => 'Une erreur est survenue. Réessayez.';
 }
