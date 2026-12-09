@@ -135,6 +135,10 @@ Who reviews:
 
 Run them before pushing; CI runs the same checks. Docs and code comments are written in English. Names: PascalCase for C# types, camelCase for TS/Dart members, kebab-case for file and branch names in web and docs.
 
+### Dependency findings
+
+The web CI runs `npm audit --audit-level=high` against `src/web-client/package-lock.json`; high and critical advisories fail the job. To investigate locally, run `cd src/web-client && npm audit`. Update affected direct dependencies and commit both `package.json` and `package-lock.json`; avoid `npm audit fix --force` because it can introduce breaking upgrades. If no compatible fix is available, document the affected package, risk, and a remediation plan in the PR rather than silently ignoring the finding.
+
 ## 7. Adding a service, an action or a reaction
 
 The server is code-first: a connector is a C# project that implements the `IService`, `IAction` and `IReaction` interfaces. The registry discovers them at startup and `about.json` (`/about.json`) is generated from the registry, so there is no manual list to edit.
