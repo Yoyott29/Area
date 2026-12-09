@@ -1,0 +1,12 @@
+# Generated or machine-specific files. build/ alone is about 900 MB after one local build:
+# sending it would slow every docker build and invalidate the layer cache for nothing.
+**/build/
+.dart_tool/
+.idea/
+*.iml
+.flutter-plugins-dependencies
+android/.gradle/
+android/local.properties
+# Not needed to build the app
+test/
+README.md
