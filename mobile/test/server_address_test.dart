@@ -1,27 +1,9 @@
-import 'package:area_mobile/app.dart';
 import 'package:area_mobile/data/api/server_probe.dart';
-import 'package:area_mobile/data/storage/settings_store.dart';
 import 'package:area_mobile/ui/settings/server_address_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-class FakeProbe implements ServerProbe {
-  FakeProbe(this.result);
-  final ProbeResult result;
-  Uri? lastChecked;
-
-  @override
-  Future<ProbeResult> check(Uri baseUrl) async {
-    lastChecked = baseUrl;
-    return result;
-  }
-}
-
-Future<SettingsStore> _store([Map<String, Object> values = const {}]) async {
-  SharedPreferences.setMockInitialValues(values);
-  return SettingsStore(await SharedPreferences.getInstance());
-}
+import 'test_helpers.dart';
 
 void main() {
   group('ServerAddressViewModel.parse', () {
@@ -41,75 +23,96 @@ void main() {
   });
 
   testWidgets('first launch asks for the server address', (tester) async {
-    final settings = await _store();
-    await tester.pumpWidget(
-        AreaApp(settings: settings, probe: FakeProbe(ProbeResult.ok)));
-    await tester.pumpAndSettle();
+    final h = await makeHarness();
+    await pumpApp(tester, h);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Server address'), findsWidgets);
   });
 
-  testWidgets('a reachable server is saved and opens the home screen',
+  testWidgets('a reachable server is saved, then the login screen opens',
       (tester) async {
-    final settings = await _store();
-    final probe = FakeProbe(ProbeResult.ok);
-    await tester.pumpWidget(AreaApp(settings: settings, probe: probe));
-    await tester.pumpAndSettle();
+    final h = await makeHarness();
+    await pumpApp(tester, h);
 
     await tester.enterText(find.byType(TextField), 'http://10.0.2.2:8080/');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 
-    expect(settings.serverUrl, 'http://10.0.2.2:8080');
-    expect(probe.lastChecked.toString(), 'http://10.0.2.2:8080');
-    expect(find.text('Connected to http://10.0.2.2:8080'), findsOneWidget);
+    expect(h.settings.serverUrl, 'http://10.0.2.2:8080');
+    expect(h.probe.lastChecked.toString(), 'http://10.0.2.2:8080');
+    expect(find.text('Log in'), findsWidgets);
   });
 
   testWidgets('an unreachable server shows an error and saves nothing',
       (tester) async {
-    final settings = await _store();
-    await tester.pumpWidget(
-        AreaApp(settings: settings, probe: FakeProbe(ProbeResult.unreachable)));
-    await tester.pumpAndSettle();
+    final h = await makeHarness(probe: ProbeResult.unreachable);
+    await pumpApp(tester, h);
 
     await tester.enterText(find.byType(TextField), 'http://10.0.2.2:8080');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 
-    expect(settings.serverUrl, isNull);
+    expect(h.settings.serverUrl, isNull);
     expect(find.textContaining('cannot be reached'), findsOneWidget);
   });
 
   testWidgets('an invalid address is refused before any network call',
       (tester) async {
-    final settings = await _store();
-    final probe = FakeProbe(ProbeResult.ok);
-    await tester.pumpWidget(AreaApp(settings: settings, probe: probe));
-    await tester.pumpAndSettle();
+    final h = await makeHarness();
+    await pumpApp(tester, h);
 
     await tester.enterText(find.byType(TextField), 'not an address');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 
-    expect(probe.lastChecked, isNull);
+    expect(h.probe.lastChecked, isNull);
     expect(find.textContaining('valid address'), findsOneWidget);
   });
 
-  testWidgets('a saved address skips the configuration screen', (tester) async {
-    final settings = await _store({'server_url': 'http://10.0.2.2:8080'});
-    await tester.pumpWidget(
-        AreaApp(settings: settings, probe: FakeProbe(ProbeResult.ok)));
+  testWidgets('a saved address and a valid session open the home screen',
+      (tester) async {
+    final h = await makeHarness(
+        serverUrl: 'http://10.0.2.2:8080', savedSession: validSession());
+    await pumpApp(tester, h);
+    expect(find.text('Connected to http://10.0.2.2:8080'), findsOneWidget);
+  });
+
+  testWidgets('changing to another server logs out', (tester) async {
+    final h = await makeHarness(
+        serverUrl: 'http://10.0.2.2:8080', savedSession: validSession());
+    await pumpApp(tester, h);
+
+    await tester.tap(find.text('Change server'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'http://192.168.1.10:8080');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+
+    expect(h.settings.serverUrl, 'http://192.168.1.10:8080');
+    expect(h.session.isLoggedIn, isFalse);
+    expect(await h.storage.read(), isNull);
+    expect(find.text('Log in'), findsWidgets);
+  });
+
+  testWidgets('keeping the same server keeps the session', (tester) async {
+    final h = await makeHarness(
+        serverUrl: 'http://10.0.2.2:8080', savedSession: validSession());
+    await pumpApp(tester, h);
+
+    await tester.tap(find.text('Change server'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+
+    expect(h.session.isLoggedIn, isTrue);
     expect(find.text('Connected to http://10.0.2.2:8080'), findsOneWidget);
   });
 
   testWidgets('the address screen meets the accessibility guidelines',
       (tester) async {
     final handle = tester.ensureSemantics();
-    final settings = await _store();
-    await tester.pumpWidget(
-        AreaApp(settings: settings, probe: FakeProbe(ProbeResult.ok)));
-    await tester.pumpAndSettle();
+    final h = await makeHarness();
+    await pumpApp(tester, h);
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
