@@ -50,8 +50,63 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeComingSoon => 'Login and automations are coming next.';
+  String get homeComingSoon =>
+      'You are logged in. The automations list comes next.';
 
   @override
   String get changeServer => 'Change server';
+
+  @override
+  String get loginTitle => 'Log in';
+
+  @override
+  String get loginButton => 'Log in';
+
+  @override
+  String get registerTitle => 'Create an account';
+
+  @override
+  String get registerButton => 'Create account';
+
+  @override
+  String get goToRegister => 'Create an account';
+
+  @override
+  String get goToLogin => 'I already have an account';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get pleaseWait => 'Please wait...';
+
+  @override
+  String get logout => 'Log out';
+
+  @override
+  String get errorInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get errorPasswordRequired => 'Enter your password.';
+
+  @override
+  String get errorInvalidCredentials => 'Wrong email or password.';
+
+  @override
+  String get errorEmailTaken => 'An account already exists with this email.';
+
+  @override
+  String get errorServer => 'The server had a problem. Try again in a moment.';
+
+  @override
+  String get errorUnknown => 'Something went wrong. Try again.';
 }

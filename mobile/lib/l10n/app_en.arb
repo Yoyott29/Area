@@ -14,9 +14,29 @@
   "homeConnectedTo": "Connected to {url}",
   "@homeConnectedTo": {
     "placeholders": {
-      "url": { "type": "String" }
+      "url": {
+        "type": "String"
+      }
     }
   },
-  "homeComingSoon": "Login and automations are coming next.",
-  "changeServer": "Change server"
+  "homeComingSoon": "You are logged in. The automations list comes next.",
+  "changeServer": "Change server",
+  "loginTitle": "Log in",
+  "loginButton": "Log in",
+  "registerTitle": "Create an account",
+  "registerButton": "Create account",
+  "goToRegister": "Create an account",
+  "goToLogin": "I already have an account",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "pleaseWait": "Please wait...",
+  "logout": "Log out",
+  "errorInvalidEmail": "Enter a valid email address.",
+  "errorPasswordRequired": "Enter your password.",
+  "errorInvalidCredentials": "Wrong email or password.",
+  "errorEmailTaken": "An account already exists with this email.",
+  "errorServer": "The server had a problem. Try again in a moment.",
+  "errorUnknown": "Something went wrong. Try again."
 }
