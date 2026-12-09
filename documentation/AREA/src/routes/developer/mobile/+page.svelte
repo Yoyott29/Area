@@ -307,7 +307,7 @@
 </thead>
 <tbody>
 <tr><td>Debug (what the demo Dockerfile ships today)</td><td><code>flutter build apk --debug</code></td><td>504 s</td><td>146 MB</td></tr>
-<tr><td>Release, all architectures, real app (<code>mobile/</code>, built on a laptop, not in Docker)</td><td><code>flutter build apk --release</code></td><td>not measured</td><td>51.3 MB</td></tr>
+<tr><td>Release, all architectures, real app (<code>mobile/</code>), built by Docker Compose (task M5)</td><td><code>docker compose --profile mobile build --no-cache client_mobile</code> (Flutter 3.44.0 pinned)</td><td>268 s</td><td>51.3 MB</td></tr>
 <tr><td>Release, arm64 only</td><td><code>flutter build apk --release --analyze-size --target-platform android-arm64</code></td><td>461 s</td><td><strong>16.6 MB</strong></td></tr>
 </tbody>
 </table>

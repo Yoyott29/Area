@@ -82,7 +82,7 @@
 <ul class="contains-task-list">
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>M2</strong>: Flutter app skeleton, "server address" screen (<a href="https://github.com/Yoyott29/Area/issues/25" rel="nofollow">#25</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>M10</strong>: register and log in with email and password (<a href="https://github.com/Yoyott29/Area/issues/85" rel="nofollow">#85</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>M5</strong>: APK built by Docker Compose, to be proven on Wednesday (<a href="https://github.com/Yoyott29/Area/issues/45" rel="nofollow">#45</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>M5</strong>: APK built by Docker Compose, to be proven on Wednesday (<a href="https://github.com/Yoyott29/Area/issues/45" rel="nofollow">#45</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>M4</strong>: automations list (on/off) + runs (<a href="https://github.com/Yoyott29/Area/issues/44" rel="nofollow">#44</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>M8</strong>: run the MVP workflow from mobile and show its run (<a href="https://github.com/Yoyott29/Area/issues/59" rel="nofollow">#59</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>M6</strong>: MVP demo script (<a href="https://github.com/Yoyott29/Area/issues/46" rel="nofollow">#46</a>)</li>

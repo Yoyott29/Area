@@ -9,7 +9,7 @@ Skeleton: server address screen (checks `GET /about.json`, saves the address). L
 
 ## Setup
 
-Flutter 3.44.0 (the version used to build and test this app; pinning it in Docker is part of M5) and the Android SDK. Check with `flutter doctor`.
+Flutter 3.44.0 (the version used to build and test this app, and the one pinned in `mobile/Dockerfile`) and the Android SDK. Check with `flutter doctor`.
 
 ```bash
 cd mobile
@@ -34,6 +34,19 @@ ASPNETCORE_URLS=http://0.0.0.0:8080 dotnet run --project src/Area.Api --no-launc
 ```
 
 Server address to type in the app: `http://<LAN IP of the PC>:8080` on a real phone, `http://10.0.2.2:8080` on the Android emulator.
+
+## Build the .apk with Docker
+
+From the repository root (no Flutter or Android SDK needed on the machine):
+
+```bash
+cp .env.example .env
+docker compose --profile mobile up --build
+```
+
+`mobile/Dockerfile` pins Flutter (`FLUTTER_VERSION`, 3.44.0), builds `flutter build apk --release` and ships the file in a small nginx image. The app is then at `http://<IP of the machine>:8082/client.apk` (port set by `APK_PORT` in `.env`). The first build takes several minutes (image, Flutter and Gradle downloads); later ones reuse the Docker cache. `mobile/.dockerignore` keeps `build/` and other generated files out of the build context.
+
+The `.apk` is signed with the debug key, which is enough for a school project. Add `--build-arg TARGET_PLATFORM=android-arm64` to `docker compose build` for a phone-only file (about 16 MB instead of 51 MB).
 
 ## Layout
 

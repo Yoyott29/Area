@@ -6,6 +6,11 @@
 #   server  http://localhost:8080  (/health, /about.json, /openapi.json)
 #   web     http://localhost:8081  (the exploration client until W1 lands, see below)
 #
+# The Android app is built and served only on demand, because the first build downloads
+# Flutter and the Android SDK (several minutes, a few GB):
+#   docker compose --profile mobile up --build
+#   client_mobile  http://localhost:8082/client.apk  (APK_PORT in .env changes the port)
+#
 # Stop with "docker compose down"; add -v only to also wipe the database.
 services:
   db:
@@ -90,6 +95,25 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # Android client: builds the release .apk of ./mobile with a pinned Flutter (see
+  # mobile/Dockerfile) and serves it, so a phone on the same network can download and install
+  # it. It does not run the app, so it does not depend on the server. Only started with
+  # "--profile mobile". The server address is typed in the app, not baked into the image.
+  client_mobile:
+    profiles: ["mobile"]
+    build:
+      context: ./mobile
+    restart: unless-stopped
+    ports:
+      - "${APK_PORT:-8082}:80"
+    healthcheck:
+      # --spider: check that the file is there without downloading 51 MB every 5 seconds.
+      test: ["CMD", "wget", "-q", "--spider", "-T", "3", "http://127.0.0.1/client.apk"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
 volumes:
   db_data:
