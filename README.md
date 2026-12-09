@@ -24,7 +24,7 @@ docker compose up --build     # db + serveur (8080) + client web (8081)
 curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
 ```
 
-Le service `web` construit pour l'instant le client d'exploration (`explorations/web`) en attendant le vrai client web ; ce qu'il devra fournir est décrit dans [docker-compose.yml](docker-compose.yml). Arrêt : `docker compose down` (`-v` efface aussi la base).
+Le service `web` construit le vrai client SvelteKit de `src/web-client/` et le sert sur le port **8081**. L'URL de l'API visible par le navigateur est configurée avec `PUBLIC_API_URL` dans `.env` (par défaut `http://localhost:8080`). Si le navigateur est sur une autre machine, remplace `localhost` par l'adresse IP de la machine Docker puis reconstruis l'image web. Arrêt : `docker compose down` (`-v` efface aussi la base).
 
 ## Application Android (APK)
 
