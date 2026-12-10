@@ -24,4 +24,23 @@ public class ApiContractTests(WebApplicationFactory<Program> factory) : IClassFi
         var documented = operation["responses"]!.AsObject().Select(pair => pair.Key).Order();
         Assert.Equal(statusCodes.Split(',').Order(), documented);
     }
+
+    [Theory]
+    [InlineData("get", "/me", true)]
+    [InlineData("post", "/auth/login", false)]
+    [InlineData("post", "/auth/register", false)]
+    public async Task OpenApi_document_marks_the_routes_that_need_a_bearer_token(string method, string path, bool needsToken)
+    {
+        var doc = JsonNode.Parse(await factory.CreateClient().GetStringAsync("/openapi.json"))!;
+
+        Assert.Equal("bearer", doc["components"]?["securitySchemes"]?["Bearer"]?["scheme"]?.GetValue<string>());
+        var security = doc["paths"]![path]![method]!["security"]?.AsArray();
+        Assert.Equal(needsToken, security?.Any(requirement => requirement!.AsObject().ContainsKey("Bearer")) == true);
+    }
+
+    [Fact]
+    public void A_jwt_secret_shorter_than_32_bytes_stops_the_server()
+    {
+        Assert.Throws<InvalidOperationException>(() => Auth.TokenService.CreateKey("too-short"));
+    }
 }
