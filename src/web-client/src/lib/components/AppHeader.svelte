@@ -5,7 +5,13 @@
 
 <header class="app-header">
 	<a class="brand" href="/" aria-label={m.home_link_label()}>AREA</a>
-	<LanguageSwitcher />
+	<div class="header-actions">
+		<nav aria-label={m.auth_navigation_label()}>
+			<a href="/login">{m.login_link()}</a>
+			<a href="/register">{m.register_link()}</a>
+		</nav>
+		<LanguageSwitcher />
+	</div>
 </header>
 
 <style>
@@ -26,5 +32,33 @@
 		font-weight: 800;
 		letter-spacing: 0.18em;
 		text-decoration: none;
+	}
+
+	.header-actions,
+	nav {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	nav a {
+		color: #d8e4de;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	nav a:hover {
+		color: #ffb17e;
+	}
+
+	@media (max-width: 32rem) {
+		.header-actions,
+		nav {
+			gap: 0.6rem;
+		}
+
+		nav a {
+			font-size: 0.9rem;
+		}
 	}
 </style>
