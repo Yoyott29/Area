@@ -12,6 +12,11 @@
     <ProjectReference Include="..\..\src\Area.Engine\Area.Engine.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The demo workflows the repository publishes are the fixtures: the tests read the real format. -->
+    <None Include="..\..\..\explorations\area-format\mvp-bug-triage.json;..\..\..\explorations\area-format\final-bug-triage-4-reactions.json;..\..\..\explorations\area-format\workflow.schema.json"
+          Link="fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
