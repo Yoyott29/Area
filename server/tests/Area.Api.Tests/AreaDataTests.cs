@@ -40,7 +40,11 @@ public class AreaDataTests
         // that into ConnectionStrings:Database. One spelling for compose, the health endpoint
         // and the app, so a live database can never be reported as "not configured".
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Host=db;Database=area" })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Database"] = "Host=db;Database=area",
+                [TokenProtector.KeyConfigKey] = ApiDatabaseFixture.TestKey,
+            })
             .Build();
 
         Assert.True(configuration.HasAreaData());
@@ -60,6 +64,7 @@ public class AreaDataTests
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Database"] = "Host=localhost;Database=area",
+                [TokenProtector.KeyConfigKey] = ApiDatabaseFixture.TestKey,
                 [ServiceCollectionExtensions.MigrateAtStartupKey] = "false",
             }).Build();
         using var provider = new ServiceCollection().AddAreaData(configuration).BuildServiceProvider();
@@ -75,11 +80,16 @@ public class AreaDataTests
     public void Declining_the_startup_migration_is_the_exception_not_the_rule()
     {
         var unset = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Host=localhost;Database=area" }).Build();
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Database"] = "Host=localhost;Database=area",
+                [TokenProtector.KeyConfigKey] = ApiDatabaseFixture.TestKey,
+            }).Build();
         var on = new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Database"] = "Host=localhost;Database=area",
+                [TokenProtector.KeyConfigKey] = ApiDatabaseFixture.TestKey,
                 [ServiceCollectionExtensions.MigrateAtStartupKey] = "true",
             }).Build();
 
