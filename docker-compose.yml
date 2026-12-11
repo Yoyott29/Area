@@ -51,6 +51,8 @@ services:
       # the flat name GITHUB_TOKEN, like .env.example documents it. Empty: unauthenticated, capped at
       # 60 requests per hour.
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # ntfy server used by the ntfy.send_notification reaction.
+      NTFY_SERVER: ${NTFY_SERVER:-https://ntfy.sh}
     ports:
       - "8080:8080"
     depends_on:
