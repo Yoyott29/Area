@@ -15,6 +15,12 @@ public class SendWebhookMessageTests
         public Task<string> GetAccessTokenAsync(CancellationToken ct) => Task.FromResult(url);
     }
 
+    private sealed class MissingConnection : IConnectionAccessor
+    {
+        public Task<string> GetAccessTokenAsync(CancellationToken ct) =>
+            throw new PermanentNodeException("not_connected", "The area has no connection for this service.");
+    }
+
     private static IReactionNode Create(FakeHandler handler)
     {
         var services = new ServiceCollection();
@@ -25,8 +31,11 @@ public class SendWebhookMessageTests
 
     private static Task<System.Text.Json.Nodes.JsonObject> Run(
         IReactionNode node, string parameters = """{ "content": "New urgent issue" }""", string webhook = Webhook) =>
+        Run(node, parameters, new FixedConnection(webhook));
+
+    private static Task<System.Text.Json.Nodes.JsonObject> Run(IReactionNode node, string parameters, IConnectionAccessor connection) =>
         node.ExecuteAsync(
-            new ReactionContext(Guid.NewGuid(), "step-1", JsonDocument.Parse(parameters).RootElement, new FixedConnection(webhook)),
+            new ReactionContext(Guid.NewGuid(), "step-1", JsonDocument.Parse(parameters).RootElement, connection),
             CancellationToken.None);
 
     [Fact]
@@ -125,6 +134,55 @@ public class SendWebhookMessageTests
 
         await Assert.ThrowsAsync<PermanentNodeException>(() => Run(Create(handler), webhook: webhook));
 
+        Assert.Empty(handler.Sent);
+    }
+
+    [Fact]
+    public async Task The_connection_wins_over_the_webhook_url_parameter()
+    {
+        var handler = new FakeHandler(HttpStatusCode.NoContent);
+
+        await Run(Create(handler), """{ "content": "hi", "webhook_url": "https://other.example/hook" }""", Webhook);
+
+        Assert.Equal("discord.com", Assert.Single(handler.Sent).Uri.Host);
+    }
+
+    [Fact]
+    public async Task Without_a_connection_the_webhook_url_parameter_is_used()
+    {
+        var handler = new FakeHandler(HttpStatusCode.NoContent);
+
+        var output = await Run(Create(handler), $$"""{ "content": "hi", "webhook_url": "{{Webhook}}" }""", new MissingConnection());
+
+        Assert.Equal(Webhook, Assert.Single(handler.Sent).Uri.ToString());
+        Assert.Equal(["content"], output.Select(p => p.Key));
+    }
+
+    [Fact]
+    public async Task Without_a_connection_a_plain_http_parameter_is_refused()
+    {
+        var handler = new FakeHandler(HttpStatusCode.NoContent);
+
+        var error = await Assert.ThrowsAsync<PermanentNodeException>(() =>
+            Run(Create(handler), """{ "content": "hi", "webhook_url": "http://discord.com/api/webhooks/1/secret-token" }""", new MissingConnection()));
+
+        Assert.Equal("invalid_webhook", error.Code);
+        Assert.DoesNotContain("secret-token", error.Message);
+        Assert.Empty(handler.Sent);
+    }
+
+    [Fact]
+    public async Task Without_a_connection_or_a_parameter_the_step_fails_permanently()
+    {
+        var handler = new FakeHandler(HttpStatusCode.NoContent);
+
+        var error = await Assert.ThrowsAsync<PermanentNodeException>(() =>
+            Run(Create(handler), """{ "content": "hi" }""", new MissingConnection()));
+
+        Assert.Equal("invalid_webhook", error.Code);
+        Assert.DoesNotContain("://", error.Message);
+        Assert.DoesNotContain("webhooks/", error.Message);
+        Assert.DoesNotContain("discord.com", error.Message);
         Assert.Empty(handler.Sent);
     }
 }

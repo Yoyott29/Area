@@ -49,4 +49,17 @@ public class DiscordRegistrationTests
         Assert.Empty(node.Validate(JsonDocument.Parse($$"""{ "content": "{{new string('a', 2000)}}" }""").RootElement));
         Assert.Contains(node.Validate(JsonDocument.Parse($$"""{ "content": "{{new string('a', 2001)}}" }""").RootElement), e => e.Path == "content");
     }
+
+    [Fact]
+    public void Webhook_url_is_optional_and_content_is_required()
+    {
+        var properties = Node().ParametersType.GetProperties();
+        bool IsRequired(string name) =>
+            properties.Single(p => p.Name == name).IsDefined(typeof(System.ComponentModel.DataAnnotations.RequiredAttribute), false);
+
+        Assert.True(IsRequired("Content"));
+        Assert.False(IsRequired("WebhookUrl"));
+        Assert.Empty(Node().Validate(JsonDocument.Parse("""{ "content": "hi" }""").RootElement));
+        Assert.Empty(Node().Validate(JsonDocument.Parse("""{ "content": "hi", "webhook_url": "https://discord.com/api/webhooks/1/x" }""").RootElement));
+    }
 }
