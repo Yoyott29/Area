@@ -48,6 +48,14 @@ jobs:
           done
           exit $missing
 
+      # The clients are written against server/openapi/area.json, so a route that changes without
+      # that file changing must fail here, by name. The full test step below runs the same two tests;
+      # this one exists so the break is not buried in the whole suite's log. The OpenApi packages are
+      # floating (10.0.*), so a red step after a patch bump is expected: regenerate and commit the
+      # file, the command is in the failure message. --no-build reuses the Release build above.
+      - name: OpenAPI contract is up to date
+        run: dotnet test server/Area.sln -c Release --no-build --filter "FullyQualifiedName~OpenApiContractTests" --logger "console;verbosity=normal"
+
       # The logger prints the test count in the log, so a silent zero-test run is visible
       - name: Test
         run: dotnet test server/Area.sln -c Release --no-build --logger "console;verbosity=normal"
