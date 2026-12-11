@@ -29,6 +29,9 @@ public sealed class FakeRunQueue : IRunQueue
 
     public List<RecordedFailure> Failures { get; } = [];
 
+    /// <summary>Reaction steps in the order the worker recorded them.</summary>
+    public List<ReactionStep> Reactions { get; } = [];
+
     public Task<IClaimedRun?> TakeNextAsync(DateTimeOffset now, CancellationToken ct)
     {
         if (Due.Count == 0)
@@ -71,6 +74,12 @@ public sealed class FakeRunQueue : IRunQueue
         public Task FailAsync(PollStep? step, RetryDecision decision, string message, DateTimeOffset now, CancellationToken ct)
         {
             queue.Failures.Add(new RecordedFailure(step, decision, message, now));
+            return Task.CompletedTask;
+        }
+
+        public Task RecordReactionAsync(ReactionStep step, DateTimeOffset now, CancellationToken ct)
+        {
+            queue.Reactions.Add(step);
             return Task.CompletedTask;
         }
 

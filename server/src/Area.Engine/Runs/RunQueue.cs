@@ -132,21 +132,7 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             DateTimeOffset now,
             CancellationToken ct)
         {
-            // (run_id, node_id) is unique: a retry updates the step of the first attempt.
-            var row = await db.RunSteps.SingleOrDefaultAsync(s => s.RunId == run.Id && s.NodeId == step.NodeId, ct);
-            if (row is null)
-            {
-                row = new RunStep
-                {
-                    RunId = run.Id,
-                    NodeId = step.NodeId,
-                    NodeType = step.NodeType,
-                    IdempotencyKey = $"{run.Id}:{step.NodeId}",
-                    StartedAt = now,
-                };
-                db.RunSteps.Add(row);
-            }
-
+            var row = await RowAsync(step.NodeId, step.NodeType, now, ct);
             row.Status = status;
             row.Attempts = step.Attempt;
             row.Input = step.Input;
@@ -154,6 +140,41 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             row.ErrorCode = failure?.Code;
             row.ErrorMessage = failure?.Message;
             row.FinishedAt = now;
+        }
+
+        public async Task RecordReactionAsync(ReactionStep step, DateTimeOffset now, CancellationToken ct)
+        {
+            var row = await RowAsync(step.NodeId, step.NodeType, step.StartedAt, ct);
+            row.Status = step.Failure is null ? "succeeded" : "failed";
+            row.Attempts = step.Attempts;
+            row.Input = step.Input;
+            row.Output = step.Output;
+            row.ErrorCode = step.Failure?.Code;
+            row.ErrorMessage = step.Failure?.Message;
+            row.FinishedAt = now;
+
+            // The run's transaction is committed by now: this save is a transaction of its own.
+            await db.SaveChangesAsync(ct);
+        }
+
+        private async Task<RunStep> RowAsync(string nodeId, string nodeType, DateTimeOffset startedAt, CancellationToken ct)
+        {
+            // (run_id, node_id) is unique: a retry updates the step of the first attempt.
+            var row = await db.RunSteps.SingleOrDefaultAsync(s => s.RunId == run.Id && s.NodeId == nodeId, ct);
+            if (row is null)
+            {
+                row = new RunStep
+                {
+                    RunId = run.Id,
+                    NodeId = nodeId,
+                    NodeType = nodeType,
+                    IdempotencyKey = $"{run.Id}:{nodeId}",
+                    StartedAt = startedAt,
+                };
+                db.RunSteps.Add(row);
+            }
+
+            return row;
         }
 
         private static JsonElement StepOutput(IReadOnlyList<PolledEvent> events, List<string> fresh)
