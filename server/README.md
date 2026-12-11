@@ -85,6 +85,7 @@ database rather than from your code:
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
 | `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` |
 | `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message` |
+| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 
