@@ -7,7 +7,8 @@ using Area.Abstractions;
 namespace Area.Connectors.Discord;
 
 public sealed record SendWebhookMessageParams(
-    [property: Required, StringLength(2000, MinimumLength = 1), Description("Text of the message, 1 to 2000 characters")] string Content);
+    [property: Required, StringLength(2000, MinimumLength = 1), Description("Text of the message, 1 to 2000 characters")] string Content,
+    [property: Description("Discord webhook to post to, used when the area has no stored connection")] string? WebhookUrl = null);
 
 public sealed record SendWebhookMessageOutput(
     [property: Description("Text that was sent")] string Content);
@@ -23,14 +24,13 @@ public sealed class SendWebhookMessageReaction(IHttpClientFactory httpClients)
     protected override async Task<SendWebhookMessageOutput> ExecuteAsync(
         SendWebhookMessageParams parameters, ReactionContext ctx, CancellationToken ct)
     {
-        // The webhook URL is the user's credential for this service, not a parameter of the node.
-        var webhookUrl = await ctx.Connection.GetAccessTokenAsync(ct);
+        var webhookUrl = await ResolveWebhookAsync(parameters, ctx, ct);
         if (!Uri.TryCreate(webhookUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
         {
             throw new PermanentNodeException("invalid_webhook", "The Discord webhook URL is not a valid https address.");
         }
 
-        // Discord has no idempotency header: when the engine retries a step whose first attempt
+        // Discord has no idempotency header, whichever webhook is used: when the engine retries a step whose first attempt
         // reached Discord but lost the answer, the message appears twice. The key is therefore
         // never sent; it only goes into the error messages so that a failed step can be traced.
         var body = new { content = parameters.Content };
@@ -53,6 +53,23 @@ public sealed class SendWebhookMessageReaction(IHttpClientFactory httpClients)
 
         // A 2xx answer carries an empty body: what was sent is the only thing worth recording.
         return new SendWebhookMessageOutput(parameters.Content);
+    }
+
+    /// <summary>
+    /// Prefers the webhook stored with the user's connection; the parameter only covers areas
+    /// that have no connection yet. Neither value may appear in an error, the URL holds a token.
+    /// </summary>
+    private static async Task<string?> ResolveWebhookAsync(
+        SendWebhookMessageParams parameters, ReactionContext ctx, CancellationToken ct)
+    {
+        try
+        {
+            return await ctx.Connection.GetAccessTokenAsync(ct);
+        }
+        catch (PermanentNodeException)
+        {
+            return parameters.WebhookUrl;
+        }
     }
 
     private static Exception Failure(HttpResponseMessage response, string step)
