@@ -9,6 +9,8 @@
     <ProjectReference Include="..\Area.Core\Area.Core.csproj" />
     <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
     <ProjectReference Include="..\Area.Engine\Area.Engine.csproj" />
+    <ProjectReference Include="..\Area.Connectors.GitHub\Area.Connectors.GitHub.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Discord\Area.Connectors.Discord.csproj" />
     <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
   </ItemGroup>
 </Project>
