@@ -45,6 +45,10 @@ services:
       Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081}
       # Signs the login tokens (JWT). Empty: random key, a restart logs everyone out.
       Jwt__Secret: ${JWT_SECRET:-}
+      # Token the server sends to the GitHub API (github.new_issue polls every minute). Read under
+      # the flat name GITHUB_TOKEN, like .env.example documents it. Empty: unauthenticated, capped at
+      # 60 requests per hour.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     ports:
       - "8080:8080"
     depends_on:
