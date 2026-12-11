@@ -29,6 +29,11 @@ public class ApiContractTests(WebApplicationFactory<Program> factory) : IClassFi
     [InlineData("get", "/me", true)]
     [InlineData("post", "/auth/login", false)]
     [InlineData("post", "/auth/register", false)]
+    [InlineData("get", "/areas", true)]
+    [InlineData("post", "/areas", true)]
+    [InlineData("get", "/areas/{id}", true)]
+    [InlineData("patch", "/areas/{id}", true)]
+    [InlineData("delete", "/areas/{id}", true)]
     public async Task OpenApi_document_marks_the_routes_that_need_a_bearer_token(string method, string path, bool needsToken)
     {
         var doc = JsonNode.Parse(await factory.CreateClient().GetStringAsync("/openapi.json"))!;
