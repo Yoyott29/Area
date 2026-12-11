@@ -1,3 +1,5 @@
+using Area.Api;
+using Area.Api.Auth;
 using Area.Api.Endpoints;
 using Area.Api.Health;
 using Area.Connectors.Timer;
@@ -8,8 +10,10 @@ using Area.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi(options => options.AddHealthDocument());
+builder.Services.AddOpenApi(options => options.AddHealthDocument().AddBearerDocument());
 builder.Services.AddAreaHealth();
+builder.Services.AddAreaCors(builder.Configuration);
+builder.Services.AddAreaAuth(builder.Configuration);
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
 builder.Services.AddAreaEngine(builder.Configuration);
@@ -26,8 +30,14 @@ app.Services.GetRequiredService<AboutCatalog>();
 // before the first request is served. Retries while PostgreSQL finishes starting.
 await app.Services.ApplyAreaMigrationsAsync(app.Logger);
 
+app.UseCors();
+// Read the token first (who?), then apply the route's rules (allowed?).
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapOpenApi("/openapi.json");
 app.MapAboutEndpoints();
+app.MapAuthEndpoints();
+app.MapAreaEndpoints();
 app.MapAreaHealth();
 
 app.Run();

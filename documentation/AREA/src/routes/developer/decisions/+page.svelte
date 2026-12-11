@@ -12,26 +12,30 @@
 <th>Decision</th>
 <th>Status</th>
 <th>Date</th>
+<th>Accepted on</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><a href="/developer/adr-connectors">01</a></td>
 <td>How we add services (connectors)</td>
-<td>Proposed</td>
+<td>Accepted</td>
 <td>2026-12-01</td>
+<td>2026-12-10</td>
 </tr>
 <tr>
 <td><a href="/developer/adr-workflow-storage">02</a></td>
 <td>How a workflow is stored</td>
-<td>Proposed</td>
+<td>Accepted</td>
 <td>2026-12-01</td>
+<td>2026-12-10</td>
 </tr>
 <tr>
 <td><a href="/developer/adr-engine">03</a></td>
 <td>How the engine detects and runs events</td>
-<td>Proposed</td>
+<td>Accepted</td>
 <td>2026-12-01</td>
+<td>2026-12-10</td>
 </tr>
 </tbody>
 </table>
@@ -53,7 +57,7 @@
 </tr>
 <tr>
 <td><strong>Date</strong></td>
-<td>When the decision was written</td>
+<td>When the decision was written; accepted records also show when their status was set to Accepted</td>
 <td>Required by ENG-ADR: records are dated</td>
 </tr>
 <tr>

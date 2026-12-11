@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.*" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <!-- Declared on purpose: the Design package below pulls in the newest EF Core patch, while Npgsql
+         only asks for an older one. Without these two lines the projects that reference this one
+         restore the older patch and the build fails with CS1705 (Infrastructure compiled against
+         10.0.16, Engine resolving 10.0.15). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.*" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
       <PrivateAssets>all</PrivateAssets>

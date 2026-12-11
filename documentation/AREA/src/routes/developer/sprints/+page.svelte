@@ -4,48 +4,48 @@
 
 <article class="doc-content">
 <h1 id="sprints">Sprints</h1>
-<p>On travaille en <strong>sprints d’une semaine</strong>, du lundi au vendredi, avec une <strong>réunion le vendredi</strong>.</p>
-<p>Une page par sprint : Sprint 1, Sprint 2… Chacun coche ses tâches (<code>- [x]</code>) au fur et à mesure et pousse la mise à jour avec sa PR.</p>
+<p>We work in <strong>one-week sprints</strong>, Monday to Friday, with a <strong>meeting on Friday</strong>.</p>
+<p>One page per sprint: Sprint 1, Sprint 2… Everyone ticks their tasks (<code>- [x]</code>) as they go and pushes the update with their PR.</p>
 <table>
 <thead>
 <tr>
 <th>Sprint</th>
 <th>Dates</th>
-<th>Objectif</th>
+<th>Goal</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><a href="/developer/sprint-01">Sprint 1</a></td>
 <td>30/11 → 04/12</td>
-<td>Préparer la mid-term : démo Docker, archi validée, squelettes</td>
+<td>Get ready for the mid-term: Docker demo, validated architecture, skeletons</td>
 </tr>
 <tr>
 <td><a href="/developer/sprint-02">Sprint 2</a></td>
 <td>07/12 → 11/12</td>
-<td>Tout pour la Defense 2 (MVP) : tout se lance, workflow MVP testable sur le web et le mobile</td>
+<td>Everything the Defense 2 (MVP) needs: every part starts, the MVP workflow can be tested on web and mobile</td>
 </tr>
 </tbody>
 </table>
-<h2 id="les-codes-de-tâche">Les codes de tâche</h2>
-<p>Ils viennent de la <a href="/developer/roadmap">roadmap</a> : une lettre pour le rôle, puis le numéro de la tâche dans ce rôle.</p>
+<h2 id="task-codes">Task codes</h2>
+<p>They come from the <a href="/developer/roadmap">roadmap</a>: one letter for the role, then the task number within that role.</p>
 <table>
 <thead>
 <tr>
-<th>Lettre</th>
-<th>Rôle</th>
-<th>Qui</th>
+<th>Letter</th>
+<th>Role</th>
+<th>Who</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>S</strong></td>
-<td>Server (back)</td>
+<td>Server (back end)</td>
 <td>Arthur P</td>
 </tr>
 <tr>
 <td><strong>F</strong></td>
-<td>Flexible (serveur, db, CI, Docker)</td>
+<td>Flexible (server, database, CI, Docker)</td>
 <td>JB</td>
 </tr>
 <tr>
@@ -60,39 +60,39 @@
 </tr>
 </tbody>
 </table>
-<h2 id="la-réunion-du-vendredi-30-min">La réunion du vendredi (30 min)</h2>
+<h2 id="the-friday-meeting-30-min">The Friday meeting (30 min)</h2>
 <ol>
-<li><strong>Revue du sprint (10 min)</strong> : chacun montre ce qui est fini (démo si possible), on coche ce qui est fait.</li>
-<li><strong>Rétro (10 min)</strong> : ce qui a marché, ce qui a bloqué, une chose à changer pour le prochain sprint.</li>
-<li><strong>Planification (10 min)</strong> : on crée le fichier du sprint suivant, on reporte les tâches non finies, chacun choisit ses tâches dans la roadmap.</li>
+<li><strong>Sprint review (10 min)</strong>: everyone shows what is finished (with a demo when possible), and we tick what is done.</li>
+<li><strong>Retro (10 min)</strong>: what worked, what blocked us, one thing to change for the next sprint.</li>
+<li><strong>Planning (10 min)</strong>: we create the next sprint page, carry over the unfinished tasks, and everyone picks their tasks from the roadmap.</li>
 </ol>
-<h2 id="une-tâche-est-finie-quand">Une tâche est finie quand</h2>
+<h2 id="a-task-is-done-when">A task is done when</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> le code est mergé sur <code>main</code> via une PR relue par 1 personne ;</li>
-<li class="task-list-item"><input type="checkbox" disabled> la CI est verte ;</li>
-<li class="task-list-item"><input type="checkbox" disabled> la doc est à jour si besoin (OpenAPI, pages Svelte) ;</li>
-<li class="task-list-item"><input type="checkbox" disabled> pour une interface : testée au clavier / lecteur d’écran.</li>
+<li class="task-list-item"><input type="checkbox" disabled> the code is merged on <code>main</code> through a PR reviewed by 1 person;</li>
+<li class="task-list-item"><input type="checkbox" disabled> the CI is green;</li>
+<li class="task-list-item"><input type="checkbox" disabled> the docs are updated if needed (OpenAPI, Svelte pages);</li>
+<li class="task-list-item"><input type="checkbox" disabled> for a user interface: tested with the keyboard and a screen reader.</li>
 </ul>
-<h2 id="modèle-pour-un-nouveau-sprint">Modèle pour un nouveau sprint</h2>
-<pre class="language-markdown">{@html `<code class="language-markdown"><span class="token title important"><span class="token punctuation">#</span> Sprint N : JJ/MM → JJ/MM</span>
+<h2 id="template-for-a-new-sprint">Template for a new sprint</h2>
+<pre class="language-markdown">{@html `<code class="language-markdown"><span class="token title important"><span class="token punctuation">#</span> Sprint N: DD/MM → DD/MM</span>
 
-<span class="token bold"><span class="token punctuation">**</span><span class="token content">Objectif :</span><span class="token punctuation">**</span></span> ...
-<span class="token bold"><span class="token punctuation">**</span><span class="token content">Réunion :</span><span class="token punctuation">**</span></span> vendredi JJ/MM
+<span class="token bold"><span class="token punctuation">**</span><span class="token content">Goal:</span><span class="token punctuation">**</span></span> ...
+<span class="token bold"><span class="token punctuation">**</span><span class="token content">Meeting:</span><span class="token punctuation">**</span></span> Friday DD/MM
 
-<span class="token title important"><span class="token punctuation">##</span> Arthur P (back, S)</span>
-<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Sx</span><span class="token punctuation">**</span></span> : ...
+<span class="token title important"><span class="token punctuation">##</span> Arthur P (back end, S)</span>
+<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Sx</span><span class="token punctuation">**</span></span>: ...
 
 <span class="token title important"><span class="token punctuation">##</span> JB (flexible, F)</span>
-<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Fx</span><span class="token punctuation">**</span></span> : ...
+<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Fx</span><span class="token punctuation">**</span></span>: ...
 
 <span class="token title important"><span class="token punctuation">##</span> Eliott (web, W)</span>
-<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Wx</span><span class="token punctuation">**</span></span> : ...
+<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Wx</span><span class="token punctuation">**</span></span>: ...
 
 <span class="token title important"><span class="token punctuation">##</span> Arthur V (mobile, M)</span>
-<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Mx</span><span class="token punctuation">**</span></span> : ...
+<span class="token list punctuation">-</span> [ ] <span class="token bold"><span class="token punctuation">**</span><span class="token content">Mx</span><span class="token punctuation">**</span></span>: ...
 
-<span class="token title important"><span class="token punctuation">##</span> Bilan (rempli à la réunion)</span>
-<span class="token list punctuation">-</span> Fait :
-<span class="token list punctuation">-</span> Reporté au sprint suivant :
-<span class="token list punctuation">-</span> Rétro (à garder / à changer) :</code>`}</pre>
+<span class="token title important"><span class="token punctuation">##</span> Review (filled in at the meeting)</span>
+<span class="token list punctuation">-</span> Done:
+<span class="token list punctuation">-</span> Carried over to the next sprint:
+<span class="token list punctuation">-</span> Retro (keep / change):</code>`}</pre>
 </article>

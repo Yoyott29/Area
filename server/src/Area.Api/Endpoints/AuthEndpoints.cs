@@ -1,0 +1,144 @@
+using System.Security.Claims;
+using Area.Api.Auth;
+using Area.Infrastructure;
+using Area.Infrastructure.Entities;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Area.Api.Endpoints;
+
+// Body of POST /auth/register.
+public sealed record RegisterRequest(string Email, string Password);
+
+// A user as the API shows it (never the password hash).
+public sealed record UserResponse(Guid Id, string Email, string Locale);
+
+// Body of POST /auth/login.
+public sealed record LoginRequest(string Email, string Password);
+
+// Login response: the token for protected routes.
+public sealed record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
+
+public static class AuthEndpoints
+{
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
+    {
+        // Auth routes, all under /auth.
+        var auth = app.MapGroup("/auth").WithTags("Auth");
+
+        auth.MapPost("/register", Register)
+            .WithName("Register")
+            .WithSummary("Create an account with an email and a password.");
+        auth.MapPost("/login", Login)
+            .WithName("Login")
+            .WithSummary("Log in with an email and a password.")
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        // The logged-in user (needs the token).
+        app.MapGet("/me", Me)
+            .RequireAuthorization()
+            .WithName("GetMe")
+            .WithTags("Auth")
+            .WithSummary("The logged-in user, read from the bearer token.")
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        return app;
+    }
+
+    // Password length rule, same for web and mobile.
+    private const int MinPasswordLength = 8;
+    private const int MaxPasswordLength = 128;
+
+    // PBKDF2 with a random salt per password (ASP.NET Core Identity).
+    private static readonly PasswordHasher<User> Hasher = new();
+
+    private static async Task<Results<Created<UserResponse>, ValidationProblem, Conflict>> Register(
+        RegisterRequest body,
+        [FromServices] AreaDb db,
+        CancellationToken cancellationToken)
+    {
+        var email = NormalizeEmail(body.Email);
+        var errors = new Dictionary<string, string[]>();
+        if (email.Length is 0 or > 254 || !email.Contains('@'))
+        {
+            errors["email"] = ["Enter a valid email address."];
+        }
+        if (body.Password is null || body.Password.Length < MinPasswordLength || body.Password.Length > MaxPasswordLength)
+        {
+            errors["password"] = [$"The password needs {MinPasswordLength} to {MaxPasswordLength} characters."];
+        }
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
+        {
+            return TypedResults.Conflict();
+        }
+
+        var user = new User { Email = email };
+        user.PasswordHash = Hasher.HashPassword(user, body.Password!);
+        db.Users.Add(user);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Two sign-ups with the same email at once: the unique index decides.
+            return TypedResults.Conflict();
+        }
+
+        return TypedResults.Created("/me", ToResponse(user));
+    }
+
+    private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>> Login(
+        LoginRequest body,
+        [FromServices] AreaDb db,
+        TokenService tokens,
+        CancellationToken cancellationToken)
+    {
+        var email = NormalizeEmail(body.Email);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+
+        // Same 401 for unknown email and wrong password: do not reveal which emails exist.
+        if (user?.PasswordHash is null || body.Password is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = Hasher.VerifyHashedPassword(user, user.PasswordHash, body.Password);
+        if (result == PasswordVerificationResult.Failed)
+        {
+            return TypedResults.Unauthorized();
+        }
+        if (result == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            // Old hash settings: store the hash again with the current ones.
+            user.PasswordHash = Hasher.HashPassword(user, body.Password);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(tokens.Issue(user, DateTimeOffset.UtcNow));
+    }
+
+    private static async Task<Results<Ok<UserResponse>, UnauthorizedHttpResult>> Me(
+        ClaimsPrincipal principal,
+        [FromServices] AreaDb db,
+        CancellationToken cancellationToken)
+    {
+        // Valid token, but the account may have been deleted since.
+        var userId = principal.UserId();
+        var user = userId is null ? null : await db.Users.FindAsync([userId.Value], cancellationToken);
+        return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(ToResponse(user));
+    }
+
+    // " Alice@Mail.com" and "alice@mail.com" are the same account.
+    private static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
+
+    private static UserResponse ToResponse(User user) => new(user.Id, user.Email, user.Locale);
+}

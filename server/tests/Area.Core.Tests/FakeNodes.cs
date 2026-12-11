@@ -22,6 +22,20 @@ public sealed class EchoReaction(string type = "fake.echo") : Reaction<EchoParam
         Task.FromResult(new EchoOutput(parameters.Text, ["a"]));
 }
 
+public sealed record TickParams([property: Required, Range(1, 60)] int Every);
+
+public sealed record TickOutput(string Title);
+
+public sealed class TickTrigger : Trigger<TickParams, TickOutput>
+{
+    public override string Type => "fake.tick";
+
+    public override string Description => "Fires on every tick.";
+
+    protected override Task<PollResult> PollAsync(TickParams parameters, TriggerContext ctx, CancellationToken ct) =>
+        Task.FromResult(new PollResult([], NextCursor: null));
+}
+
 public sealed class NoConnection : IConnectionAccessor
 {
     public Task<string> GetAccessTokenAsync(CancellationToken ct) => throw new InvalidOperationException("No connection.");

@@ -24,7 +24,22 @@ docker compose up --build     # db + serveur (8080) + client web (8081)
 curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
 ```
 
-Le service `web` construit pour l'instant le client d'exploration (`explorations/web`) en attendant le vrai client web ; ce qu'il devra fournir est décrit dans [docker-compose.yml](docker-compose.yml). Arrêt : `docker compose down` (`-v` efface aussi la base).
+Le service `web` construit le vrai client SvelteKit de `src/web-client/` et le sert sur le port **8081**. L'URL de l'API visible par le navigateur est configurée avec `PUBLIC_API_URL` dans `.env` (par défaut `http://localhost:8080`). Si le navigateur est sur une autre machine, remplace `localhost` par l'adresse IP de la machine Docker puis reconstruis l'image web. Arrêt : `docker compose down` (`-v` efface aussi la base).
+
+## Application Android (APK)
+
+L'APK est construit par Docker, à la demande (le premier build télécharge Flutter et le SDK Android : plusieurs minutes et quelques Go) :
+
+```bash
+docker compose --profile mobile up --build    # en plus de db, serveur et web
+```
+
+- Le service `client_mobile` compile `mobile/` en release avec une version de Flutter figée (`mobile/Dockerfile`) et sert le fichier sur **http://localhost:8082/client.apk** (`APK_PORT` dans `.env` change le port).
+- Sur un téléphone Android connecté au même réseau que la machine : ouvrir `http://<IP de la machine>:8082/`, télécharger `client.apk`, autoriser l'installation, puis saisir dans l'app l'adresse du serveur `http://<IP de la machine>:8080`.
+- Pour récupérer le fichier : `docker compose --profile mobile cp client_mobile:/usr/share/nginx/html/client.apk .`
+- APK plus léger pour un téléphone seulement (environ 16 Mo au lieu de 51 Mo) : `docker compose --profile mobile build --build-arg TARGET_PLATFORM=android-arm64 client_mobile`. Il ne tourne pas sur l'émulateur x86_64.
+
+Détails de l'app : [mobile/README.md](mobile/README.md).
 
 ## Démo d'exploration (soutenance)
 
