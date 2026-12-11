@@ -80,6 +80,7 @@ database rather than from your code:
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
+| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 
