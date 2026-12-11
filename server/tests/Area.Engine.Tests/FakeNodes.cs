@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Area.Abstractions;
 using Area.Core.Registry;
 
@@ -30,6 +31,32 @@ public sealed class FakeTrigger(string type, Func<TriggerContext, CancellationTo
     {
         Calls.Add(ctx);
         return poll(ctx, ct);
+    }
+}
+
+/// <summary>A reaction whose behaviour the test chooses; it keeps the contexts it was called with.</summary>
+public sealed class FakeReaction(string type, Func<ReactionContext, JsonObject> execute) : IReactionNode
+{
+    public List<ReactionContext> Calls { get; } = [];
+
+    public string Type => type;
+
+    public string ServiceId => type.Split('.', 2)[0];
+
+    public NodeKind Kind => NodeKind.Reaction;
+
+    public string Description => "A reaction the test controls.";
+
+    public Type ParametersType => typeof(JsonElement);
+
+    public Type OutputType => typeof(JsonElement);
+
+    public IReadOnlyList<ValidationError> Validate(JsonElement parameters) => [];
+
+    public Task<JsonObject> ExecuteAsync(ReactionContext ctx, CancellationToken ct)
+    {
+        Calls.Add(ctx);
+        return Task.FromResult(execute(ctx));
     }
 }
 

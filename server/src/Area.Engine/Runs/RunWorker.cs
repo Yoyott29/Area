@@ -43,10 +43,16 @@ public sealed class RunWorker(
         var node = TriggerNode.From(run.Definition);
         var step = node is null ? null : new PollStep(node.Id, node.Type, node.Parameters, run.Attempts + 1);
 
+        // Read before the poll: a workflow whose steps, condition or branches break the published
+        // format fails this run permanently (invalid_definition) without consuming events it would
+        // never act on. No step to blame, like a missing trigger. A trigger-only definition reads
+        // as an empty plan and polls exactly as before.
+        ReactionPlan? plan = null;
         List<PolledEvent> events;
         JsonElement? nextCursor;
         try
         {
+            plan = ReactionPlan.From(run.Definition);
             (events, nextCursor) = await PollAsync(run, node, ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
@@ -57,7 +63,7 @@ public sealed class RunWorker(
             var now = clock.GetUtcNow();
             var decision = RetryPolicy.Decide(failure, run.Attempts + 1, now, options.Value.Retry, Random.Shared.NextDouble() * 2 - 1);
 
-            await claimed.FailAsync(step, decision, failure.Message, now, ct);
+            await claimed.FailAsync(plan is null ? null : step, decision, failure.Message, now, ct);
             logger.LogWarning(
                 exception,
                 "Run {RunId} of area {AreaId}: poll failed ({Code}), {Outcome}.",
@@ -72,9 +78,6 @@ public sealed class RunWorker(
         // failure. It reaches the loop, the transaction rolls back and the run is taken again.
         var fresh = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct);
 
-        // Hand-off point. Reactions are not executed by this worker: the keys in `fresh` are the
-        // events this area had never seen, and they are where the reaction executor takes over.
-        // Until it exists, a run ends here, succeeded, with its events recorded in its trigger step.
         logger.Log(
             fresh.Count > 0 ? LogLevel.Information : LogLevel.Debug,
             "Run {RunId} of area {AreaId}: {New} new event(s) out of {Polled}.",
@@ -82,6 +85,34 @@ public sealed class RunWorker(
             run.AreaId,
             fresh.Count,
             events.Count);
+
+        // The keys in `fresh` are the events this area had never seen: only they reach the reactions.
+        // The run is already committed as succeeded; each later step is saved as it finishes.
+        //
+        // A run acts on ONE event: the first new one, in the order the trigger returned them.
+        // run_steps holds one row per (run, node) and the idempotency key is exactly
+        // "{run_id}:{node_id}", so a second event in the same run would have to reuse the first one's
+        // rows and keys, and a reaction that deduplicates on its key would drop it. The other new
+        // events are still marked seen (the trigger step lists them with "new": true) but get no
+        // reactions; the warning below says how many. Acting on each needs one run per event.
+        var first = events.FirstOrDefault(e => fresh.Contains(e.Key));
+        if (!plan.IsEmpty && first is not null)
+        {
+            if (fresh.Count > 1)
+            {
+                logger.LogWarning(
+                    "Run {RunId} of area {AreaId}: {New} new events, reactions run for {Key} only; {Skipped} skipped.",
+                    run.RunId,
+                    run.AreaId,
+                    fresh.Count,
+                    first.Key,
+                    fresh.Count - 1);
+            }
+
+            var executor = new ReactionExecutor(registry, clock, options.Value, logger);
+            await executor.RunAsync(claimed, node!.Id, plan, first, ct);
+        }
+
         return true;
     }
 
