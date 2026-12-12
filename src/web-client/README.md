@@ -15,6 +15,8 @@ The home page fetches `GET /about.json` from `PUBLIC_API_URL` in the browser and
 
 The workflow builder reads trigger, reaction, and parameter schemas from `/about.json`, then submits validated workflows to `POST /areas`. Sign in at `/login` or create an account at `/register` before saving. The API requires a bearer token; the web client keeps it in memory only, so reloading the page signs you out. The builder never invents nodes: if the live catalog has no reaction connector, it explains that a valid automation cannot yet be created.
 
+The `/services` page loads authentication requirements from `/about.json` and starts OAuth through `GET /connections/{serviceId}/start`. The current API cannot list existing connections, confirm their status, disconnect them, or redirect the callback back to the client, so the page reports those limitations instead of assuming a connection succeeded.
+
 The dev server prints its local URL. Use these commands before opening a PR:
 
 ```sh
@@ -25,7 +27,7 @@ npm run build
 
 ## Structure
 
-- `src/routes/` contains SvelteKit routes and the global stylesheet.
+- `src/routes/` contains SvelteKit routes (`/builder`, `/services`, login/register) and the global stylesheet.
 - `src/lib/components/` contains shared UI components: the app header, language switcher, action button, and feature card.
 - `messages/fr.json` and `messages/en.json` contain the French and English translations.
 - `project.inlang/settings.json` configures Paraglide, which generates message functions in `src/lib/paraglide/`.

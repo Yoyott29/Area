@@ -7,6 +7,7 @@
 	<a class="brand" href="/" aria-label={m.home_link_label()}>AREA</a>
 	<div class="header-actions">
 		<nav aria-label={m.primary_navigation_label()}>
+			<a href="/services">{m.services_link()}</a>
 			<a href="/builder">{m.builder_link()}</a>
 			<a href="/login">{m.login_link()}</a>
 			<a href="/register">{m.register_link()}</a>
@@ -57,10 +58,26 @@
 		outline-offset: 3px;
 	}
 
-	@media (max-width: 32rem) {
+	@media (max-width: 40rem) {
+		.app-header {
+			align-items: flex-start;
+			flex-direction: column;
+		}
+
 		.header-actions,
 		nav {
+			align-items: flex-start;
 			gap: 0.6rem;
+		}
+
+		.header-actions {
+			flex-direction: column;
+			width: 100%;
+		}
+
+		nav {
+			flex-wrap: wrap;
+			width: 100%;
 		}
 
 		nav a {
