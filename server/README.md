@@ -79,7 +79,10 @@ database rather than from your code:
 | `src/Area.Abstractions` | Connector contracts: `INodeType`, `ITriggerNode`, `IReactionNode`, `Trigger<,>`, `Reaction<,>`, `AddService` / `AddNode<T>()` |
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
+| `src/Area.Engine` | The run worker, the scheduler and the reaction pipeline: `HookScheduler`, `RunWorker`, `RunQueue`, `RetryPolicy` |
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
+| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` |
+| `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message` |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 

@@ -2,7 +2,7 @@
 
 Application qui relie des services : quand une **action** se produit dans un service (ex. nouvelle issue GitHub), AREA déclenche une **réaction** dans un autre (ex. message Discord), même quand personne n'est connecté.
 
-Projet Epitech. **État : exploration terminée, démarrage du MVP.**
+Projet Epitech. **État : MVP en cours.** L'API (comptes, AREA, historique des exécutions), le moteur (planificateur et exécution des réactions) et la connexion OAuth2 des services existent ; le catalogue compte 4 services (Timer, GitHub, Discord, ntfy).
 
 ## Stack
 
@@ -20,6 +20,7 @@ Depuis la racine d'un clone :
 
 ```bash
 cp .env.example .env          # identifiants de la base (fichier ignoré par Git)
+sed -i "s|^TOKEN_ENCRYPTION_KEY=.*|TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env   # clé obligatoire, vide dans .env.example
 docker compose up --build     # db + serveur (8080) + client web (8081)
 curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
 ```
@@ -47,10 +48,10 @@ Détails de l'app : [mobile/README.md](mobile/README.md).
 cd explorations
 cp .env.example .env
 docker compose up --build                     # db + serveur (8080) + client web (8081)
-docker compose --profile mobile up --build    # + build de l'APK → http://localhost:8081/client.apk
+docker compose --profile mobile up --build    # + build de l'APK → http://localhost:8081/client.apk (servi par client_web de la démo ; 8082 dans la stack de la racine)
 ```
 
-Détail et script de démo : [explorations/README.md](explorations/README.md). Sans Docker : `bash start.sh`.
+Détail et script de démo : [explorations/README.md](explorations/README.md). Sans Docker, depuis la racine du dépôt (le script n'est pas dans `explorations/`) : `bash start.sh`.
 
 ## Client web
 
