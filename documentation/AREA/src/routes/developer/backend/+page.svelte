@@ -10,13 +10,13 @@
 >1. Scope: what the server must do in AREA</h2>
 <p>All business logic lives in the server (subject: “Clients & Server”). Concretely it must:</p>
 <ul>
-<li>serve an <strong>HTTP API described by OpenAPI</strong>, plus a browsable interface, and fail a test when code and description disagree;</li>
+<li>serve an <strong>HTTP API described by OpenAPI</strong> (<code>GET /openapi.json</code>; a browsable interface is not served yet), and fail a test when code and description disagree;</li>
 <li>handle <strong>local accounts</strong> (register, confirm, log in) and <strong>OpenID Connect</strong> login;</li>
 <li>store <strong>OAuth2 delegated tokens</strong> for services (GitHub, Gmail, Google Drive, Google Calendar) and refresh them, encrypted at rest (SEC-CRYPTO);</li>
 <li>run <strong>hooks with nobody logged in</strong>: timers, polling and webhooks, without triggering the same event twice;</li>
 <li>run the <strong>workflow engine</strong>: a linear chain of nodes, one optional condition with two branches, at least 4 reactions, data substitution like <code>&#123;&#123; trigger.subject &#125;&#125;</code> that never runs user code; retries without duplicate effects (ENG-RETRY);</li>
 <li>let us <strong>add a connector without touching the engine</strong> (ENG-EXT) and expose the catalogue in <code>about.json</code>;</li>
-<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH);</li>
+<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH; today only the database is probed, <code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>);</li>
 <li>run in Docker Compose next to PostgreSQL (<a
   href="/developer/persistence"
 >persistence.md</a>).</li>
@@ -341,7 +341,7 @@ Method: start time = from process launch to first <code>200 OK</code> (polling e
 <td><code>Scalar.AspNetCore</code></td>
 <td>3.4.0 / 2026-11-30</td>
 <td>67.9 M</td>
-<td>Alternative: <code>Swashbuckle.AspNetCore</code> 11.0.1 (UI only)</td>
+<td>Not wired yet: <code>/scalar</code> and <code>/swagger-ui/index.html</code> answer 404. Alternative: <code>Swashbuckle.AspNetCore</code> 11.0.1 (UI only)</td>
 </tr>
 <tr>
 <td>Contract and integration tests</td>
