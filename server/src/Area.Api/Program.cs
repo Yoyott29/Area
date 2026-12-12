@@ -5,6 +5,7 @@ using Area.Api.Health;
 using Area.Connectors.Discord;
 using Area.Connectors.GitHub;
 using Area.Connectors.Ntfy;
+using Area.Connectors.Gmail;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
@@ -28,6 +29,7 @@ builder.Services.AddTimerConnector();
 builder.Services.AddGitHubConnector(builder.Configuration);
 builder.Services.AddDiscordConnector();
 builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
+builder.Services.AddGmailConnector(builder.Configuration);
 
 var app = builder.Build();
 
