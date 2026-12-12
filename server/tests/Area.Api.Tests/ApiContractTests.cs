@@ -17,6 +17,8 @@ public class ApiContractTests(WebApplicationFactory<Program> factory) : IClassFi
     [InlineData("delete", "/areas/{id}", "204,401,404")]
     [InlineData("get", "/areas/{id}/runs", "200,400,401,404")]
     [InlineData("post", "/areas/{id}/runs", "202,401,404")]
+    [InlineData("get", "/connections/{serviceId}/start", "200,401,404")]
+    [InlineData("get", "/connections/callback", "200,400,403,502,503")]
     public async Task OpenApi_document_lists_the_route_with_its_status_codes(string method, string path, string statusCodes)
     {
         var doc = JsonNode.Parse(await factory.CreateClient().GetStringAsync("/openapi.json"))!;
@@ -38,6 +40,8 @@ public class ApiContractTests(WebApplicationFactory<Program> factory) : IClassFi
     [InlineData("delete", "/areas/{id}", true)]
     [InlineData("get", "/areas/{id}/runs", true)]
     [InlineData("post", "/areas/{id}/runs", true)]
+    [InlineData("get", "/connections/{serviceId}/start", true)]
+    [InlineData("get", "/connections/callback", false)]
     public async Task OpenApi_document_marks_the_routes_that_need_a_bearer_token(string method, string path, bool needsToken)
     {
         var doc = JsonNode.Parse(await factory.CreateClient().GetStringAsync("/openapi.json"))!;
