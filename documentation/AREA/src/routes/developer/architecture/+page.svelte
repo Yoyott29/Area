@@ -59,18 +59,18 @@
 <tbody>
 <tr>
 <td><strong>Service</strong></td>
-<td>A third-party platform the user holds an account on (GitHub, Gmail, Discord) or a built-in one (Timer). Offers actions and/or reactions.</td>
+<td>A third-party platform the user holds an account on (GitHub, Discord) or one that needs no account (Timer, ntfy). Offers actions and/or reactions.</td>
 <td><code>ServiceInfo</code>, id <code>github</code></td>
 </tr>
 <tr>
 <td><strong>Action</strong></td>
 <td>An event that happens inside a service and that we detect: “an issue is opened”.</td>
-<td><code>ITriggerNode</code>, id <code>github.issue_opened</code></td>
+<td><code>ITriggerNode</code>, id <code>github.new_issue</code></td>
 </tr>
 <tr>
 <td><strong>REAction</strong></td>
 <td>A task we perform inside a service in response: “send a Discord message”.</td>
-<td><code>IReactionNode</code>, id <code>discord.send_message</code></td>
+<td><code>IReactionNode</code>, id <code>discord.send_webhook_message</code></td>
 </tr>
 <tr>
 <td><strong>AREA</strong></td>
@@ -89,7 +89,7 @@
 </tr>
 <tr>
 <td><strong>Node type</strong></td>
-<td>The reusable definition of a node: its id, parameters, the keys it publishes, its code. <code>github.issue_opened</code> is a node type; “the trigger of my bug-triage workflow” is a node.</td>
+<td>The reusable definition of a node: its id, parameters, the keys it publishes, its code. <code>github.new_issue</code> is a node type; “the trigger of my bug-triage workflow” is a node.</td>
 <td><code>INodeType</code></td>
 </tr>
 <tr>
@@ -151,20 +151,20 @@
 <blockquote>
 <p><strong>When</strong> a new issue is opened on <code>area-team/area</code> (GitHub)
 <strong>Only if</strong> the issue has the label <code>bug</code>
-<strong>Then</strong> post an alert on Discord <strong>and</strong> mail the tech lead (Gmail)
+<strong>Then</strong> post an alert on Discord <strong>and</strong> notify the tech lead’s phone (ntfy)
 <strong>Otherwise</strong> post a simple “new issue” message on Discord.</p>
 </blockquote>
 <p>That is 1 trigger, 1 condition and 3 reaction nodes (2 on the “then” branch, 1 on the “else” branch). It satisfies the MVP requirement “a trigger, at least two reactions, and one condition”.</p>
 <h3 id="the-story-in-8-steps">The story in 8 steps</h3>
 <ol>
-<li><strong>Connect services (once).</strong> In the web client, the user clicks <em>Connect GitHub</em>. The server redirects to GitHub’s OAuth2 consent page; GitHub redirects back to our server with a code; the server exchanges it for an access token and a refresh token, <strong>encrypts them</strong> and stores them in <code>user_services</code>. Same for Gmail. For Discord the user pastes a channel webhook URL (also stored encrypted).</li>
+<li><strong>Connect services (once).</strong> In the web client, the user clicks <em>Connect GitHub</em>. The server answers with the URL of GitHub’s OAuth2 consent page (<code>GET /connections/github/start</code>); GitHub redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token, <strong>encrypts them</strong> and stores them in <code>user_services</code>. ntfy needs no connection. For Discord the user pastes a channel webhook URL (also stored encrypted).</li>
 <li><strong>Discover the catalogue.</strong> The builder reads <code>GET /about.json</code>: the list of services, their actions and reactions, their parameters (as JSON Schema) and the keys each one publishes. Nothing is hard-coded in the clients.</li>
-<li><strong>Build the workflow.</strong> Wizard step <em>When</em>: pick <code>GitHub &gt; New issue</code>, fill <code>repository</code>. Step <em>Only if</em>: pick <code>&#123;&#123;trigger.labels&#125;&#125;</code>, <code>contains</code>, <code>bug</code>. Step <em>Then</em> / <em>Otherwise</em>: add reactions and fill their fields; inserting a variable (<code>&#123;&#123;trigger.title&#125;&#125;</code>) is done by a picker that only proposes keys published by earlier nodes.</li>
-<li><strong>Save and validate.</strong> The client sends the workflow as JSON (<code>POST /api/areas</code>). The server validates it (structure, node types, parameters, references, connected services) and stores it as one <code>jsonb</code> document. Invalid workflows are rejected with a list of errors pointing to the faulty field, so nothing broken is ever stored.</li>
+<li><strong>Build the workflow.</strong> Wizard step <em>When</em>: pick <code>GitHub &gt; New issue</code>, fill <code>owner</code> and <code>repo</code>. Step <em>Only if</em>: pick <code>&#123;&#123;trigger.labels&#125;&#125;</code>, <code>contains</code>, <code>bug</code>. Step <em>Then</em> / <em>Otherwise</em>: add reactions and fill their fields; inserting a variable (<code>&#123;&#123;trigger.title&#125;&#125;</code>) is done by a picker that only proposes keys published by earlier nodes.</li>
+<li><strong>Save and validate.</strong> The client sends the workflow as JSON (<code>POST /areas</code>). The server validates it (structure, node types, parameters, references, connected services) and stores it as one <code>jsonb</code> document. Invalid workflows are rejected with <code>400</code> and the errors keyed by the path of the faulty field, so nothing broken is ever stored.</li>
 <li><strong>Detect (hook).</strong> A background service, the <code>HookScheduler</code>, wakes up every few seconds and picks the enabled workflows whose <code>next_poll_at</code> is due. For ours it calls GitHub (<code>GET /repos/area-team/area/issues</code>) with the user’s token. Each new issue becomes an <strong>event</strong> with a stable key (<code>issue:&lt;github id&gt;</code>).</li>
 <li><strong>Deduplicate.</strong> In one database transaction the scheduler inserts the event key into <code>seen_events</code> (unique on <code>area_id, event_key</code>) and creates a <code>runs</code> row in status <code>queued</code>. If the key already exists, the insert does nothing and no run is created: <strong>the same issue can never trigger twice</strong>, even after a restart or a crash.</li>
-<li><strong>Execute.</strong> The <code>RunWorker</code> (another background service) claims the queued run and walks the nodes in order: evaluate the condition with the trigger’s data, choose the branch, then for each reaction substitute the <code>&#123;&#123;...&#125;&#125;</code> references and call the connector (<code>discord.send_message</code>, <code>gmail.send_mail</code>). Each node is recorded as a <code>run_steps</code> row (input, output, status, attempts). Transient failures are retried with growing delays; a reaction already marked succeeded is never executed again.</li>
-<li><strong>Show.</strong> Web and mobile clients read <code>GET /api/areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, Gmail ok”. Mobile can enable/disable the workflow; it does not build workflows (subject: builder is web only).</li>
+<li><strong>Execute.</strong> The <code>RunWorker</code> (another background service) claims the queued run and walks the nodes in order: evaluate the condition with the trigger’s data, choose the branch, then for each reaction substitute the <code>&#123;&#123;...&#125;&#125;</code> references and call the connector (<code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code>). Each node is recorded as a <code>run_steps</code> row (input, output, status, attempts). Transient failures are retried with growing delays; a reaction already marked succeeded is never executed again.</li>
+<li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (subject: builder is web only).</li>
 </ol>
 <h3 id="sequence-diagram">Sequence diagram</h3>
 <pre class="language-mermaid">{@html `<code class="language-mermaid">sequenceDiagram
@@ -177,16 +177,16 @@
     participant R as RunWorker (BackgroundService)
     participant GH as GitHub API
     participant DC as Discord webhook
-    participant GM as Gmail API
+    participant GM as ntfy server
     participant M as Mobile client (Flutter)
 
     rect rgb(235, 242, 255)
     note over U,GH: 1. Connect services (once per service)
     U-&gt;&gt;W: Click &quot;Connect GitHub&quot;
-    W-&gt;&gt;API: GET /api/services/github/connect
-    API--&gt;&gt;W: 302 to github.com/login/oauth/authorize (state, PKCE)
+    W-&gt;&gt;API: GET /connections/github/start
+    API--&gt;&gt;W: 200, URL of github.com/login/oauth/authorize (state, PKCE)
     U-&gt;&gt;GH: Consent
-    GH-&gt;&gt;API: GET /api/services/github/callback?code&amp;state
+    GH-&gt;&gt;API: GET /connections/callback?code&amp;state
     API-&gt;&gt;GH: Exchange code for tokens
     API-&gt;&gt;DB: INSERT user_services (tokens encrypted with AES-GCM)
     end
@@ -196,7 +196,7 @@
     W-&gt;&gt;API: GET /about.json
     API--&gt;&gt;W: services, actions, reactions, params schema, outputs
     U-&gt;&gt;W: When / Only if / Then wizard
-    W-&gt;&gt;API: POST /api/areas &#123; name, definition &#125;
+    W-&gt;&gt;API: POST /areas &#123; name, definition &#125;
     API-&gt;&gt;API: Validate (schema, node types, params, references, connections)
     API-&gt;&gt;DB: INSERT areas (definition jsonb, next_poll_at = now)
     API--&gt;&gt;W: 201 Created
@@ -218,12 +218,12 @@
     R-&gt;&gt;R: Condition labels contains &quot;bug&quot; = true, branch &quot;then&quot;
     R-&gt;&gt;DC: POST message &quot;[BUG] #42 Crash on login&quot;
     R-&gt;&gt;DB: run_steps alert_discord succeeded
-    R-&gt;&gt;GM: users.messages.send
-    R-&gt;&gt;DB: run_steps mail_lead succeeded, run succeeded
+    R-&gt;&gt;GM: POST notification to the lead’s topic
+    R-&gt;&gt;DB: run_steps notify_lead succeeded, run succeeded
     end
 
     note over W,M: 8. Display
-    M-&gt;&gt;API: GET /api/areas/&#123;id&#125;/runs
+    M-&gt;&gt;API: GET /areas/&#123;id&#125;/runs
     API--&gt;&gt;M: [ &#123; status: succeeded, branch: then, steps: [...] &#125; ]</code>`}</pre>
 <hr>
 <h2 id="3-global-architecture">3. Global architecture</h2>
@@ -265,7 +265,7 @@
     subgraph Server[&quot;Application: Area.Api container :8080&quot;]
         direction TB
         EP[&quot;HTTP endpoints&lt;br/&gt;(minimal API, OpenAPI)&quot;]
-        AUTH[&quot;Auth&lt;br/&gt;local + OIDC, JWT&quot;]
+        AUTH[&quot;Auth&lt;br/&gt;local accounts, JWT&lt;br/&gt;(OIDC planned)&quot;]
         OAUTH[&quot;Service connections&lt;br/&gt;OAuth2 + token store&quot;]
         VAL[&quot;Workflow validator&lt;br/&gt;+ template references&quot;]
         REG[&quot;Node registry&lt;br/&gt;(built at startup)&quot;]
@@ -278,8 +278,8 @@
             C1[&quot;Timer&quot;]
             C2[&quot;GitHub&quot;]
             C3[&quot;Discord&quot;]
-            C4[&quot;Gmail&quot;]
-            C5[&quot;Drive / Calendar (final)&quot;]
+            C4[&quot;ntfy&quot;]
+            C5[&quot;Gmail / Drive / Calendar (planned)&quot;]
         end
         CRYPTO[&quot;Token encryption&lt;br/&gt;AES-GCM, key from env&quot;]
     end
@@ -289,8 +289,9 @@
     subgraph External[&quot;Third-party APIs&quot;]
         GHAPI[&quot;GitHub REST&quot;]
         DCAPI[&quot;Discord webhooks&quot;]
+        NTAPI[&quot;ntfy server&quot;]
         GAPI[&quot;Google APIs&lt;br/&gt;(Gmail, Drive, Calendar)&quot;]
-        IDP[&quot;OIDC provider&lt;br/&gt;(Google)&quot;]
+        IDP[&quot;OIDC provider&lt;br/&gt;(Google, planned)&quot;]
     end
 
     WEB -- &quot;REST + JSON&quot; --&gt; EP
@@ -305,7 +306,8 @@
     EP &amp; HS &amp; RW &amp; OAUTH --&gt; DB
     C2 --&gt; GHAPI
     C3 --&gt; DCAPI
-    C4 &amp; C5 --&gt; GAPI
+    C4 --&gt; NTAPI
+    C5 --&gt; GAPI
     AUTH --&gt; IDP</code>`}</pre>
 <h3 id="net-solution-layout">.NET solution layout</h3>
 <pre class="language-undefined">{@html `<code class="language-undefined">server/
@@ -317,15 +319,16 @@
       Workflows/              &lt;- WorkflowDefinition records, WorkflowValidator
       Templating/             &lt;- TemplateResolver (&#123;&#123; path &#125;&#125; parsing, substitution)
       Registry/               &lt;- NodeRegistry, AddNode&lt;T&gt;() extension, startup checks
-      Engine/                 &lt;- HookScheduler, RunWorker, RunExecutor, RetryPolicy,
-                                 ConditionEvaluator, ErrorClassifier
-      Catalog/                &lt;- AboutJsonBuilder (about.json + JSON Schemas from registry)
+      Catalog/               &lt;- AboutJsonBuilder (about.json + JSON Schemas from registry)
     Area.Infrastructure/      &lt;- EF Core DbContext + migrations, repositories,
                                  TokenProtector (AES-GCM), OAuth2 client, ConnectionAccessor
+    Area.Engine/              &lt;- the run worker, the scheduler and the reaction pipeline:
+                                 HookScheduler, RunWorker, RunQueue, RetryPolicy
     Area.Connectors.Timer/
     Area.Connectors.GitHub/
     Area.Connectors.Discord/
-    Area.Connectors.Google/   &lt;- Gmail, Drive, Calendar share one OAuth2 client
+    Area.Connectors.Ntfy/
+    Area.Connectors.Google/   &lt;- planned: Gmail, Drive, Calendar sharing one OAuth2 client
     Area.Api/                 &lt;- Program.cs (composition root), endpoints, auth,
                                  hosts the engine BackgroundServices, OpenAPI
   tests/
@@ -368,15 +371,16 @@
   id="option-b-code-first-registry-c-types-are-the-source-of-truth"
 >Option B: code-first registry (C# types are the source of truth)</h3>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">IssueOpenedParams</span><span class="token punctuation">(</span>
-    <span class="token punctuation">[</span><span class="token attribute"><span class="token target keyword">property</span><span class="token punctuation">:</span> <span class="token class-name">Description</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">"owner/name"</span><span class="token punctuation">)</span></span><span class="token punctuation">,</span> <span class="token class-name">RegularExpression</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">@"^[\w.-]+/[\w.-]+$"</span><span class="token punctuation">)</span></span></span><span class="token punctuation">]</span> <span class="token class-name"><span class="token keyword">string</span></span> Repository<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">[</span><span class="token attribute"><span class="token target keyword">property</span><span class="token punctuation">:</span> <span class="token class-name">Description</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">"Owner of the repository (user or organisation)"</span><span class="token punctuation">)</span></span></span><span class="token punctuation">]</span> <span class="token class-name"><span class="token keyword">string</span></span> Owner<span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token attribute"><span class="token target keyword">property</span><span class="token punctuation">:</span> <span class="token class-name">Description</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">"Name of the repository"</span><span class="token punctuation">)</span></span></span><span class="token punctuation">]</span> <span class="token class-name"><span class="token keyword">string</span></span> Repo<span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">IssueOpenedOutput</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">int</span></span> Number<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Title<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Body<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Url<span class="token punctuation">,</span>
-    <span class="token class-name"><span class="token keyword">string</span></span> Author<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span><span class="token punctuation">[</span><span class="token punctuation">]</span></span> Labels<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> CreatedAt<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">IssueOpenedOutput</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">int</span></span> Number<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Title<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Url<span class="token punctuation">,</span>
+    <span class="token class-name"><span class="token keyword">string</span></span> Author<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span><span class="token punctuation">[</span><span class="token punctuation">]</span></span> Labels<span class="token punctuation">)</span><span class="token punctuation">;</span>
 
 <span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">class</span> <span class="token class-name">IssueOpenedTrigger</span> <span class="token punctuation">:</span> <span class="token type-list"><span class="token class-name">Trigger<span class="token punctuation">&lt;</span>IssueOpenedParams<span class="token punctuation">,</span> IssueOpenedOutput<span class="token punctuation">></span></span></span>
 <span class="token punctuation">&#123;</span>
-    <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Type <span class="token operator">=></span> <span class="token string">"github.issue_opened"</span><span class="token punctuation">;</span>
-    <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Description <span class="token operator">=></span> <span class="token string">"Fires when a new issue is opened in a repository."</span><span class="token punctuation">;</span>
+    <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Type <span class="token operator">=></span> <span class="token string">"github.new_issue"</span><span class="token punctuation">;</span>
+    <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Description <span class="token operator">=></span> <span class="token string">"Fires when an issue is opened in a repository."</span><span class="token punctuation">;</span>
     <span class="token comment">// PollAsync(...) implementation</span>
 <span class="token punctuation">&#125;</span>
 
@@ -484,7 +488,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <li>It matches ENG-EXT word for word: <em>“Node implementations respect a common, documented interface covering validation and execution”</em> (<code>INodeType</code> + <code>Validate</code> + <code>ExecuteAsync</code>/<code>PollAsync</code>), <em>“register at start up … no dynamic loading”</em> (<code>AddNode&lt;T&gt;()</code> in DI, no plugin DLL loading), <em>“adding the last node type did not change the engine: its commit touches only the new node and its registration”</em> (a new file + one line), <em>“appears in about.json without a second hard-coded catalogue”</em> (generated).</li>
 <li>Declared outputs come from a C# record, so the save-time check “references outside the declaration are rejected” is reliable.</li>
 <li>Cost we accept: adding or editing a node needs a rebuild and redeploy (no hot reload). For a school project deployed with Docker Compose, that is a non-issue.</li>
-<li>Translations: clients already need FR/EN. Short term, clients translate catalogue entries with keys derived from the node type id (<code>node.github.issue_opened.description</code>) and fall back to the English <code>description</code> from <code>about.json</code>. If that becomes painful, move to D (server-side <code>.resx</code>, <code>Accept-Language</code>).</li>
+<li>Translations: clients already need FR/EN. Short term, clients translate catalogue entries with keys derived from the node type id (<code>node.github.new_issue.description</code>) and fall back to the English <code>description</code> from <code>about.json</code>. If that becomes painful, move to D (server-side <code>.resx</code>, <code>Accept-Language</code>).</li>
 </ul>
 <hr>
 <h2 id="5-how-a-users-area-is-stored">5. How a user’s AREA is stored</h2>
@@ -617,16 +621,15 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <p>Full MVP example: <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/mvp-bug-triage.json"
 ><code>explorations/area-format/mvp-bug-triage.json</code></a>. The API body wraps it:</p>
-<pre class="language-json">{@html `<code class="language-json">POST /api/areas
+<pre class="language-json">{@html `<code class="language-json">POST /areas
 <span class="token punctuation">&#123;</span>
   <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"Bug triage"</span><span class="token punctuation">,</span>
-  <span class="token property">"enabled"</span><span class="token operator">:</span> <span class="token boolean">true</span><span class="token punctuation">,</span>
   <span class="token property">"definition"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
     <span class="token property">"schemaVersion"</span><span class="token operator">:</span> <span class="token number">1</span><span class="token punctuation">,</span>
     <span class="token property">"trigger"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
       <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"trigger"</span><span class="token punctuation">,</span>
-      <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"github.issue_opened"</span><span class="token punctuation">,</span>
-      <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"repository"</span><span class="token operator">:</span> <span class="token string">"area-team/area"</span> <span class="token punctuation">&#125;</span>
+      <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"github.new_issue"</span><span class="token punctuation">,</span>
+      <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"owner"</span><span class="token operator">:</span> <span class="token string">"area-team"</span><span class="token punctuation">,</span> <span class="token property">"repo"</span><span class="token operator">:</span> <span class="token string">"area"</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
     <span class="token property">"steps"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
     <span class="token property">"condition"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
@@ -635,14 +638,14 @@ services<span class="token punctuation">.</span><span class="token generic-metho
       <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"left"</span><span class="token operator">:</span> <span class="token string">"&#123;&#123;trigger.labels&#125;&#125;"</span><span class="token punctuation">,</span> <span class="token property">"operator"</span><span class="token operator">:</span> <span class="token string">"contains"</span><span class="token punctuation">,</span> <span class="token property">"right"</span><span class="token operator">:</span> <span class="token string">"bug"</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
     <span class="token property">"then"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
-      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"alert_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_message"</span><span class="token punctuation">,</span>
+      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"alert_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_webhook_message"</span><span class="token punctuation">,</span>
         <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"[BUG] #&#123;&#123;trigger.number&#125;&#125; &#123;&#123;trigger.title&#125;&#125; (opened by &#123;&#123;trigger.author&#125;&#125;)&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
-      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"mail_lead"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"gmail.send_mail"</span><span class="token punctuation">,</span>
-        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"to"</span><span class="token operator">:</span> <span class="token string">"lead@example.com"</span><span class="token punctuation">,</span> <span class="token property">"subject"</span><span class="token operator">:</span> <span class="token string">"[BUG] &#123;&#123;trigger.title&#125;&#125;"</span><span class="token punctuation">,</span>
-                    <span class="token property">"body"</span><span class="token operator">:</span> <span class="token string">"A bug was reported by &#123;&#123;trigger.author&#125;&#125;.&#92;n&#92;n&#123;&#123;trigger.body&#125;&#125;&#92;n&#92;nOpen it: &#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
+      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"notify_lead"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"ntfy.send_notification"</span><span class="token punctuation">,</span>
+        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"topic"</span><span class="token operator">:</span> <span class="token string">"area-team-lead"</span><span class="token punctuation">,</span> <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"[BUG] &#123;&#123;trigger.title&#125;&#125;"</span><span class="token punctuation">,</span>
+                    <span class="token property">"message"</span><span class="token operator">:</span> <span class="token string">"A bug was reported by &#123;&#123;trigger.author&#125;&#125;.&#92;nOpen it: &#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">]</span><span class="token punctuation">,</span>
     <span class="token property">"else"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
-      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"info_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_message"</span><span class="token punctuation">,</span>
+      <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"info_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_webhook_message"</span><span class="token punctuation">,</span>
         <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"New issue #&#123;&#123;trigger.number&#125;&#125;: &#123;&#123;trigger.title&#125;&#125;&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">]</span>
   <span class="token punctuation">&#125;</span>
@@ -654,10 +657,10 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li>Syntax: <code>&#123;&#123; nodeId.key &#125;&#125;</code>, regex <code>\&#123;\&#123;\s*([a-z][a-z0-9_]*(\.[A-Za-z0-9_]+)+)\s*\&#125;\&#125;</code>. <code>trigger</code> is the id of the trigger node. Outputs are flat in v1 (no <code>trigger.user.login</code>).</li>
 <li>Each node type <strong>declares</strong> the keys it publishes (its output record, listed in <code>about.json</code> as <code>outputs</code>).</li>
-<li><strong>Save time:</strong> every reference must point to a node that runs <em>before</em> the current one <em>on the same path</em> (a node in <code>then</code> cannot reference a node in <code>else</code>), and to a key that node declares. Otherwise: <code>422</code> with <code>&#123; "code": "unknown_reference", "path": "/then/1/params/subject" &#125;</code>.</li>
-<li><strong>Runtime, missing value</strong> (declared but null at runtime, e.g. an issue without body): replaced by an empty string and a warning is stored in the run step. If a parameter that is <strong>required</strong> by the node becomes empty after substitution, the step fails with the permanent error <code>missing_value</code> (no retry). Same input always gives the same result: deterministic.</li>
+<li><strong>Save time:</strong> every reference must point to a node that runs <em>before</em> the current one <em>on the same path</em> (a node in <code>then</code> cannot reference a node in <code>else</code>), and to a key that node declares. Otherwise: <code>400</code>, with the message listed under the path of the faulty field in <code>errors</code> (format below).</li>
+<li><strong>Runtime, missing value</strong> (declared but null at runtime): replaced by an empty string and a warning is stored in the run step. If a parameter that is <strong>required</strong> by the node becomes empty after substitution, the step fails with the permanent error <code>missing_value</code> (no retry). Same input always gives the same result: deterministic.</li>
 <li><strong>Rendering:</strong> strings as-is, numbers/booleans with invariant culture, arrays of strings joined with <code>", "</code>, other values as compact JSON.</li>
-<li><strong>Data only, never code:</strong> single pass, plain string replacement. A value that itself contains <code>&#123;&#123;...&#125;&#125;</code> (an issue titled <code>&#123;&#123;trigger.body&#125;&#125;</code>) is inserted literally and <strong>not</strong> expanded again. No expression language, no <code>eval</code>. Escaping for the target format (HTML mail, Markdown) is the reaction’s job.</li>
+<li><strong>Data only, never code:</strong> single pass, plain string replacement. A value that itself contains <code>&#123;&#123;...&#125;&#125;</code> (an issue titled <code>&#123;&#123;trigger.author&#125;&#125;</code>) is inserted literally and <strong>not</strong> expanded again. No expression language, no <code>eval</code>. Escaping for the target format (HTML mail, Markdown) is the reaction’s job.</li>
 <li><strong>Condition:</strong> <code>left</code> is exactly one reference; <code>right</code> a literal. String comparisons are case-insensitive (ordinal). <code>contains</code> on an array means “has an element equal to”; on a string, “has a substring”. <code>greater_than</code>/<code>less_than</code> parse both sides as numbers, otherwise the condition is <code>false</code> and a warning is recorded. The condition is recorded as a run step with output <code>&#123; "result": true &#125;</code>, so the history shows which branch ran.</li>
 </ul>
 <h3 id="validation-approach-two-layers">Validation approach (two layers)</h3>
@@ -668,23 +671,22 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <li><strong>Semantic, in C#</strong> (<code>WorkflowValidator</code>), returning all errors at once:
 <ul>
 <li>node types exist in the registry and are of the right kind (trigger in <code>trigger</code>, reactions elsewhere);</li>
-<li><code>params</code> valid against the node type: generated JSON Schema + the node’s own <code>Validate()</code> (e.g. “repository must be owner/name”);</li>
+<li><code>params</code> valid against the node type: generated JSON Schema + the node’s own <code>Validate()</code> (e.g. <code>owner</code> and <code>repo</code> must match GitHub’s name patterns);</li>
 <li>references valid (see above);</li>
 <li>ids unique, at least one reaction;</li>
-<li>the user has a connection for every service used (<code>missing_connection: gmail</code>).</li>
+<li>the user has a connection for every service used (e.g. GitHub).</li>
 </ul>
 </li>
 </ol>
-<p>Error format (codes are translated by the clients, FR/EN):</p>
-<pre class="language-json">{@html `<code class="language-json">HTTP <span class="token number">422</span>
+<p>Error format: an RFC 9457 problem details body with status <code>400</code>, whose <code>errors</code> member maps each field path to its messages. Answer to a <code>POST /areas</code> whose trigger type is not registered:</p>
+<pre class="language-json">{@html `<code class="language-json">HTTP <span class="token number">400</span>
 <span class="token punctuation">&#123;</span>
-  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"https://area.local/errors/invalid-workflow"</span><span class="token punctuation">,</span>
-  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"The workflow is invalid"</span><span class="token punctuation">,</span>
-  <span class="token property">"errors"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
-    <span class="token punctuation">&#123;</span> <span class="token property">"code"</span><span class="token operator">:</span> <span class="token string">"unknown_reference"</span><span class="token punctuation">,</span> <span class="token property">"path"</span><span class="token operator">:</span> <span class="token string">"/then/1/params/subject"</span><span class="token punctuation">,</span>
-      <span class="token property">"message"</span><span class="token operator">:</span> <span class="token string">"'trigger.titel' is not published by github.issue_opened"</span><span class="token punctuation">,</span> <span class="token property">"args"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"ref"</span><span class="token operator">:</span> <span class="token string">"trigger.titel"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
-    <span class="token punctuation">&#123;</span> <span class="token property">"code"</span><span class="token operator">:</span> <span class="token string">"missing_connection"</span><span class="token punctuation">,</span> <span class="token property">"path"</span><span class="token operator">:</span> <span class="token string">"/then/1"</span><span class="token punctuation">,</span> <span class="token property">"message"</span><span class="token operator">:</span> <span class="token string">"Connect Gmail first"</span><span class="token punctuation">,</span> <span class="token property">"args"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"service"</span><span class="token operator">:</span> <span class="token string">"gmail"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
-  <span class="token punctuation">]</span>
+  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"..."</span><span class="token punctuation">,</span>
+  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"One or more validation errors occurred."</span><span class="token punctuation">,</span>
+  <span class="token property">"status"</span><span class="token operator">:</span> <span class="token number">400</span><span class="token punctuation">,</span>
+  <span class="token property">"errors"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Unknown node type 'github.issue_opened'."</span><span class="token punctuation">]</span>
+  <span class="token punctuation">&#125;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
 <p>Versioning: <code>schemaVersion</code> is stored in the document. A future v2 gets a C# migration function <code>v1 -&gt; v2</code> applied when loading; old documents keep working.</p>
 <hr>
@@ -717,7 +719,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     user_services &#123;
         uuid id PK
         uuid user_id FK
-        text service_id &quot;github, gmail, discord&quot;
+        text service_id &quot;github, discord&quot;
         text external_account &quot;login or email shown in UI&quot;
         bytea access_token_enc &quot;AES-GCM&quot;
         bytea refresh_token_enc &quot;AES-GCM, nullable&quot;
@@ -781,7 +783,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <li><strong>Seen events and runs are created in the same transaction.</strong> Either both exist or neither: no “seen but never run”, no “run twice”.</li>
 <li><strong>Why <code>seen_events</code> separate from <code>runs</code>?</strong> (1) The first poll after activation marks existing issues as seen <strong>without</strong> creating runs (otherwise enabling a workflow on a repo with 30 open issues fires 30 times). (2) We can delete old runs (history retention) without forgetting which events were seen.</li>
 <li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. Replay uses the snapshot.</li>
-<li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>AREA_TOKEN_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too, so it lives here, not in the workflow JSON.</li>
+<li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>TOKEN_ENCRYPTION_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too, so it lives here, not in the workflow JSON.</li>
 <li><strong>Indexes:</strong> <code>areas (next_poll_at) WHERE enabled</code>, <code>runs (status, next_attempt_at)</code>, <code>runs (area_id, created_at DESC)</code>.</li>
 </ul>
 <h3
@@ -834,7 +836,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 </table>
 <p>Decision (<a href="/developer/adr-engine">decision 03</a>): <strong>polling for every trigger</strong>. Webhooks are an optional final-product addition for GitHub; they would feed the <strong>same</strong> pipeline (event key -> <code>seen_events</code> -> run), so the dedup and engine are unchanged.</p>
 <h3 id="per-trigger-interval">Per-trigger interval</h3>
-<p>Each trigger type declares <code>DefaultPollInterval</code> (Timer: aligned on its own ticks, GitHub: 30 s, Gmail: 60 s). Stored per area in <code>poll_interval_seconds</code>, with a server-wide minimum (config <code>Hooks:MinPollIntervalSeconds = 15</code>) to protect quotas. After each poll: <code>next_poll_at = now + interval</code>. On a <code>429</code> / rate-limit response: <code>next_poll_at = Retry-After</code> (or reset time).</p>
+<p>Each trigger type declares <code>DefaultPollInterval</code> (Timer: aligned on its own ticks, GitHub: 60 s, as published in <code>about.json</code>). Stored per area in <code>poll_interval_seconds</code>, with a server-wide minimum (config <code>Hooks:MinPollIntervalSeconds = 15</code>) to protect quotas. After each poll: <code>next_poll_at = now + interval</code>. On a <code>429</code> / rate-limit response: <code>next_poll_at = Retry-After</code> (or reset time).</p>
 <h3 id="trigger-cursors">Trigger cursors</h3>
 <p>A trigger returns new events <strong>and</strong> a new cursor, stored in <code>areas.trigger_state</code>:</p>
 <table>
@@ -852,12 +854,12 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td><code>tick:&lt;unix time of the tick&gt;</code></td>
 </tr>
 <tr>
-<td><code>github.issue_opened</code></td>
+<td><code>github.new_issue</code></td>
 <td><code>&#123; etag, last_issue_number &#125;</code></td>
 <td><code>issue:&lt;github issue id&gt;</code> (pull requests filtered out)</td>
 </tr>
 <tr>
-<td><code>gmail.new_mail</code></td>
+<td><code>gmail.new_mail</code> (planned, not registered yet)</td>
 <td>Gmail <code>historyId</code></td>
 <td><code>mail:&lt;message id&gt;</code></td>
 </tr>
@@ -954,7 +956,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li><strong>Retry policy (configuration, stated before the evaluator provokes a failure):</strong> <code>Engine:Retry:MaxAttempts = 4</code>, <code>BaseDelaySeconds = 5</code>, <code>Factor = 3</code>, jitter ±20% -> waits of about 5 s, 15 s, 45 s. The run goes to <code>waiting_retry</code> with <code>next_attempt_at</code>; the worker thread is free meanwhile (no <code>Thread.Sleep</code>).</li>
 <li><strong>A failed step stops the run.</strong> Earlier successful steps are <strong>not</strong> rolled back (we cannot “unsend” a Discord message); this is documented and visible in the run history.</li>
-<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). <code>GET /api/runs?status=dead_letter</code> lists them; <code>POST /api/runs/&#123;id&#125;/replay</code> sets the run back to <code>queued</code>: succeeded steps are skipped, the failed step runs again with the <strong>same</strong> idempotency key. Demo: break the Discord webhook URL, watch 4 attempts, fix the URL, replay, the run succeeds and the Gmail step (already done) is not sent twice.</li>
+<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Listing them and replaying one are <strong>planned, not served yet</strong>: the API has no dead-letter list and no replay route today. The planned replay sets the run back to <code>queued</code>: succeeded steps are skipped, the failed step runs again with the <strong>same</strong> idempotency key. Planned demo: break the Discord webhook URL, watch 4 attempts, fix the URL, replay, the run succeeds and the ntfy step (already done) is not sent twice.</li>
 <li><strong>Unknown outcome, the honest part.</strong> Few APIs accept an idempotency key (GitHub, Discord webhooks and Gmail do not). So reactions can implement:</li>
 </ul>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">IIdempotentReaction</span>
@@ -963,9 +965,9 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     <span class="token return-type class-name">Task<span class="token punctuation">&lt;</span>JsonObject<span class="token punctuation">?</span><span class="token punctuation">></span></span> <span class="token function">FindPreviousEffectAsync</span><span class="token punctuation">(</span><span class="token class-name">ReactionContext</span> ctx<span class="token punctuation">,</span> <span class="token class-name">CancellationToken</span> ct<span class="token punctuation">)</span><span class="token punctuation">;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
 <ul>
-<li><code>gmail.send_mail</code> sets <code>Message-ID: &lt;&#123;runId&#125;.&#123;nodeId&#125;@area&gt;</code> and searches <code>rfc822msgid:</code> in Sent before retrying.</li>
-<li><code>github.create_issue</code> writes <code>&lt;!-- area:&#123;key&#125; --&gt;</code> in the body and searches for it.</li>
-<li><code>discord.send_message</code> cannot check: on unknown outcome it is dead-lettered, a human decides to replay.</li>
+<li><code>gmail.send_mail</code> (planned, not registered yet) sets <code>Message-ID: &lt;&#123;runId&#125;.&#123;nodeId&#125;@area&gt;</code> and searches <code>rfc822msgid:</code> in Sent before retrying.</li>
+<li><code>github.create_issue</code> (planned, not registered yet) writes <code>&lt;!-- area:&#123;key&#125; --&gt;</code> in the body and searches for it.</li>
+<li><code>discord.send_webhook_message</code> cannot check: on unknown outcome it is dead-lettered, a human decides to replay.</li>
 </ul>
 <p>How retry, persistence and idempotency depend on each other (an ENG-RETRY criterion): retries are only safe because step results are <strong>persisted before</strong> moving on, and replays are only safe because succeeded steps are <strong>skipped by their persisted status</strong> and the remaining step reuses a <strong>persisted, deterministic</strong> idempotency key.</p>
 <h3 id="run-lifecycle">Run lifecycle</h3>
@@ -976,7 +978,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     running --&gt; waiting_retry: transient error, attempts left
     waiting_retry --&gt; running: next_attempt_at reached
     running --&gt; dead_letter: permanent, unknown outcome, or attempts exhausted
-    dead_letter --&gt; queued: user replays (succeeded steps skipped)
+    dead_letter --&gt; queued: user replays (planned; succeeded steps skipped)
     succeeded --&gt; [*]</code>`}</pre>
 <p>If the process crashes while a run is <code>running</code>, a startup sweep moves runs stuck in <code>running</code> for more than <code>NodeTimeout x 2</code> back to <code>waiting_retry</code>; their <code>running</code> step is treated as <strong>unknown outcome</strong> (same rule as above).</p>
 <h3
@@ -1009,7 +1011,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 </tr>
 <tr>
 <td><code>actions[].type</code> / <code>reactions[].type</code></td>
-<td>Stable id used in workflow definitions (<code>github.issue_opened</code>). <code>name</code> stays the short name.</td>
+<td>Stable id used in workflow definitions (<code>github.new_issue</code>). <code>name</code> stays the short name.</td>
 </tr>
 <tr>
 <td><code>params</code></td>
@@ -1025,11 +1027,11 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 </tr>
 <tr>
 <td><code>server.conditions</code></td>
-<td>Operators of the condition node</td>
+<td>Operators of the condition node (planned, not served yet: the current document has no <code>conditions</code> member)</td>
 </tr>
 </tbody>
 </table>
-<p>Excerpt (full file: <a
+<p>Excerpt of what <code>GET /about.json</code> serves (the server also lists <code>timer</code>, <code>discord</code> and <code>ntfy</code>; the exploration’s full file: <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/about.json"
 ><code>explorations/area-format/about.json</code></a>):</p>
 <pre class="language-json">{@html `<code class="language-json"><span class="token punctuation">&#123;</span>
@@ -1037,7 +1039,6 @@ services<span class="token punctuation">.</span><span class="token generic-metho
   <span class="token property">"server"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
     <span class="token property">"current_time"</span><span class="token operator">:</span> <span class="token number">1796119200</span><span class="token punctuation">,</span>
     <span class="token property">"about_version"</span><span class="token operator">:</span> <span class="token number">1</span><span class="token punctuation">,</span>
-    <span class="token property">"conditions"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"core.condition"</span><span class="token punctuation">,</span> <span class="token property">"operators"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"equals"</span><span class="token punctuation">,</span> <span class="token string">"contains"</span><span class="token punctuation">,</span> <span class="token string">"..."</span><span class="token punctuation">]</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
     <span class="token property">"services"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
       <span class="token punctuation">&#123;</span>
         <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"github"</span><span class="token punctuation">,</span>
@@ -1045,25 +1046,28 @@ services<span class="token punctuation">.</span><span class="token generic-metho
         <span class="token property">"auth"</span><span class="token operator">:</span> <span class="token string">"oauth2"</span><span class="token punctuation">,</span>
         <span class="token property">"actions"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
           <span class="token punctuation">&#123;</span>
-            <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"issue_opened"</span><span class="token punctuation">,</span>
-            <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"github.issue_opened"</span><span class="token punctuation">,</span>
-            <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Fires when a new issue is opened in a repository."</span><span class="token punctuation">,</span>
-            <span class="token property">"default_poll_interval_seconds"</span><span class="token operator">:</span> <span class="token number">30</span><span class="token punctuation">,</span>
+            <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"new_issue"</span><span class="token punctuation">,</span>
+            <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"github.new_issue"</span><span class="token punctuation">,</span>
+            <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Fires when an issue is opened in a repository."</span><span class="token punctuation">,</span>
+            <span class="token property">"default_poll_interval_seconds"</span><span class="token operator">:</span> <span class="token number">60</span><span class="token punctuation">,</span>
             <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
               <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"object"</span><span class="token punctuation">,</span>
-              <span class="token property">"required"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"repository"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
-              <span class="token property">"properties"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"repository"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"pattern"</span><span class="token operator">:</span> <span class="token string">"^[\\w.-]+/[\\w.-]+$"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"owner/name"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
+              <span class="token property">"properties"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+                <span class="token property">"owner"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Owner of the repository (user or organisation)"</span><span class="token punctuation">,</span> <span class="token property">"pattern"</span><span class="token operator">:</span> <span class="token string">"..."</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+                <span class="token property">"repo"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Name of the repository"</span><span class="token punctuation">,</span> <span class="token property">"pattern"</span><span class="token operator">:</span> <span class="token string">"..."</span> <span class="token punctuation">&#125;</span>
+              <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+              <span class="token property">"required"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"owner"</span><span class="token punctuation">,</span> <span class="token string">"repo"</span><span class="token punctuation">]</span>
             <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
             <span class="token property">"outputs"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
-              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"number"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"integer"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Issue number"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
-              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"title"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Issue title"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
-              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"labels"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"array&lt;string>"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Label names"</span> <span class="token punctuation">&#125;</span>
+              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"number"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"integer"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Issue number in the repository"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"title"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Title of the issue"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"url"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Web address of the issue"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"author"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Login of the user who opened the issue"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+              <span class="token punctuation">&#123;</span> <span class="token property">"key"</span><span class="token operator">:</span> <span class="token string">"labels"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"array&lt;string>"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Names of the labels on the issue"</span> <span class="token punctuation">&#125;</span>
             <span class="token punctuation">]</span>
           <span class="token punctuation">&#125;</span>
         <span class="token punctuation">]</span><span class="token punctuation">,</span>
-        <span class="token property">"reactions"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
-          <span class="token punctuation">&#123;</span> <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"create_issue"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"github.create_issue"</span><span class="token punctuation">,</span> <span class="token property">"description"</span><span class="token operator">:</span> <span class="token string">"Creates an issue in a repository."</span><span class="token punctuation">,</span> <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"..."</span><span class="token operator">:</span> <span class="token string">"..."</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span> <span class="token property">"outputs"</span><span class="token operator">:</span> <span class="token punctuation">[</span> <span class="token string">"..."</span> <span class="token punctuation">]</span> <span class="token punctuation">&#125;</span>
-        <span class="token punctuation">]</span>
+        <span class="token property">"reactions"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">]</span>
       <span class="token punctuation">&#125;</span>
     <span class="token punctuation">]</span>
   <span class="token punctuation">&#125;</span>
@@ -1074,7 +1078,6 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     <span class="token named-parameter punctuation">Server</span><span class="token punctuation">:</span> <span class="token keyword">new</span><span class="token punctuation">(</span>
         <span class="token named-parameter punctuation">CurrentTime</span><span class="token punctuation">:</span> clock<span class="token punctuation">.</span><span class="token function">GetUtcNow</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">ToUnixTimeSeconds</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
         <span class="token named-parameter punctuation">AboutVersion</span><span class="token punctuation">:</span> <span class="token number">1</span><span class="token punctuation">,</span>
-        <span class="token named-parameter punctuation">Conditions</span><span class="token punctuation">:</span> ConditionInfo<span class="token punctuation">.</span>Default<span class="token punctuation">,</span>
         <span class="token named-parameter punctuation">Services</span><span class="token punctuation">:</span> registry<span class="token punctuation">.</span>Services<span class="token punctuation">.</span><span class="token function">Select</span><span class="token punctuation">(</span>s <span class="token operator">=></span> <span class="token keyword">new</span> <span class="token constructor-invocation class-name">ServiceDoc</span><span class="token punctuation">(</span>
             s<span class="token punctuation">.</span>Id<span class="token punctuation">,</span> s<span class="token punctuation">.</span>DisplayName<span class="token punctuation">,</span> s<span class="token punctuation">.</span>Auth<span class="token punctuation">,</span>
             <span class="token named-parameter punctuation">Actions</span><span class="token punctuation">:</span>   registry<span class="token punctuation">.</span><span class="token function">NodesOf</span><span class="token punctuation">(</span>s<span class="token punctuation">.</span>Id<span class="token punctuation">,</span> NodeKind<span class="token punctuation">.</span>Trigger<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">Select</span><span class="token punctuation">(</span>NodeDoc<span class="token punctuation">.</span>From<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">ToList</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
@@ -1126,7 +1129,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 
     <span class="token keyword">private</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">NtfyResponse</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">string</span></span> Id<span class="token punctuation">)</span><span class="token punctuation">;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
-<p><strong>3. Register it</strong> (<code>NtfyConnector.cs</code>), the only “wiring” file:</p>
+<p><strong>3. Register it</strong> (<code>AddNtfyConnector.cs</code> in <code>server/src/Area.Connectors.Ntfy/</code>), the only “wiring” file:</p>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">class</span> <span class="token class-name">NtfyConnector</span>
 <span class="token punctuation">&#123;</span>
     <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token return-type class-name">IServiceCollection</span> <span class="token function">AddNtfyConnector</span><span class="token punctuation">(</span><span class="token keyword">this</span> <span class="token class-name">IServiceCollection</span> services<span class="token punctuation">)</span>
@@ -1137,7 +1140,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
         <span class="token keyword">return</span> services<span class="token punctuation">;</span>
     <span class="token punctuation">&#125;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
-<p><strong>4. Add one line</strong> in <code>Area.Api/Program.cs</code>: <code>builder.Services.AddNtfyConnector();</code>
+<p><strong>4. Add one line</strong> in <code>Area.Api/Program.cs</code>. The shipped ntfy connector also receives the ntfy server address from configuration: <code>builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);</code>
 (Adding a node to an <em>existing</em> service skips steps 1 and 4: one new file + one <code>AddNode&lt;T&gt;()</code> line.)</p>
 <p><strong>5. Test</strong> (<code>Area.Connectors.Tests</code>): call <code>ExecuteAsync</code> with a fake <code>HttpMessageHandler</code>; the registry test automatically checks the new node has a description, schema and outputs.</p>
 <p><strong>6. Check:</strong> <code>docker compose up --build</code>, then <code>curl localhost:8080/about.json | jq '.server.services[] | select(.name=="ntfy")'</code>. The web builder shows it with no client change.</p>
@@ -1195,7 +1198,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <p>At startup, <code>NodeRegistry</code> fails fast if two nodes share a <code>Type</code>, a <code>Type</code> prefix does not match a registered service, or a params/output record cannot produce a schema. A broken connector stops the server at boot, not at 3 a.m.</p>
 <hr>
 <h2 id="10-api-surface">10. API surface</h2>
-<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), errors as RFC 9457 problem details with a translatable <code>code</code>. A CI test compares the served OpenAPI document with the committed one.</p>
+<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), routes at the root with no <code>/api/</code> prefix, validation errors as RFC 9457 problem details (<code>400</code>) whose <code>errors</code> member maps each field path to its messages. A CI test compares the served OpenAPI document with the committed one.</p>
 <table>
 <thead>
 <tr>
@@ -1208,7 +1211,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td>Infra</td>
 <td><code>GET /health</code></td>
-<td>Per-dependency status: database, OIDC provider, hook scheduler heartbeat (SYS-HEALTH)</td>
+<td>Server and per-dependency status (SYS-HEALTH). Only the <code>database</code> probe is registered; <code>oidc</code> and <code>scheduler</code> are listed but always report <code>not_configured</code>, even while the scheduler is polling</td>
 </tr>
 <tr>
 <td></td>
@@ -1218,111 +1221,86 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td></td>
 <td><code>GET /openapi.json</code></td>
-<td>Contract and browsable UI</td>
+<td>Contract, as JSON only (no browsable UI is served)</td>
 </tr>
 <tr>
 <td>Auth</td>
-<td><code>POST /api/auth/register</code></td>
-<td>Email + password, sends a confirmation link</td>
+<td><code>POST /auth/register</code></td>
+<td>Email + password, answers <code>201</code>. No email is sent: there is no confirmation step</td>
 </tr>
 <tr>
 <td></td>
-<td><code>POST /api/auth/confirm</code></td>
-<td>Confirm the account with the token from the email</td>
+<td><code>POST /auth/login</code></td>
+<td>Returns <code>&#123; "accessToken", "expiresAt" &#125;</code>: one JWT valid 24 h, no refresh token</td>
 </tr>
 <tr>
 <td></td>
-<td><code>POST /api/auth/login</code></td>
-<td>Returns access JWT (15 min) + refresh token</td>
+<td><code>GET /me</code></td>
+<td>Current user, read from the bearer token</td>
 </tr>
 <tr>
 <td></td>
-<td><code>POST /api/auth/refresh</code>, <code>POST /api/auth/logout</code></td>
-<td>Rotate / revoke refresh token</td>
+<td>Planned, not served yet</td>
+<td>Account confirmation, refresh / logout, OIDC login (PKCE, state, redirect allow list: SEC-AUTH)</td>
+</tr>
+<tr>
+<td>Connections</td>
+<td><code>GET /connections/&#123;serviceId&#125;/start</code></td>
+<td>Starts OAuth2 for a service: returns the provider URL to open</td>
 </tr>
 <tr>
 <td></td>
-<td><code>GET /api/auth/oidc/&#123;provider&#125;/start</code>, <code>GET /api/auth/oidc/&#123;provider&#125;/callback</code></td>
-<td>OIDC login (PKCE, state, redirect allow list: SEC-AUTH)</td>
+<td><code>GET /connections/callback</code></td>
+<td>OAuth2 callback, stores the tokens of the connected account</td>
 </tr>
 <tr>
 <td></td>
-<td><code>GET /api/me</code></td>
-<td>Current user</td>
-</tr>
-<tr>
-<td>Services</td>
-<td><code>GET /api/services</code></td>
-<td>Catalogue entries + this user’s connection status per service</td>
-</tr>
-<tr>
-<td></td>
-<td><code>GET /api/services/&#123;service&#125;/connect</code></td>
-<td>Starts OAuth2 (returns/redirects to the provider URL)</td>
-</tr>
-<tr>
-<td></td>
-<td><code>GET /api/services/&#123;service&#125;/callback</code></td>
-<td>OAuth2 callback, stores encrypted tokens</td>
-</tr>
-<tr>
-<td></td>
-<td><code>PUT /api/services/discord/connection</code></td>
-<td>Saves a Discord webhook URL (host must be <code>discord.com</code>)</td>
-</tr>
-<tr>
-<td></td>
-<td><code>DELETE /api/services/&#123;service&#125;/connection</code></td>
-<td>Disconnect (revokes when the provider supports it)</td>
+<td>Planned, not served yet</td>
+<td>Per-user service list with connection status, saving a Discord webhook URL as a connection, disconnect</td>
 </tr>
 <tr>
 <td>Areas</td>
-<td><code>GET /api/areas</code></td>
-<td>List, with last run status (web + mobile)</td>
+<td><code>GET /areas</code></td>
+<td>List: id, name, trigger type, enabled, last update (web + mobile)</td>
 </tr>
 <tr>
 <td></td>
-<td><code>POST /api/areas</code></td>
-<td>Create (validated)</td>
+<td><code>POST /areas</code></td>
+<td>Create from <code>&#123; name, definition &#125;</code> (validated, <code>400</code> when invalid)</td>
 </tr>
 <tr>
 <td></td>
-<td><code>POST /api/areas/validate</code></td>
-<td>Validate without saving (builder “check” button)</td>
+<td><code>GET /areas/&#123;id&#125;</code>, <code>DELETE /areas/&#123;id&#125;</code></td>
+<td>Read / delete</td>
 </tr>
 <tr>
 <td></td>
-<td><code>GET /api/areas/&#123;id&#125;</code>, <code>PUT /api/areas/&#123;id&#125;</code>, <code>DELETE /api/areas/&#123;id&#125;</code></td>
-<td>Read / replace / delete</td>
-</tr>
-<tr>
-<td></td>
-<td><code>PATCH /api/areas/&#123;id&#125;</code> <code>&#123; "enabled": false &#125;</code></td>
+<td><code>PATCH /areas/&#123;id&#125;</code> <code>&#123; "enabled": false &#125;</code></td>
 <td>Enable / disable (mobile)</td>
 </tr>
 <tr>
+<td></td>
+<td>Planned, not served yet</td>
+<td>Validate without saving (builder “check” button), replace a whole area (<code>PUT</code>)</td>
+</tr>
+<tr>
 <td>Runs</td>
-<td><code>GET /api/areas/&#123;id&#125;/runs?limit=20</code></td>
-<td>Executions of one area</td>
+<td><code>GET /areas/&#123;id&#125;/runs?limit=20</code></td>
+<td>Executions of one area, newest first</td>
 </tr>
 <tr>
 <td></td>
-<td><code>GET /api/runs/&#123;id&#125;</code></td>
-<td>One run with its steps (inputs, outputs, errors)</td>
+<td><code>POST /areas/&#123;id&#125;/runs</code></td>
+<td>Queue one execution of the area now (<code>202</code>)</td>
 </tr>
 <tr>
 <td></td>
-<td><code>GET /api/runs?status=dead_letter</code></td>
-<td>Dead letter store (ENG-RETRY)</td>
-</tr>
-<tr>
-<td></td>
-<td><code>POST /api/runs/&#123;id&#125;/replay</code></td>
-<td>Replay a dead-lettered run</td>
+<td>Planned, not served yet</td>
+<td>One run by id with its steps, dead letter store (ENG-RETRY), replay of a dead-lettered run</td>
 </tr>
 <tr>
 <td>Hooks (final, optional)</td>
-<td><code>POST /hooks/github/&#123;areaId&#125;</code></td>
+<td>Planned, not served yet</td>
 <td>GitHub webhook, HMAC signature verified, feeds the same dedup pipeline</td>
 </tr>
 </tbody>
@@ -1348,17 +1326,17 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td>Auth</td>
-<td>Register, confirm, login (local); OIDC started</td>
+<td>Register and login (local, one JWT valid 24 h); confirmation and OIDC not served yet</td>
 <td>OIDC done, SEC-AUTH (PKCE, rate limits, allow list) on web and mobile</td>
 </tr>
 <tr>
 <td>Services</td>
-<td>Timer, GitHub, Discord, Gmail (S = 4)</td>
+<td>Timer, GitHub, Discord, ntfy (S = 4)</td>
 <td>+ Drive, Calendar (S = 6, 4 with OAuth2)</td>
 </tr>
 <tr>
 <td>Actions / reactions</td>
-<td><code>timer.every_x_minutes</code>, <code>github.issue_opened</code>, <code>gmail.new_mail</code> / <code>discord.send_message</code>, <code>gmail.send_mail</code>, <code>github.create_issue</code> (A + R = 6)</td>
+<td><code>timer.every_x_minutes</code>, <code>github.new_issue</code> / <code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code> (A + R = 4), plus the control node <code>core.condition</code></td>
 <td>A = 7, R = 5 (A + R = 12)</td>
 </tr>
 <tr>
@@ -1404,9 +1382,9 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tbody>
 </table>
 <h3 id="docker-compose-for-the-demo">Docker Compose for the demo</h3>
-<p>The subject no longer imposes container names or ports; we keep the classic convention, already implemented in <a
+<p>The subject no longer imposes container names or ports; we keep the classic convention, first implemented in <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/docker-compose.yml"
-><code>explorations/docker-compose.yml</code></a>, which is the starting point of the real stack:</p>
+><code>explorations/docker-compose.yml</code></a> (where <code>client_web</code> also served the apk on 8081). The real stack is the root <code>docker-compose.yml</code>:</p>
 <table>
 <thead>
 <tr>
@@ -1427,25 +1405,25 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <td><code>http://localhost:8080</code> (<code>/health</code>, <code>/about.json</code>, <code>/openapi.json</code>)</td>
 </tr>
 <tr>
-<td><code>client_web</code></td>
-<td>Svelte build served by nginx, API URL passed at build time (<code>VITE_API_URL</code>)</td>
-<td><code>http://localhost:8081</code>, apk at <code>http://localhost:8081/client.apk</code></td>
+<td><code>web</code></td>
+<td>Svelte build served by nginx, API URL passed at build time (<code>PUBLIC_API_URL</code>)</td>
+<td><code>http://localhost:8081</code></td>
 </tr>
 <tr>
 <td><code>client_mobile</code></td>
-<td>Flutter build that writes the <code>.apk</code> into the shared volume, then exits (profile <code>mobile</code> until the Docker build is proven)</td>
-<td><code>docker compose --profile mobile up --build</code></td>
+<td>Flutter build of the <code>.apk</code>, then served over HTTP (profile <code>mobile</code>, started with <code>docker compose --profile mobile up --build</code>)</td>
+<td><code>http://localhost:8082/client.apk</code> (<code>APK_PORT</code>, default 8082)</td>
 </tr>
 </tbody>
 </table>
-<p>Changes needed for the MVP compared to the exploration: pass <code>AREA_TOKEN_KEY</code> and the OAuth2 client ids/secrets to <code>server</code> through <code>.env</code> (never committed), and drop <code>EnsureCreated()</code> for EF Core migrations applied at startup.</p>
+<p>Changes for the MVP compared to the exploration: <code>.env</code> (never committed) passes <code>TOKEN_ENCRYPTION_KEY</code> (required, generate it with <code>openssl rand -base64 32</code>), <code>CORS_ALLOWED_ORIGINS</code>, <code>NTFY_SERVER</code>, <code>GITHUB_TOKEN</code> and the OAuth2 client ids/secrets to <code>server</code>, <code>PUBLIC_API_URL</code> to <code>web</code> and <code>APK_PORT</code> to <code>client_mobile</code>; <code>EnsureCreated()</code> is replaced by EF Core migrations applied at startup.</p>
 <h3 id="what-we-show-live-about-7-minutes">What we show live (about 7 minutes)</h3>
 <ol>
 <li><code>docker compose up --build</code> from a clean clone (or already running + <code>docker compose ps</code> showing db healthy).</li>
-<li><code>curl localhost:8080/health</code> -> database up, scheduler heartbeat recent. <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
-<li>Web client (<code>localhost:8081</code>): register, log in, <strong>Services</strong>: GitHub and Gmail connected (OAuth2), Discord webhook saved.</li>
+<li><code>curl localhost:8080/health</code> -> database up (<code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>: only the database is probed). <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
+<li>Web client (<code>localhost:8081</code>): register, log in, <strong>Services</strong>: GitHub connected (OAuth2), Discord webhook saved.</li>
 <li><strong>Builder</strong>: create “Bug triage” with the wizard (When / Only if / Then / Otherwise). Show a rejected save: reference <code>&#123;&#123;trigger.titel&#125;&#125;</code> -> error under the field.</li>
-<li>On GitHub, open an issue <strong>with</strong> label <code>bug</code> -> within ~30 s: Discord alert + email in the lead’s inbox. Open one <strong>without</strong> the label -> Discord “new issue” only.</li>
+<li>On GitHub, open an issue <strong>with</strong> label <code>bug</code> -> within ~60 s: Discord alert + ntfy notification on the lead’s phone. Open one <strong>without</strong> the label -> Discord “new issue” only.</li>
 <li><strong>Runs</strong> page: two runs, branch <code>then</code> / <code>else</code>, each step with its input and output. Same on the mobile app if available; disable the workflow from the phone, open a new issue, nothing happens.</li>
 <li>Dedup: <code>docker compose restart server</code> -> no duplicate message for already-seen issues.</li>
 <li>(If time) Show the code of one node and its one-line registration: “this is how a connector is added”.</li>
