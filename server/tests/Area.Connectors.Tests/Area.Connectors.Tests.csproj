@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
     <ProjectReference Include="..\..\src\Area.Connectors.Ntfy\Area.Connectors.Ntfy.csproj" />
+    <ProjectReference Include="..\..\src\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

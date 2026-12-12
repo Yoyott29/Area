@@ -59,6 +59,8 @@ services:
       Area__OAuth__google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
       Area__OAuth__google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       Area__OAuth__google__RedirectUri: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+      # Gmail OAuth access token for the gmail.* nodes. Empty: those nodes fail with no_credentials.
+      GMAIL_ACCESS_TOKEN: ${GMAIL_ACCESS_TOKEN:-}
     ports:
       - "8080:8080"
     depends_on:
