@@ -70,6 +70,31 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
     }
 
     [Fact]
+    public async Task Patch_with_an_empty_body_leaves_enabled_alone()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var response = await client.PatchAsync($"/areas/{area.Id}", JsonContent.Create(new { }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var read = (await client.GetFromJsonAsync<AreaResponse>($"/areas/{area.Id}"))!;
+        Assert.True(read.Enabled);
+    }
+
+    [Fact]
+    public async Task Patch_can_turn_an_automation_off_and_on()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var off = (await (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(false))).Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.False(off.Enabled);
+        var on = (await (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(true))).Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.True(on.Enabled);
+    }
+
+    [Fact]
     public async Task A_deleted_automation_is_gone()
     {
         var client = await api.LoggedInClientAsync();
