@@ -1,14 +1,18 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Area.Abstractions;
 using Area.Api.Auth;
 using Area.Core.Registry;
 using Area.Core.Workflows;
+using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 
 namespace Area.Api.Endpoints;
 
@@ -30,8 +34,33 @@ public sealed record AreaResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
+// One node of a run. The error fields are null unless the step failed.
+public sealed record RunStepResponse(
+    string NodeId,
+    string NodeType,
+    string Status,
+    int Attempts,
+    string? ErrorCode,
+    string? ErrorMessage);
+
+// One execution of an automation, newest first in a list.
+public sealed record RunResponse(
+    Guid Id,
+    string Status,
+    string EventKey,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? NextAttemptAt,
+    DateTimeOffset? FinishedAt,
+    RunStepResponse[] Steps);
+
+// Answer of POST /areas/{id}/runs: the run that was queued.
+public sealed record RunQueuedResponse(Guid Id, string Status);
+
 public static class AreaEndpoints
 {
+    private const int DefaultRunLimit = 20;
+    private const int MaxRunLimit = 50;
+
     public static IEndpointRouteBuilder MapAreaEndpoints(this IEndpointRouteBuilder app)
     {
         // Every /areas route needs a logged-in user (401 otherwise).
@@ -56,6 +85,24 @@ public static class AreaEndpoints
         areas.MapDelete("/{id:guid}", Delete)
             .WithName("DeleteArea")
             .WithSummary("Delete an automation.")
+            .Produces(StatusCodes.Status401Unauthorized);
+        areas.MapGet("/{id:guid}/runs", ListRuns)
+            .WithName("ListAreaRuns")
+            .WithSummary("The executions of an automation, newest first.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                // The binder sees a string (see ListRuns); the document tells clients it is a number.
+                if (operation.Parameters?.FirstOrDefault(p => p.Name == "limit") is OpenApiParameter limit)
+                {
+                    limit.Description = $"How many runs to return, from 1 to {MaxRunLimit} (default {DefaultRunLimit}). Values outside the range are clamped.";
+                    limit.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
+                }
+                return Task.CompletedTask;
+            });
+        areas.MapPost("/{id:guid}/runs", TriggerRun)
+            .WithName("TriggerAreaRun")
+            .WithSummary("Queue one execution of an automation now.")
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;
@@ -170,6 +217,95 @@ public static class AreaEndpoints
         db.Areas.Remove(area);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
+    }
+
+    // limit is clamped to 1..50; a value that is not a whole number gets 400.
+    private static async Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListRuns(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        [FromQuery] string? limit = null)
+    {
+        // Parsed here, not by the binder: a bad value then gets the same 400 body as the other routes.
+        var take = DefaultRunLimit;
+        if (limit != null)
+        {
+            if (!int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var requested))
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["limit"] = ["The limit must be a whole number."],
+                });
+            }
+            take = Math.Clamp(requested, 1, MaxRunLimit);
+        }
+
+        var userId = user.UserId();
+        if (!await db.Areas.AnyAsync(a => a.Id == id && a.UserId == userId))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var runs = await db.Runs
+            .AsNoTracking()
+            .Where(r => r.AreaId == id)
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
+            .Take(take)
+            .ToListAsync();
+        var runIds = runs.Select(r => r.Id).ToList();
+        var steps = (await db.RunSteps
+                .AsNoTracking()
+                .Where(s => runIds.Contains(s.RunId))
+                .OrderBy(s => s.StartedAt)
+                .ToListAsync())
+            .ToLookup(s => s.RunId);
+
+        var body = runs
+            .Select(r => new RunResponse(
+                r.Id,
+                r.Status,
+                r.EventKey,
+                r.CreatedAt,
+                r.NextAttemptAt,
+                r.FinishedAt,
+                steps[r.Id]
+                    .Select(s => new RunStepResponse(s.NodeId, s.NodeType, s.Status, s.Attempts, s.ErrorCode, s.ErrorMessage))
+                    .ToArray()))
+            .ToArray();
+        return TypedResults.Ok(body);
+    }
+
+    // The run is only queued: the worker executes it like any other queued run.
+    private static async Task<Results<Accepted<RunQueuedResponse>, NotFound>> TriggerRun(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db)
+    {
+        var userId = user.UserId();
+        var area = await db.Areas
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        if (area == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var run = new Run
+        {
+            AreaId = id,
+            EventKey = "manual:" + now.ToString("O", CultureInfo.InvariantCulture),
+            DefinitionSnapshot = area.Definition,
+            TriggerOutput = PollRun.NoOutput,
+            Status = "queued",
+            // The worker only takes runs whose next_attempt_at has passed.
+            NextAttemptAt = now,
+        };
+        db.Runs.Add(run);
+        await db.SaveChangesAsync();
+
+        return TypedResults.Accepted((string?)null, new RunQueuedResponse(run.Id, run.Status));
     }
 
     private static AreaResponse ToResponse(AreaRow area) =>
