@@ -15,6 +15,8 @@ The home page fetches `GET /about.json` from `PUBLIC_API_URL` in the browser and
 
 The workflow builder reads trigger, reaction, and parameter schemas from `/about.json`, then submits validated workflows to `POST /areas`. Sign in at `/login` or create an account at `/register` before saving. The API requires a bearer token; the web client keeps it in memory only, so reloading the page signs you out. The builder never invents nodes: if the live catalog has no reaction connector, it explains that a valid automation cannot yet be created.
 
+The `/automations` page lists the signed-in user's automations, lets them enable or pause each one, and loads the 20 most recent runs on demand. Run status reflects failed steps even if the API's overall run status says `succeeded`.
+
 The dev server prints its local URL. Use these commands before opening a PR:
 
 ```sh
