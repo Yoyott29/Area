@@ -264,7 +264,7 @@
 
     subgraph Server[&quot;Application: Area.Api container :8080&quot;]
         direction TB
-        EP[&quot;HTTP endpoints&lt;br/&gt;(minimal API, OpenAPI, Scalar UI)&quot;]
+        EP[&quot;HTTP endpoints&lt;br/&gt;(minimal API, OpenAPI)&quot;]
         AUTH[&quot;Auth&lt;br/&gt;local + OIDC, JWT&quot;]
         OAUTH[&quot;Service connections&lt;br/&gt;OAuth2 + token store&quot;]
         VAL[&quot;Workflow validator&lt;br/&gt;+ template references&quot;]
@@ -1195,7 +1195,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <p>At startup, <code>NodeRegistry</code> fails fast if two nodes share a <code>Type</code>, a <code>Type</code> prefix does not match a registered service, or a params/output record cannot produce a schema. A broken connector stops the server at boot, not at 3 a.m.</p>
 <hr>
 <h2 id="10-api-surface">10. API surface</h2>
-<p>All JSON, all described in OpenAPI (<code>/openapi/v1.json</code>, browsable UI at <code>/scalar</code>), errors as RFC 9457 problem details with a translatable <code>code</code>. A CI test compares the served OpenAPI document with the committed one.</p>
+<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), errors as RFC 9457 problem details with a translatable <code>code</code>. A CI test compares the served OpenAPI document with the committed one.</p>
 <table>
 <thead>
 <tr>
@@ -1217,7 +1217,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td></td>
-<td><code>GET /openapi/v1.json</code>, <code>GET /scalar</code></td>
+<td><code>GET /openapi.json</code></td>
 <td>Contract and browsable UI</td>
 </tr>
 <tr>
@@ -1424,7 +1424,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td><code>server</code></td>
 <td>Area.Api (API + engine BackgroundServices), waits for <code>db</code> healthy</td>
-<td><code>http://localhost:8080</code> (<code>/health</code>, <code>/about.json</code>, <code>/openapi/v1.json</code>)</td>
+<td><code>http://localhost:8080</code> (<code>/health</code>, <code>/about.json</code>, <code>/openapi.json</code>)</td>
 </tr>
 <tr>
 <td><code>client_web</code></td>
@@ -1442,7 +1442,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <h3 id="what-we-show-live-about-7-minutes">What we show live (about 7 minutes)</h3>
 <ol>
 <li><code>docker compose up --build</code> from a clean clone (or already running + <code>docker compose ps</code> showing db healthy).</li>
-<li><code>curl localhost:8080/health</code> -> database up, scheduler heartbeat recent. <code>localhost:8080/scalar</code> -> OpenAPI UI. <code>localhost:8080/about.json</code> -> catalogue.</li>
+<li><code>curl localhost:8080/health</code> -> database up, scheduler heartbeat recent. <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
 <li>Web client (<code>localhost:8081</code>): register, log in, <strong>Services</strong>: GitHub and Gmail connected (OAuth2), Discord webhook saved.</li>
 <li><strong>Builder</strong>: create “Bug triage” with the wizard (When / Only if / Then / Otherwise). Show a rejected save: reference <code>&#123;&#123;trigger.titel&#125;&#125;</code> -> error under the field.</li>
 <li>On GitHub, open an issue <strong>with</strong> label <code>bug</code> -> within ~30 s: Discord alert + email in the lead’s inbox. Open one <strong>without</strong> the label -> Discord “new issue” only.</li>
