@@ -2,6 +2,7 @@ using Area.Api;
 using Area.Api.Auth;
 using Area.Api.Endpoints;
 using Area.Api.Health;
+using Area.Connectors.Gmail;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
@@ -20,6 +21,7 @@ builder.Services.AddAreaEngine(builder.Configuration);
 
 // Connectors: one line per service.
 builder.Services.AddTimerConnector();
+builder.Services.AddGmailConnector(builder.Configuration);
 
 var app = builder.Build();
 

@@ -10,5 +10,6 @@
     <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
     <ProjectReference Include="..\Area.Engine\Area.Engine.csproj" />
     <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
   </ItemGroup>
 </Project>

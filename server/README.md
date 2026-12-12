@@ -32,6 +32,16 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 | `GET /openapi.json` | OpenAPI document of the API |
 | `GET /about.json` | Services, actions and reactions, generated from the node registry |
 
+### Connector credentials
+
+Until the connection store lands, connectors that need an account read a token from the environment
+(or `.env` with Docker). A node uses the user's stored connection first and falls back to these.
+
+| Variable | Used by | What |
+| --- | --- | --- |
+| `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional: without it the Gmail nodes fail with `no_credentials`. |
+| `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
+
 ## Test and format
 
 ```bash
@@ -80,6 +90,7 @@ database rather than from your code:
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
+| `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 
