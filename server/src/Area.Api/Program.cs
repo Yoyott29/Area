@@ -4,6 +4,7 @@ using Area.Api.Endpoints;
 using Area.Api.Health;
 using Area.Connectors.Discord;
 using Area.Connectors.GitHub;
+using Area.Connectors.Ntfy;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
@@ -24,6 +25,7 @@ builder.Services.AddAreaEngine(builder.Configuration);
 builder.Services.AddTimerConnector();
 builder.Services.AddGitHubConnector(builder.Configuration);
 builder.Services.AddDiscordConnector();
+builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
 
 var app = builder.Build();
 

@@ -17,6 +17,7 @@ COPY server/src/Area.Engine/Area.Engine.csproj server/src/Area.Engine/
 COPY server/src/Area.Connectors.GitHub/Area.Connectors.GitHub.csproj server/src/Area.Connectors.GitHub/
 COPY server/src/Area.Connectors.Discord/Area.Connectors.Discord.csproj server/src/Area.Connectors.Discord/
 COPY server/src/Area.Connectors.Timer/Area.Connectors.Timer.csproj server/src/Area.Connectors.Timer/
+COPY server/src/Area.Connectors.Ntfy/Area.Connectors.Ntfy.csproj server/src/Area.Connectors.Ntfy/
 COPY server/src/Area.Api/Area.Api.csproj server/src/Area.Api/
 RUN dotnet restore server/src/Area.Api/Area.Api.csproj
 
