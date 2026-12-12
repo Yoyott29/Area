@@ -15,8 +15,8 @@ namespace Area.Api.Endpoints;
 // Body of POST /areas (definition = the workflow JSON, see ADR 02).
 public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 
-// Body of PATCH /areas/{id}: switch an automation on or off.
-public sealed record UpdateAreaRequest(bool Enabled);
+// Body of PATCH /areas/{id}: switch an automation on or off. An absent field is left unchanged.
+public sealed record UpdateAreaRequest(bool? Enabled);
 
 // One automation in a list, without its workflow document.
 public sealed record AreaSummary(Guid Id, string Name, bool Enabled, string TriggerType, DateTimeOffset UpdatedAt);
@@ -151,7 +151,10 @@ public static class AreaEndpoints
         }
 
         // The scheduler skips disabled automations.
-        area.Enabled = body.Enabled;
+        if (body.Enabled is bool enabled)
+        {
+            area.Enabled = enabled;
+        }
         area.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
         return TypedResults.Ok(ToResponse(area));
