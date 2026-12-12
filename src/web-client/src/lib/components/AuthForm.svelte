@@ -1,7 +1,9 @@
 <script>
 	import { m } from '#lib/paraglide/messages.js';
 	import {
+		AuthConfigurationError,
 		AuthNetworkError,
+		AuthResponseError,
 		loginWithPassword,
 		registerWithPassword
 	} from '#lib/api/auth.js';
@@ -26,7 +28,7 @@
 				? await registerWithPassword(email.trim(), password)
 				: await loginWithPassword(email.trim(), password);
 
-			if (result.error) {
+			if (!result.response.ok) {
 				const status = result.response?.status;
 				if (status === 401) {
 					errorMessage = m.auth_invalid_credentials();
@@ -44,11 +46,17 @@
 
 			successMessage = isRegister
 				? m.auth_register_accepted()
-				: m.auth_login_accepted();
+				: m.auth_login_accepted({ email: result.user.email });
 		} catch (error) {
 			if (error instanceof AuthNetworkError) {
 				console.error('Authentication request failed', error);
 				errorMessage = m.auth_network_error();
+			} else if (error instanceof AuthConfigurationError) {
+				console.error('Authentication API URL is not configured', error);
+				errorMessage = m.auth_configuration_error();
+			} else if (error instanceof AuthResponseError) {
+				console.error('Authentication server returned an invalid response', error);
+				errorMessage = m.auth_unexpected_error();
 			} else {
 				console.error('Authentication request failed unexpectedly', error);
 				errorMessage = m.auth_unexpected_error();
@@ -63,7 +71,7 @@
 	<h1 id="auth-title">{isRegister ? m.register_title() : m.login_title()}</h1>
 	<p class="notice" role="note">{m.auth_backend_notice()}</p>
 
-	<form onsubmit={submit}>
+	<form method="post" onsubmit={submit}>
 		<label for="auth-email">{m.auth_email_label()}</label>
 		<input
 			id="auth-email"
@@ -81,6 +89,8 @@
 			name="password"
 			type="password"
 			autocomplete={isRegister ? 'new-password' : 'current-password'}
+			minlength={isRegister ? 8 : undefined}
+			maxlength="128"
 			bind:value={password}
 			required
 			disabled={submitting}
