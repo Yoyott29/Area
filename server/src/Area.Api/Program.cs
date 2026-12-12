@@ -7,6 +7,7 @@ using Area.Core;
 using Area.Core.Catalog;
 using Area.Engine;
 using Area.Infrastructure;
+using Area.Infrastructure.OAuth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,7 @@ builder.Services.AddAreaCors(builder.Configuration);
 builder.Services.AddAreaAuth(builder.Configuration);
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
+builder.Services.AddAreaOAuth(builder.Configuration);
 builder.Services.AddAreaEngine(builder.Configuration);
 
 // Connectors: one line per service.
@@ -38,6 +40,7 @@ app.MapOpenApi("/openapi.json");
 app.MapAboutEndpoints();
 app.MapAuthEndpoints();
 app.MapAreaEndpoints();
+app.MapConnectionEndpoints();
 app.MapAreaHealth();
 
 app.Run();

@@ -45,6 +45,12 @@ services:
       Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081}
       # Signs the login tokens (JWT). Empty: random key, a restart logs everyone out.
       Jwt__Secret: ${JWT_SECRET:-}
+      # Encrypts the OAuth tokens stored in user_services (AES-256-GCM). Required, never random.
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?set TOKEN_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
+      # OAuth2 provider "google" (Gmail). Empty = off: the stack starts without any provider.
+      Area__OAuth__google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      Area__OAuth__google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      Area__OAuth__google__RedirectUri: ${GOOGLE_OAUTH_REDIRECT_URI:-}
     ports:
       - "8080:8080"
     depends_on:

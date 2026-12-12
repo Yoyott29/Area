@@ -1,0 +1,26 @@
+namespace Area.Infrastructure.OAuth;
+
+/// <summary>Documented values of the providers we know, so a deployment only sets its credentials.</summary>
+internal sealed record OAuthProviderDefaults(
+    string? ServiceId,
+    string? AuthorizationEndpoint,
+    string? TokenEndpoint,
+    string? UserInfoEndpoint,
+    string? Scopes,
+    IReadOnlyDictionary<string, string> AuthorizationParameters)
+{
+    private static readonly OAuthProviderDefaults Unknown = new(null, null, null, null, null,
+        new Dictionary<string, string>());
+
+    // Google: https://developers.google.com/identity/protocols/oauth2/web-server
+    // access_type=offline + prompt=consent make Google return a refresh token on every consent.
+    private static readonly OAuthProviderDefaults Google = new(
+        "gmail",
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "https://oauth2.googleapis.com/token",
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send",
+        new Dictionary<string, string> { ["access_type"] = "offline", ["prompt"] = "consent" });
+
+    public static OAuthProviderDefaults For(string providerId) => providerId == "google" ? Google : Unknown;
+}

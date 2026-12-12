@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Area.Api.Endpoints;
+using Area.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
@@ -16,6 +17,9 @@ public sealed class ApiDatabaseFixture : IAsyncLifetime
         .WithPassword("area-test")
         .Build();
 
+    /// <summary>A fixed 32-byte key for test hosts; production keys come from TOKEN_ENCRYPTION_KEY.</summary>
+    public const string TestKey = "dGVzdC1vbmx5LXRva2VuLWtleS0zMi1ieXRlcy0hISE=";
+
     private WebApplicationFactory<Program>? _factory;
 
     public WebApplicationFactory<Program> Factory =>
@@ -25,7 +29,8 @@ public sealed class ApiDatabaseFixture : IAsyncLifetime
     {
         await _postgres.StartAsync();
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString()));
+            host.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString())
+                .UseSetting(TokenProtector.KeyConfigKey, TestKey));
     }
 
     public async Task DisposeAsync()

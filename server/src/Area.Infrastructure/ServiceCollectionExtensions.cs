@@ -47,6 +47,8 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddSingleton(new AreaDataOptions(connectionString, MigrateAtStartup(configuration)));
+        // Built now, not on first use: a missing key stops the start instead of the first OAuth callback.
+        services.AddSingleton(TokenProtector.FromConfiguration(configuration));
         services.AddDbContext<AreaDb>(options => options.UseNpgsql(connectionString));
         return services;
     }

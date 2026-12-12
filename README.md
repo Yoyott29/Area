@@ -20,9 +20,14 @@ Depuis la racine d'un clone :
 
 ```bash
 cp .env.example .env          # identifiants de la base (fichier ignoré par Git)
+sed -i "s|^TOKEN_ENCRYPTION_KEY=$|TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env
 docker compose up --build     # db + serveur (8080) + client web (8081)
 curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
 ```
+
+`TOKEN_ENCRYPTION_KEY` chiffre les tokens OAuth des services connectés (#35) : le serveur refuse de démarrer sans elle, et `docker compose` le dit au lieu de démarrer avec une clé vide. Elle ne doit jamais être perdue ni changer en cours de route, sinon tous les comptes reliés doivent être re-connectés. Générée une fois par machine, elle se sauvegarde à part de la base.
+
+Connexion OAuth2 (#29) : `GET /connections/{serviceId}/start` (avec le bearer token) renvoie en JSON l'URL d'autorisation du fournisseur (pas de 302 : un navigateur ne peut pas envoyer l'en-tête `Authorization`, c'est donc le client qui ouvre l'URL). Le fournisseur revient sur `GET /connections/callback`, qui échange le code (PKCE S256), chiffre et enregistre les tokens. Le fournisseur `google` (service `gmail`) s'active avec `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` et `GOOGLE_OAUTH_REDIRECT_URI` dans `.env` ; vides, la stack démarre sans fournisseur. Un autre fournisseur se déclare sous `Area:OAuth:<nom>:*` (URLs comprises, voir `OAuthProviders`).
 
 Le service `web` construit le vrai client SvelteKit de `src/web-client/` et le sert sur le port **8081**. L'URL de l'API visible par le navigateur est configurée avec `PUBLIC_API_URL` dans `.env` (par défaut `http://localhost:8080`). Si le navigateur est sur une autre machine, remplace `localhost` par l'adresse IP de la machine Docker puis reconstruis l'image web. Arrêt : `docker compose down` (`-v` efface aussi la base).
 
