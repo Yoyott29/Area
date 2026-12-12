@@ -90,3 +90,7 @@ export async function getCurrentUser() {
 export function getAccessToken() {
 	return accessToken;
 }
+
+export function clearAccessToken() {
+	accessToken = null;
+}

@@ -6,7 +6,8 @@
 <header class="app-header">
 	<a class="brand" href="/" aria-label={m.home_link_label()}>AREA</a>
 	<div class="header-actions">
-		<nav aria-label={m.auth_navigation_label()}>
+		<nav aria-label={m.primary_navigation_label()}>
+			<a href="/builder">{m.builder_link()}</a>
 			<a href="/login">{m.login_link()}</a>
 			<a href="/register">{m.register_link()}</a>
 		</nav>
@@ -49,6 +50,11 @@
 
 	nav a:hover {
 		color: #ffb17e;
+	}
+
+	nav a:focus-visible {
+		outline: 3px solid #ff8a3d;
+		outline-offset: 3px;
 	}
 
 	@media (max-width: 32rem) {

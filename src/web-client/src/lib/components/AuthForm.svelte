@@ -69,7 +69,9 @@
 
 <section class="auth-panel" aria-labelledby="auth-title">
 	<h1 id="auth-title">{isRegister ? m.register_title() : m.login_title()}</h1>
-	<p class="notice" role="note">{m.auth_backend_notice()}</p>
+	{#if isRegister}
+		<p class="notice">{m.auth_password_hint()}</p>
+	{/if}
 
 	<form method="post" onsubmit={submit}>
 		<label for="auth-email">{m.auth_email_label()}</label>
@@ -102,10 +104,19 @@
 
 		{#if successMessage}
 			<p class="success" role="status" aria-live="polite">{successMessage}</p>
+			<p>
+				<a href={isRegister ? '/login' : '/builder'}>
+					{isRegister ? m.login_link() : m.builder_link()}
+				</a>
+			</p>
 		{/if}
 
 		<button type="submit" disabled={submitting}>
-			{submitting ? m.auth_submitting() : isRegister ? m.register_submit() : m.login_submit()}
+			{submitting
+				? m.auth_submitting()
+				: isRegister
+					? m.register_submit()
+					: m.login_submit()}
 		</button>
 	</form>
 
@@ -202,7 +213,7 @@
 		color: #9de0b5;
 	}
 
-	.switch-link a {
+	a {
 		color: #ffb17e;
 	}
 </style>

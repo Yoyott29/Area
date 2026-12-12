@@ -1,6 +1,6 @@
 # AREA web client
 
-The MVP web client is a SvelteKit application built with Svelte 5, JavaScript, and Vite. Its home page shows the core automation flow and loads the available services from the API catalogue. Registration and login screens are available; workflow editing is not implemented yet.
+The MVP web client is a SvelteKit application built with Svelte 5, JavaScript, and Vite. Its home page shows the core automation flow and loads the available services from the API catalogue. The `/builder` route provides a schema-driven workflow wizard.
 
 ## Development
 
@@ -13,11 +13,12 @@ PUBLIC_API_URL=http://localhost:8080 npm run dev
 
 The home page fetches `GET /about.json` from `PUBLIC_API_URL` in the browser and displays the available services. In Docker Compose this URL is passed into the production build; configure it to the API address reachable by the user's browser.
 
-The `/login` and `/register` forms call the API's `/auth/login` and `/auth/register` endpoints from JavaScript. Authentication endpoints are placeholders until server issue S3 is complete; the forms display a warning and do not persist a real account or session.
+The workflow builder reads trigger, reaction, and parameter schemas from `/about.json`, then submits validated workflows to `POST /areas`. Sign in at `/login` or create an account at `/register` before saving. The API requires a bearer token; the web client keeps it in memory only, so reloading the page signs you out. The builder never invents nodes: if the live catalog has no reaction connector, it explains that a valid automation cannot yet be created.
 
 The dev server prints its local URL. Use these commands before opening a PR:
 
 ```sh
+npm test
 npm run check
 npm run build
 ```
