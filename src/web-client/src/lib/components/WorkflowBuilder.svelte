@@ -30,6 +30,7 @@
 	let validationErrors = $state([]);
 	let apiError = $state('');
 	let apiErrorDetails = $state([]);
+	let authRequired = $state(false);
 	let apiSuccess = $state('');
 	let submitting = $state(false);
 
@@ -194,6 +195,7 @@
 		validationErrors = validateCurrentStep();
 		apiError = '';
 		apiErrorDetails = [];
+		authRequired = false;
 		apiSuccess = '';
 		if (validationErrors.length) return;
 
@@ -209,10 +211,11 @@
 		if (!workflowDefinition) return;
 		submitting = true;
 		try {
-			await createWorkflow(name.trim(), workflowDefinition);
-			apiSuccess = m.builder_api_accepted();
+			const created = await createWorkflow(name.trim(), workflowDefinition);
+			apiSuccess = m.builder_api_accepted({ id: created.id });
 		} catch (error) {
 			console.error('Unable to create workflow', error);
+			authRequired = error instanceof WorkflowApiError && error.status === 401;
 			apiError = getApiErrorMessage(error);
 			apiErrorDetails = getApiErrorDetails(error);
 		} finally {
@@ -271,6 +274,7 @@
 								currentStep = index;
 								validationErrors = [];
 								apiError = '';
+								authRequired = false;
 								apiSuccess = '';
 							}}
 						>
@@ -520,6 +524,9 @@
 			{#if apiError}
 				<div class="error-summary" role="alert">
 					<p>{apiError}</p>
+					{#if authRequired}
+						<a href="/login">{m.login_link()}</a>
+					{/if}
 					{#if apiErrorDetails.length}
 						<ul>
 							{#each apiErrorDetails as detail, index (`${index}-${detail}`)}
@@ -555,6 +562,7 @@
 							currentStep -= 1;
 							validationErrors = [];
 							apiError = '';
+							authRequired = false;
 							apiSuccess = '';
 						}}
 					>

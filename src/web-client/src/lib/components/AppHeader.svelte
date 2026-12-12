@@ -8,6 +8,8 @@
 	<div class="header-actions">
 		<nav aria-label={m.primary_navigation_label()}>
 			<a href="/builder">{m.builder_link()}</a>
+			<a href="/login">{m.login_link()}</a>
+			<a href="/register">{m.register_link()}</a>
 		</nav>
 		<LanguageSwitcher />
 	</div>
