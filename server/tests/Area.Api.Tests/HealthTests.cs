@@ -4,6 +4,7 @@ using Area.Api.Health;
 using Area.Engine.Runs;
 using Area.Engine.Scheduling;
 using Area.Infrastructure;
+using Area.Infrastructure.OAuth;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -167,12 +168,15 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
 
     // The words only depend on the connection string, so the test needs no server. The startup
     // migration is declined through Database:MigrateAtStartup; the context, the engine's stores and
-    // its loops go too, because the loops would otherwise poll a database that does not exist.
+    // its loops go too, because the loops would otherwise poll a database that does not exist. The
+    // connection flow goes with them: it reads the same tables.
     private static void WithoutDatabase(IServiceCollection services)
     {
         services.RemoveAll<AreaDb>();
         services.RemoveAll<ISchedulerStore>();
         services.RemoveAll<IRunQueue>();
+        services.RemoveAll<OAuthFlow>();
+        services.RemoveAll<ConnectionTokens>();
         foreach (var loop in services.Where(d =>
                      d.ImplementationType == typeof(HookScheduler) || d.ImplementationType == typeof(RunWorker)).ToList())
         {
