@@ -42,6 +42,8 @@ dotnet format
 The `Integration` tests (the database ones) need Docker:
 `dotnet test --filter Category!=Integration` runs everything else.
 
+`server/openapi/area.json` is generated, never edited by hand: it is the API contract the clients build against, and `OpenApiContractTests` fails (and so does CI) when the app serves something else. After changing a route, refresh it from the repo root with `AREA_UPDATE_OPENAPI=1 dotnet test server/tests/Area.Api.Tests --filter FullyQualifiedName~OpenApiContractTests` and commit the file with the change.
+
 No test needs a database. If you exported `ConnectionStrings__Database` to run the server in another
 terminal, `dotnet test` inherits it and the API tries to migrate that database at startup: run the
 tests with `Database__MigrateAtStartup=false`, or unset the variable first.
