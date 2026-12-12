@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- IHttpClientFactory and IConfiguration ship with the ASP.NET Core shared framework the server already runs on. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Abstractions\Area.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

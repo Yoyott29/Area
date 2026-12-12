@@ -2,11 +2,16 @@ using Area.Api;
 using Area.Api.Auth;
 using Area.Api.Endpoints;
 using Area.Api.Health;
+using Area.Connectors.Discord;
+using Area.Connectors.GitHub;
+using Area.Connectors.Ntfy;
+using Area.Connectors.Gmail;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
 using Area.Engine;
 using Area.Infrastructure;
+using Area.Infrastructure.OAuth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,10 +21,15 @@ builder.Services.AddAreaCors(builder.Configuration);
 builder.Services.AddAreaAuth(builder.Configuration);
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
+builder.Services.AddAreaOAuth(builder.Configuration);
 builder.Services.AddAreaEngine(builder.Configuration);
 
 // Connectors: one line per service.
 builder.Services.AddTimerConnector();
+builder.Services.AddGitHubConnector(builder.Configuration);
+builder.Services.AddDiscordConnector();
+builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
+builder.Services.AddGmailConnector(builder.Configuration);
 
 var app = builder.Build();
 
@@ -38,6 +48,7 @@ app.MapOpenApi("/openapi.json");
 app.MapAboutEndpoints();
 app.MapAuthEndpoints();
 app.MapAreaEndpoints();
+app.MapConnectionEndpoints();
 app.MapAreaHealth();
 
 app.Run();
