@@ -53,6 +53,8 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       # ntfy server used by the ntfy.send_notification reaction.
       NTFY_SERVER: ${NTFY_SERVER:-https://ntfy.sh}
+      # Encrypts the OAuth tokens stored in user_services (AES-256-GCM). Required, never random.
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?set TOKEN_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
     ports:
       - "8080:8080"
     depends_on:

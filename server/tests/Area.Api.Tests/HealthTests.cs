@@ -35,6 +35,8 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
         using var unreachable = factory.WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:Database", "Host=127.0.0.1;Port=1;Database=area;Timeout=1");
+            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area");
+            host.UseSetting(TokenProtector.KeyConfigKey, ApiDatabaseFixture.TestKey);
             host.UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false");
             host.ConfigureTestServices(WithoutEngine);
         });
