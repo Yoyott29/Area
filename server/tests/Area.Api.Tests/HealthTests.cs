@@ -29,21 +29,25 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     }
 
     [Fact]
-    public async Task Health_stays_healthy_and_reports_the_database_as_pending_when_a_connection_string_is_configured()
+    public async Task Health_answers_service_unavailable_and_reports_the_database_as_down_when_it_cannot_be_reached()
     {
-        using var configured = factory.WithWebHostBuilder(host =>
+        // Port 1 on loopback is closed: the connection is refused at once, no server needed.
+        using var unreachable = factory.WithWebHostBuilder(host =>
         {
-            host.UseSetting("ConnectionStrings:Database", "Host=localhost;Database=area");
+            host.UseSetting("ConnectionStrings:Database", "Host=127.0.0.1;Port=1;Database=area;Timeout=1");
             host.UseSetting(ServiceCollectionExtensions.MigrateAtStartupKey, "false");
-            host.ConfigureTestServices(WithoutDatabase);
+            host.ConfigureTestServices(WithoutEngine);
         });
 
-        var response = await configured.CreateClient().GetAsync("/health");
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var response = await unreachable.CreateClient().GetAsync("/health");
+        started.Stop();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(3), $"/health took {started.Elapsed}");
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
-        Assert.Equal("healthy", (string?)body["status"]);
-        Assert.Equal("pending", (string?)body["dependencies"]!["database"]);
+        Assert.Equal("unhealthy", (string?)body["status"]);
+        Assert.Equal("down", (string?)body["dependencies"]!["database"]);
         Assert.Equal("not_configured", (string?)body["dependencies"]!["oidc"]);
         Assert.Equal("not_configured", (string?)body["dependencies"]!["scheduler"]);
     }
@@ -164,12 +168,11 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
         Assert.All(body["dependencies"]!.AsObject(), pair => Assert.Contains((string?)pair.Value, dependencyWords));
     }
 
-    // The words only depend on the connection string, so the test needs no server. The startup
-    // migration is declined through Database:MigrateAtStartup; the context, the engine's stores and
-    // its loops go too, because the loops would otherwise poll a database that does not exist.
-    private static void WithoutDatabase(IServiceCollection services)
+    // The startup migration is declined through Database:MigrateAtStartup. The context stays, the
+    // probe needs it; the engine's stores and loops go, because they would otherwise poll a
+    // database that does not exist.
+    private static void WithoutEngine(IServiceCollection services)
     {
-        services.RemoveAll<AreaDb>();
         services.RemoveAll<ISchedulerStore>();
         services.RemoveAll<IRunQueue>();
         foreach (var loop in services.Where(d =>
@@ -189,5 +192,22 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
             options.Registrations.Remove(current);
         });
         services.AddHealthChecks().AddCheck(HealthOpenApi.Database, () => result);
+    }
+}
+
+/// <summary>/health against the suite's real PostgreSQL: the probe has to reach it, not guess.
+/// Tagged Integration: it needs Docker.</summary>
+[Trait("Category", "Integration")]
+public sealed class HealthDatabaseTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabaseFixture>
+{
+    [Fact]
+    public async Task Health_is_healthy_and_reports_the_database_as_up_when_it_answers()
+    {
+        var response = await api.Client().GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        Assert.Equal("healthy", (string?)body["status"]);
+        Assert.Equal("up", (string?)body["dependencies"]!["database"]);
     }
 }
