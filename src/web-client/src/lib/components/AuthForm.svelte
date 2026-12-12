@@ -3,6 +3,7 @@
 	import {
 		AuthConfigurationError,
 		AuthNetworkError,
+		AuthResponseError,
 		loginWithPassword,
 		registerWithPassword
 	} from '#lib/api/auth.js';
@@ -45,14 +46,19 @@
 
 			successMessage = isRegister
 				? m.auth_register_accepted()
-				: m.auth_login_accepted();
+				: m.auth_login_accepted({ email: result.user.email });
 		} catch (error) {
-			console.error('Authentication request failed', error);
 			if (error instanceof AuthNetworkError) {
+				console.error('Authentication request failed', error);
 				errorMessage = m.auth_network_error();
 			} else if (error instanceof AuthConfigurationError) {
-				errorMessage = m.builder_api_configuration_error();
+				console.error('Authentication API URL is not configured', error);
+				errorMessage = m.auth_configuration_error();
+			} else if (error instanceof AuthResponseError) {
+				console.error('Authentication server returned an invalid response', error);
+				errorMessage = m.auth_unexpected_error();
 			} else {
+				console.error('Authentication request failed unexpectedly', error);
 				errorMessage = m.auth_unexpected_error();
 			}
 		} finally {
