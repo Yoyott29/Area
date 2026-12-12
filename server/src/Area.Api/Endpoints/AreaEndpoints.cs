@@ -1,13 +1,26 @@
+using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
+using Area.Abstractions;
+using Area.Api.Auth;
+using Area.Core.Registry;
+using Area.Core.Workflows;
+using Area.Engine.Scheduling;
+using Area.Infrastructure;
+using Area.Infrastructure.Entities;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 
 namespace Area.Api.Endpoints;
 
 // Body of POST /areas (definition = the workflow JSON, see ADR 02).
 public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 
-// Body of PATCH /areas/{id}: switch an automation on or off.
-public sealed record UpdateAreaRequest(bool Enabled);
+// Body of PATCH /areas/{id}: switch an automation on or off. An absent field is left unchanged.
+public sealed record UpdateAreaRequest(bool? Enabled);
 
 // One automation in a list, without its workflow document.
 public sealed record AreaSummary(Guid Id, string Name, bool Enabled, string TriggerType, DateTimeOffset UpdatedAt);
@@ -21,12 +34,37 @@ public sealed record AreaResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
+// One node of a run. The error fields are null unless the step failed.
+public sealed record RunStepResponse(
+    string NodeId,
+    string NodeType,
+    string Status,
+    int Attempts,
+    string? ErrorCode,
+    string? ErrorMessage);
+
+// One execution of an automation, newest first in a list.
+public sealed record RunResponse(
+    Guid Id,
+    string Status,
+    string EventKey,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? NextAttemptAt,
+    DateTimeOffset? FinishedAt,
+    RunStepResponse[] Steps);
+
+// Answer of POST /areas/{id}/runs: the run that was queued.
+public sealed record RunQueuedResponse(Guid Id, string Status);
+
 public static class AreaEndpoints
 {
+    private const int DefaultRunLimit = 20;
+    private const int MaxRunLimit = 50;
+
     public static IEndpointRouteBuilder MapAreaEndpoints(this IEndpointRouteBuilder app)
     {
         // Every /areas route needs a logged-in user (401 otherwise).
-        var areas = app.MapGroup("/areas").WithTags("Areas");
+        var areas = app.MapGroup("/areas").WithTags("Areas").RequireAuthorization();
 
         areas.MapGet("", List)
             .WithName("ListAreas")
@@ -48,48 +86,231 @@ public static class AreaEndpoints
             .WithName("DeleteArea")
             .WithSummary("Delete an automation.")
             .Produces(StatusCodes.Status401Unauthorized);
+        areas.MapGet("/{id:guid}/runs", ListRuns)
+            .WithName("ListAreaRuns")
+            .WithSummary("The executions of an automation, newest first.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                // The binder sees a string (see ListRuns); the document tells clients it is a number.
+                if (operation.Parameters?.FirstOrDefault(p => p.Name == "limit") is OpenApiParameter limit)
+                {
+                    limit.Description = $"How many runs to return, from 1 to {MaxRunLimit} (default {DefaultRunLimit}). Values outside the range are clamped.";
+                    limit.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
+                }
+                return Task.CompletedTask;
+            });
+        areas.MapPost("/{id:guid}/runs", TriggerRun)
+            .WithName("TriggerAreaRun")
+            .WithSummary("Queue one execution of an automation now.")
+            .Produces(StatusCodes.Status401Unauthorized);
 
         return app;
     }
 
-    // Placeholder: fake Defense 2 workflow returned by the stubs.
-    private static readonly JsonElement SampleDefinition = JsonDocument.Parse("""
-        {
-          "schemaVersion": 1,
-          "trigger": { "id": "trigger", "type": "github.new_issue", "params": { "repository": "area-team/area-demo" } },
-          "steps": [ { "id": "notify", "type": "discord.send_webhook_message",
-                       "params": { "webhook_url": "https://discord.com/api/webhooks/placeholder", "content": "New issue: {{ trigger.title }}" } } ],
-          "condition": { "id": "urgent", "type": "core.condition",
-                         "params": { "left": "{{ trigger.title }}", "operator": "contains", "right": "urgent" } },
-          "then": [ { "id": "push", "type": "ntfy.send_notification",
-                      "params": { "topic": "area-demo", "message": "Urgent issue: {{ trigger.title }}" } } ],
-          "else": []
-        }
-        """).RootElement.Clone();
-
-    private static AreaResponse SampleArea(Guid id, string name, bool enabled, JsonElement definition) =>
-        new(id, name, enabled, definition, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
-
-    // Placeholder: always returns one fake automation.
-    private static Ok<AreaSummary[]> List() =>
-        TypedResults.Ok(new[] { new AreaSummary(Guid.Empty, "New issue to Discord", true, "github.new_issue", DateTimeOffset.UtcNow) });
-
-    // Placeholder: returns the automation with a new id, saves nothing.
-    private static Results<Created<AreaResponse>, ValidationProblem> Create(CreateAreaRequest body)
+    private static async Task<Ok<AreaSummary[]>> List(ClaimsPrincipal user, [FromServices] AreaDb db)
     {
-        var area = SampleArea(Guid.NewGuid(), body.Name, true, body.Definition);
-        return TypedResults.Created($"/areas/{area.Id}", area);
+        var userId = user.UserId();
+        var areas = await db.Areas
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new AreaSummary(a.Id, a.Name, a.Enabled, a.TriggerType, a.UpdatedAt))
+            .ToArrayAsync();
+        return TypedResults.Ok(areas);
     }
 
-    // Placeholder: any id returns the sample automation.
-    private static Results<Ok<AreaResponse>, NotFound> Get(Guid id) =>
-        TypedResults.Ok(SampleArea(id, "New issue to Discord", true, SampleDefinition));
+    private static async Task<Results<Created<AreaResponse>, ValidationProblem, UnauthorizedHttpResult>> Create(
+        CreateAreaRequest body,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        [FromServices] WorkflowValidator validator,
+        [FromServices] INodeRegistry registry)
+    {
+        // The token is valid, but the account may have been deleted since.
+        var userId = user.UserId();
+        if (userId == null || !await db.Users.AnyAsync(u => u.Id == userId))
+        {
+            return TypedResults.Unauthorized();
+        }
 
-    // Placeholder: returns the sample with the new on/off state, saves nothing.
-    private static Results<Ok<AreaResponse>, NotFound> Update(Guid id, UpdateAreaRequest body) =>
-        TypedResults.Ok(SampleArea(id, "New issue to Discord", body.Enabled, SampleDefinition));
+        var errors = validator.Validate(body.Definition);
+        var name = body.Name?.Trim() ?? "";
+        if (name.Length == 0 || name.Length > 100)
+        {
+            errors.Add(new ValidationError("name", "The name needs 1 to 100 characters."));
+        }
+        if (errors.Count > 0)
+        {
+            // 400 with { "errors": { "definition.trigger.type": ["Unknown node type ..."] } }
+            var byField = errors
+                .GroupBy(e => e.Path)
+                .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray());
+            return TypedResults.ValidationProblem(byField);
+        }
 
-    // Placeholder: deletes nothing.
-    private static Results<NoContent, NotFound> Delete(Guid id) =>
-        TypedResults.NoContent();
+        // The workflow is valid, so its trigger exists in the registry.
+        var triggerType = body.Definition.GetProperty("trigger").GetProperty("type").ToString();
+        var trigger = (ITriggerNode)registry.Find(triggerType)!;
+
+        var now = DateTimeOffset.UtcNow;
+        var area = new AreaRow
+        {
+            UserId = userId.Value,
+            Name = name,
+            Enabled = true,
+            Definition = body.Definition.Clone(),
+            // The scheduler reads these columns, not the JSON (ADR 02).
+            TriggerType = triggerType,
+            PollIntervalSeconds = Math.Max(60, (int)trigger.DefaultPollInterval.TotalSeconds), // the database refuses less than 60
+            NextPollAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.Areas.Add(area);
+        await db.SaveChangesAsync();
+
+        return TypedResults.Created($"/areas/{area.Id}", ToResponse(area));
+    }
+
+    // Another user's automation gets 404 (not 403), so nobody can tell that the id exists.
+    private static async Task<Results<Ok<AreaResponse>, NotFound>> Get(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
+    {
+        var userId = user.UserId();
+        var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        if (area == null)
+        {
+            return TypedResults.NotFound();
+        }
+        return TypedResults.Ok(ToResponse(area));
+    }
+
+    private static async Task<Results<Ok<AreaResponse>, NotFound>> Update(
+        Guid id,
+        UpdateAreaRequest body,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db)
+    {
+        var userId = user.UserId();
+        var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        if (area == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // The scheduler skips disabled automations.
+        if (body.Enabled is bool enabled)
+        {
+            area.Enabled = enabled;
+        }
+        area.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(ToResponse(area));
+    }
+
+    private static async Task<Results<NoContent, NotFound>> Delete(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
+    {
+        var userId = user.UserId();
+        var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        if (area == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Its runs are deleted with it (ON DELETE CASCADE in the database).
+        db.Areas.Remove(area);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    // limit is clamped to 1..50; a value that is not a whole number gets 400.
+    private static async Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListRuns(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        [FromQuery] string? limit = null)
+    {
+        // Parsed here, not by the binder: a bad value then gets the same 400 body as the other routes.
+        var take = DefaultRunLimit;
+        if (limit != null)
+        {
+            if (!int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var requested))
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["limit"] = ["The limit must be a whole number."],
+                });
+            }
+            take = Math.Clamp(requested, 1, MaxRunLimit);
+        }
+
+        var userId = user.UserId();
+        if (!await db.Areas.AnyAsync(a => a.Id == id && a.UserId == userId))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var runs = await db.Runs
+            .AsNoTracking()
+            .Where(r => r.AreaId == id)
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
+            .Take(take)
+            .ToListAsync();
+        var runIds = runs.Select(r => r.Id).ToList();
+        var steps = (await db.RunSteps
+                .AsNoTracking()
+                .Where(s => runIds.Contains(s.RunId))
+                .OrderBy(s => s.StartedAt)
+                .ToListAsync())
+            .ToLookup(s => s.RunId);
+
+        var body = runs
+            .Select(r => new RunResponse(
+                r.Id,
+                r.Status,
+                r.EventKey,
+                r.CreatedAt,
+                r.NextAttemptAt,
+                r.FinishedAt,
+                steps[r.Id]
+                    .Select(s => new RunStepResponse(s.NodeId, s.NodeType, s.Status, s.Attempts, s.ErrorCode, s.ErrorMessage))
+                    .ToArray()))
+            .ToArray();
+        return TypedResults.Ok(body);
+    }
+
+    // The run is only queued: the worker executes it like any other queued run.
+    private static async Task<Results<Accepted<RunQueuedResponse>, NotFound>> TriggerRun(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db)
+    {
+        var userId = user.UserId();
+        var area = await db.Areas
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        if (area == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var run = new Run
+        {
+            AreaId = id,
+            EventKey = "manual:" + now.ToString("O", CultureInfo.InvariantCulture),
+            DefinitionSnapshot = area.Definition,
+            TriggerOutput = PollRun.NoOutput,
+            Status = "queued",
+            // The worker only takes runs whose next_attempt_at has passed.
+            NextAttemptAt = now,
+        };
+        db.Runs.Add(run);
+        await db.SaveChangesAsync();
+
+        return TypedResults.Accepted((string?)null, new RunQueuedResponse(run.Id, run.Status));
+    }
+
+    private static AreaResponse ToResponse(AreaRow area) =>
+        new(area.Id, area.Name, area.Enabled, area.Definition, area.CreatedAt, area.UpdatedAt);
 }
