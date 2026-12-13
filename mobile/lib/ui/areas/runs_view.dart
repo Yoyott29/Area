@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/areas/area_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../theme.dart';
+import '../widgets/status.dart';
 import 'load_body.dart';
 import 'runs_view_model.dart';
 
@@ -61,25 +63,6 @@ class _RunsViewState extends State<RunsView> {
   }
 }
 
-/// Status is given by an icon and a word, never by colour alone.
-(IconData, String) runStatusLabel(AppLocalizations l10n, String status) =>
-    switch (status) {
-      'succeeded' => (Icons.check_circle_outline, l10n.statusSucceeded),
-      'failed' || 'dead_letter' => (Icons.error_outline, l10n.statusFailed),
-      'queued' => (Icons.schedule, l10n.statusQueued),
-      'running' => (Icons.autorenew, l10n.statusRunning),
-      'waiting_retry' => (Icons.update, l10n.statusRetry),
-      _ => (Icons.help_outline, status),
-    };
-
-String _stepName(AppLocalizations l10n, String nodeType) => switch (nodeType) {
-      'github.new_issue' => l10n.stepNewIssue,
-      'core.condition' => l10n.stepCondition,
-      'discord.send_webhook_message' => l10n.stepDiscord,
-      'ntfy.send_notification' => l10n.stepNtfy,
-      _ => nodeType,
-    };
-
 /// Button running the automation at once, and what came out of it.
 class _CheckNow extends StatelessWidget {
   const _CheckNow(this.vm);
@@ -115,6 +98,7 @@ class _CheckNow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Semantics(liveRegion: true, child: Text(message)),
           ),
+        const SizedBox(height: 12),
       ],
     );
   }
@@ -132,24 +116,45 @@ class _RunCard extends StatelessWidget {
     final date = run.createdAt.toLocal();
     final when = '${material.formatShortDate(date)} '
         '${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
-    final (icon, label) = runStatusLabel(l10n, run.displayedStatus);
+    final (icon, label, color) = runStatus(l10n, run.displayedStatus);
     return Card(
       child: ExpansionTile(
-        leading: Icon(icon),
-        title: Text(label),
-        subtitle: Text(run.isEmptyCheck ? '$when\n${l10n.noNewEvent}' : when),
+        title: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: StatusPill(icon: icon, label: label, color: color),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            run.isEmptyCheck ? '$when\n${l10n.noNewEvent}' : when,
+            style: const TextStyle(color: AreaColors.muted),
+          ),
+        ),
         children: [
-          for (final step in run.steps)
-            ListTile(
-              leading: Icon(runStatusLabel(l10n, step.status).$1),
-              title: Text(_stepName(l10n, step.nodeType)),
-              subtitle: Text([
-                runStatusLabel(l10n, step.status).$2,
-                if (step.errorMessage != null) step.errorMessage!,
-              ].join('\n')),
-            ),
+          const Divider(height: 1),
+          for (final step in run.steps) _StepTile(step),
         ],
       ),
+    );
+  }
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile(this.step);
+
+  final RunStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (icon, label, color) = runStatus(l10n, step.status);
+    return ListTile(
+      leading: Icon(icon, color: color),
+      title: Text(nodeName(l10n, step.nodeType)),
+      subtitle: Text([
+        label,
+        if (step.errorMessage != null) step.errorMessage!,
+      ].join('\n')),
     );
   }
 }

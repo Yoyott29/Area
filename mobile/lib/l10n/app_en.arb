@@ -85,5 +85,6 @@
     }
   },
   "errorPasswordLength": "The password needs 8 to 128 characters.",
-  "errorValueRefused": "The server refused this value."
+  "errorValueRefused": "The server refused this value.",
+  "stepTimer": "Timer"
 }

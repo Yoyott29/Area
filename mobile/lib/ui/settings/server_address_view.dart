@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../widgets/brand.dart';
 import 'server_address_view_model.dart';
 
 class ServerAddressView extends StatefulWidget {
@@ -51,6 +52,7 @@ class _ServerAddressViewState extends State<ServerAddressView> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const Brand(),
               Text(l10n.serverAddressIntro),
               const SizedBox(height: 16),
               TextField(
@@ -65,7 +67,6 @@ class _ServerAddressViewState extends State<ServerAddressView> {
                   hintText: l10n.serverAddressHint,
                   errorText: _errorText(l10n, status),
                   errorMaxLines: 3,
-                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),

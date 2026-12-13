@@ -9,6 +9,7 @@ import 'data/storage/session_store.dart';
 import 'data/storage/settings_store.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/theme.dart';
 
 class AreaApp extends StatefulWidget {
   const AreaApp({
@@ -57,10 +58,8 @@ class _AreaAppState extends State<AreaApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+      // Dark only, like the web client.
+      theme: buildAreaTheme(),
     );
   }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same values as lib/ui/theme.dart. -->
+    <color name="area_background">#FF0D1210</color>
+    <color name="area_accent">#FFFF8A3D</color>
+</resources>

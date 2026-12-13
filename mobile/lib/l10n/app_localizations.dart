@@ -445,6 +445,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server refused this value.'**
   String get errorValueRefused;
+
+  /// No description provided for @stepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer'**
+  String get stepTimer;
 }
 
 class _AppLocalizationsDelegate
