@@ -17,7 +17,7 @@ async function request(path, options = {}) {
 	}
 
 	const headers = new Headers(options.headers);
-	if (path === '/areas') {
+	if (path === '/areas' || path.startsWith('/areas/')) {
 		const accessToken = getAccessToken();
 		if (!accessToken) {
 			throw new WorkflowApiError('http', { status: 401 });
@@ -108,6 +108,77 @@ export async function createWorkflow(name, definition) {
 		body: JSON.stringify({ name, definition })
 	});
 	if (!body || typeof body.id !== 'string') {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
+function isDate(value) {
+	return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
+function isAreaSummary(area) {
+	return (
+		area &&
+		typeof area.id === 'string' &&
+		typeof area.name === 'string' &&
+		typeof area.enabled === 'boolean' &&
+		typeof area.triggerType === 'string' &&
+		isDate(area.updatedAt)
+	);
+}
+
+function isRunStep(step) {
+	return (
+		step &&
+		typeof step.nodeId === 'string' &&
+		typeof step.nodeType === 'string' &&
+		typeof step.status === 'string' &&
+		Number.isInteger(step.attempts) &&
+		(step.errorCode === null || typeof step.errorCode === 'string') &&
+		(step.errorMessage === null || typeof step.errorMessage === 'string')
+	);
+}
+
+function isWorkflowRun(run) {
+	return (
+		run &&
+		typeof run.id === 'string' &&
+		typeof run.status === 'string' &&
+		typeof run.eventKey === 'string' &&
+		isDate(run.createdAt) &&
+		(run.nextAttemptAt === null || isDate(run.nextAttemptAt)) &&
+		(run.finishedAt === null || isDate(run.finishedAt)) &&
+		Array.isArray(run.steps) &&
+		run.steps.every(isRunStep)
+	);
+}
+
+export async function listWorkflows(signal) {
+	const { body, response } = await request('/areas', { signal });
+	if (!Array.isArray(body) || !body.every(isAreaSummary)) {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
+export async function updateWorkflowEnabled(id, enabled) {
+	const { body, response } = await request(`/areas/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ enabled })
+	});
+	if (!body || body.id !== id || typeof body.enabled !== 'boolean') {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
+export async function listWorkflowRuns(id, signal) {
+	const { body, response } = await request(`/areas/${encodeURIComponent(id)}/runs`, {
+		signal
+	});
+	if (!Array.isArray(body) || !body.every(isWorkflowRun)) {
 		throw new WorkflowApiError('invalid_response', { status: response.status });
 	}
 	return body;
