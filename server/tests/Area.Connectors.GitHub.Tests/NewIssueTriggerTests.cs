@@ -10,16 +10,31 @@ namespace Area.Connectors.GitHub.Tests;
 public class NewIssueTriggerTests
 {
     [Fact]
-    public async Task First_poll_fires_only_the_newest_issue()
+    public async Task The_first_poll_seeds_the_cursor_and_fires_nothing()
     {
         var trigger = Create(new FakeHandler(HttpStatusCode.OK, List(Issue(300, 3), Issue(200, 2), Issue(100, 1))));
 
-        var result = await Poll(trigger);
+        var seeded = await Poll(trigger);
 
-        var fired = Assert.Single(result.Events);
-        Assert.Equal("300", fired.Key);
-        Assert.Equal(3, ((NewIssueOutput)fired.Output).Number);
-        Assert.Equal(300, result.NextCursor!.Value.GetInt64());
+        // An issue somebody opened before the workflow existed is not news to it: the first poll only
+        // records where the repository stands.
+        Assert.Empty(seeded.Events);
+        Assert.Equal(300, seeded.NextCursor!.Value.GetInt64());
+    }
+
+    [Fact]
+    public async Task An_issue_opened_after_the_first_poll_fires_once()
+    {
+        var seeded = await Poll(Create(new FakeHandler(HttpStatusCode.OK, List(Issue(300, 3)))));
+
+        var opened = Create(new FakeHandler(HttpStatusCode.OK, List(Issue(400, 4), Issue(300, 3))));
+        var fired = await Poll(opened, seeded.NextCursor);
+        var again = await Poll(opened, fired.NextCursor);
+
+        Assert.Equal("400", Assert.Single(fired.Events).Key);
+        Assert.Equal(4, ((NewIssueOutput)fired.Events[0].Output).Number);
+        Assert.Equal(400, fired.NextCursor!.Value.GetInt64());
+        Assert.Empty(again.Events);
     }
 
     [Fact]
@@ -65,7 +80,7 @@ public class NewIssueTriggerTests
     {
         var trigger = Create(new FakeHandler(HttpStatusCode.OK, List(Issue(300, 3, ["urgent", "bug"]))));
 
-        var output = (NewIssueOutput)Assert.Single((await Poll(trigger)).Events).Output;
+        var output = (NewIssueOutput)Assert.Single((await Poll(trigger, JsonSerializer.SerializeToElement(299L))).Events).Output;
 
         Assert.Equal(3, output.Number);
         Assert.Equal("Issue 3", output.Title);
@@ -81,9 +96,10 @@ public class NewIssueTriggerTests
     [Fact]
     public async Task Pull_requests_are_not_issues()
     {
+        // The pull request carries the highest id: were it counted, it would fire and 300 would not.
         var trigger = Create(new FakeHandler(HttpStatusCode.OK, List(Issue(400, 4, pullRequest: true), Issue(300, 3))));
 
-        var result = await Poll(trigger);
+        var result = await Poll(trigger, JsonSerializer.SerializeToElement(200L));
 
         Assert.Equal("300", Assert.Single(result.Events).Key);
         Assert.Equal(300, result.NextCursor!.Value.GetInt64());

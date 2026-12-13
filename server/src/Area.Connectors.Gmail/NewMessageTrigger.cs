@@ -78,8 +78,9 @@ public sealed class NewMessageTrigger(IHttpClientFactory httpFactory, GmailOptio
     }
 
     /// <summary>
-    /// Fires only the newest message: connecting an existing inbox must not replay it into runs.
-    /// The other messages at the same millisecond count as seen.
+    /// Stores where the inbox stands and fires for nothing: the messages already there predate the
+    /// workflow that asked to be told about new mail, so answering now would reply to a request nobody
+    /// made. Everything present at that moment counts as seen, newest millisecond included.
     /// </summary>
     private static PollResult FirstPoll(List<(GmailMessage Message, long Ms)> dated)
     {
@@ -88,9 +89,10 @@ public sealed class NewMessageTrigger(IHttpClientFactory httpFactory, GmailOptio
             // Empty mailbox: 0 lets the first real message fire at the next poll.
             return new PollResult([], WriteCursor(new GmailCursor(0, [])));
         }
-        var newest = dated.MaxBy(d => d.Ms);
-        var seen = dated.Where(d => d.Ms == newest.Ms).Select(d => d.Message.Id).ToList();
-        return new PollResult([ToEvent(newest.Message, newest.Ms)], WriteCursor(new GmailCursor(newest.Ms, seen)));
+
+        var newestMs = dated.Max(d => d.Ms);
+        var seen = dated.Where(d => d.Ms == newestMs).Select(d => d.Message.Id).ToList();
+        return new PollResult([], WriteCursor(new GmailCursor(newestMs, seen)));
     }
 
     private static PollResult NextPoll(List<(GmailMessage Message, long Ms)> dated, GmailCursor cursor)
