@@ -51,10 +51,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get homeComingSoon =>
-      'Vous êtes connecté. La liste des automatisations arrive bientôt.';
-
-  @override
   String get changeServer => 'Changer de serveur';
 
   @override
@@ -111,4 +107,71 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get errorUnknown => 'Une erreur est survenue. Réessayez.';
+
+  @override
+  String get retry => 'Réessayer';
+
+  @override
+  String get refresh => 'Actualiser';
+
+  @override
+  String get areasEmpty =>
+      'Aucune automatisation. Créez-en une sur le client web.';
+
+  @override
+  String get areaOn => 'Activée';
+
+  @override
+  String get areaOff => 'Désactivée';
+
+  @override
+  String toggleArea(String name) {
+    return 'Activer $name';
+  }
+
+  @override
+  String toggleFailed(String name) {
+    return 'Impossible de modifier « $name ».';
+  }
+
+  @override
+  String get runsEmpty => 'Aucune exécution pour le moment.';
+
+  @override
+  String runsHiddenChecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vérifications sans nouvel événement sont masquées.',
+      one: '1 vérification sans nouvel événement est masquée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statusSucceeded => 'Réussie';
+
+  @override
+  String get statusFailed => 'Échec';
+
+  @override
+  String get statusQueued => 'En attente';
+
+  @override
+  String get statusRunning => 'En cours';
+
+  @override
+  String get statusRetry => 'Nouvel essai prévu';
+
+  @override
+  String get stepNewIssue => 'GitHub : nouvelle issue';
+
+  @override
+  String get stepCondition => 'Condition';
+
+  @override
+  String get stepDiscord => 'Message Discord';
+
+  @override
+  String get stepNtfy => 'Notification ntfy';
 }
