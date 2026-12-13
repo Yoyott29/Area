@@ -58,14 +58,17 @@ void main() {
     test('500 is a server error', () async {
       expect((await _loginFailure(503)).failure, AuthFailure.server);
     });
-    test('400 keeps the field errors, keys lower-cased', () async {
+    test('400 keeps the field codes, keys lower-cased', () async {
       final e = await _loginFailure(400, {
         'errors': {
-          'Email': ['bad email'],
+          'Email': ['Saisissez une adresse e-mail.'],
+        },
+        'codes': {
+          'Email': ['bad_format'],
         },
       });
       expect(e.failure, AuthFailure.validation);
-      expect(e.fieldErrors['email'], ['bad email']);
+      expect(e.fieldCodes['email'], ['bad_format']);
     });
   });
 
@@ -114,16 +117,16 @@ void main() {
       expect(session.isLoggedIn, isTrue);
     });
 
-    test('server field errors are exposed', () async {
+    test('server field codes are exposed', () async {
       final auth = FakeAuth()
         ..registerError = const AuthException(AuthFailure.validation, {
-          'password': ['too short'],
+          'password': ['password_length'],
         });
       final vm = RegisterViewModel(
           auth: auth, session: SessionStore(MemorySessionStorage()));
       await vm.submit('a@b.co', 'x');
       expect(vm.status, AuthStatus.failure);
-      expect(vm.serverPasswordError, 'too short');
+      expect(vm.passwordCode, 'password_length');
     });
   });
 
@@ -189,6 +192,22 @@ void main() {
       await fillAndSubmit(tester, email: 'a@b.co', password: 'secret');
       expect(find.text('An account already exists with this email.'),
           findsOneWidget);
+    });
+
+    testWidgets('server refusals are written in the language of the app',
+        (tester) async {
+      final h = await makeHarness(serverUrl: 'http://s:8080');
+      h.auth.registerError = const AuthException(AuthFailure.validation, {
+        'email': [],
+        'password': ['password_length'],
+      });
+      await pumpApp(tester, h);
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      await fillAndSubmit(tester, email: 'a@b.co', password: 'x');
+      expect(
+          find.text('The password needs 8 to 128 characters.'), findsOneWidget);
+      expect(find.text('The server refused this value.'), findsOneWidget);
     });
 
     testWidgets('register success logs in and opens home', (tester) async {

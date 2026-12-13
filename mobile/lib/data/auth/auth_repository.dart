@@ -22,16 +22,17 @@ enum AuthFailure {
 }
 
 class AuthException implements Exception {
-  const AuthException(this.failure, [this.fieldErrors = const {}]);
+  const AuthException(this.failure, [this.fieldCodes = const {}]);
 
   final AuthFailure failure;
 
-  /// For [AuthFailure.validation]: server messages by lower-cased field name
-  /// (`email`, `password`).
-  final Map<String, List<String>> fieldErrors;
+  /// For [AuthFailure.validation]: the server's stable error codes by lower-cased
+  /// field name (`email`, `password`). Its messages are in French only, so the
+  /// app writes its own from these.
+  final Map<String, List<String>> fieldCodes;
 
   @override
-  String toString() => 'AuthException($failure, $fieldErrors)';
+  String toString() => 'AuthException($failure, $fieldCodes)';
 }
 
 /// The two authentication calls of the API (`/auth/register`, `/auth/login`).
@@ -87,7 +88,7 @@ class HttpAuthRepository implements AuthRepository {
       return const AuthException(AuthFailure.emailTaken);
     }
     if (status == 400) {
-      return AuthException(AuthFailure.validation, _fieldErrors(res.data));
+      return AuthException(AuthFailure.validation, _fieldCodes(res.data));
     }
     if (status >= 500) {
       return const AuthException(AuthFailure.server);
@@ -95,15 +96,19 @@ class HttpAuthRepository implements AuthRepository {
     return const AuthException(AuthFailure.unknown);
   }
 
-  /// Reads `errors` of an RFC 9457 validation problem: `{"errors": {"Email": ["..."]}}`.
-  Map<String, List<String>> _fieldErrors(dynamic body) {
+  /// Reads `errors` and `codes` of an RFC 9457 validation problem. A field
+  /// without a code still counts as refused.
+  Map<String, List<String>> _fieldCodes(dynamic body) {
     final result = <String, List<String>>{};
     if (body is Map && body['errors'] is Map) {
-      (body['errors'] as Map).forEach((field, messages) {
-        if (messages is List) {
-          result['$field'.toLowerCase()] = [for (final m in messages) '$m'];
-        }
-      });
+      final codes = body['codes'];
+      for (final field in (body['errors'] as Map).keys) {
+        final list = codes is Map ? codes[field] : null;
+        result['$field'.toLowerCase()] = [
+          if (list is List)
+            for (final code in list) '$code',
+        ];
+      }
     }
     return result;
   }

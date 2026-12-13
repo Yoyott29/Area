@@ -55,5 +55,8 @@
   "checkFailed": "L’automatisation a échoué. Ouvrez l’exécution ci-dessous.",
   "checkStillRunning": "Toujours en cours. Actualisez dans un instant.",
   "noNewEvent": "Aucun nouvel événement",
-  "lastRun": "Dernière exécution : {status}"
+  "lastRun": "Dernière exécution : {status}",
+  "errorPasswordLength": "Le mot de passe doit contenir entre 8 et 128 caractères.",
+  "errorValueRefused": "Le serveur a refusé cette valeur.",
+  "stepTimer": "Minuterie"
 }

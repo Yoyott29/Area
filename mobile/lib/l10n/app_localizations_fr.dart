@@ -191,4 +191,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String lastRun(String status) {
     return 'Dernière exécution : $status';
   }
+
+  @override
+  String get errorPasswordLength =>
+      'Le mot de passe doit contenir entre 8 et 128 caractères.';
+
+  @override
+  String get errorValueRefused => 'Le serveur a refusé cette valeur.';
+
+  @override
+  String get stepTimer => 'Minuterie';
 }

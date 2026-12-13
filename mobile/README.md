@@ -61,6 +61,10 @@ printf 'storeFile=area-release.jks\nstorePassword=%s\nkeyAlias=area\nkeyPassword
 
 Keep a copy of both files: a lost key means uninstalling the app once. The `docker compose` build picks them up from `mobile/android/`.
 
+## Design
+
+Dark theme with the colours and monospace headings of the web client (`lib/ui/theme.dart`). Contrast, labels and tap target sizes are checked by the widget tests.
+
 ## Demo
 
 Step-by-step script of the MVP demo: [DEMO.md](DEMO.md).
