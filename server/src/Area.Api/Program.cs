@@ -33,6 +33,12 @@ builder.Services.AddGmailConnector(builder.Configuration);
 
 var app = builder.Build();
 
+// What the configuration leaves weak, said before the first request rather than as a symptom later.
+foreach (var warning in StartupWarnings.Describe(app.Configuration))
+{
+    app.Logger.LogWarning(warning);
+}
+
 // Fail fast: building the catalogue checks the registry and every schema at boot.
 app.Services.GetRequiredService<AboutCatalog>();
 
