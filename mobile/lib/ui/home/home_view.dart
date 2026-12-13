@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../areas/areas_view_model.dart';
 import '../areas/load_body.dart';
 import '../theme.dart';
+import '../widgets/language_switcher.dart';
 import '../widgets/status.dart';
 
 /// The user's automations: switch them on or off, open their executions.
@@ -117,6 +118,8 @@ class _HomeViewState extends State<HomeView> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: AreaColors.muted),
             ),
+            const SizedBox(height: 8),
+            const LanguageSwitcher(),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () => context.go('/server'),

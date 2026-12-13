@@ -58,5 +58,6 @@
   "lastRun": "Dernière exécution : {status}",
   "errorPasswordLength": "Le mot de passe doit contenir entre 8 et 128 caractères.",
   "errorValueRefused": "Le serveur a refusé cette valeur.",
-  "stepTimer": "Minuterie"
+  "stepTimer": "Minuterie",
+  "languageLabel": "Langue"
 }
