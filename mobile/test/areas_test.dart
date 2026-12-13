@@ -15,6 +15,10 @@ Run _run(String id, String status, List<RunStep> steps) => Run(
     id: id, status: status, createdAt: DateTime(2026, 12, 13), steps: steps);
 
 const _trigger = RunStep(nodeType: 'github.new_issue', status: 'succeeded');
+const _discord = RunStep(
+  nodeType: 'discord.send_webhook_message',
+  status: 'succeeded',
+);
 const _failedDiscord = RunStep(
   nodeType: 'discord.send_webhook_message',
   status: 'failed',
@@ -93,8 +97,7 @@ void main() {
     expect(find.textContaining('cannot be reached'), findsOneWidget);
   });
 
-  testWidgets('shows the runs and their steps, hides empty checks',
-      (tester) async {
+  testWidgets('shows the runs and their steps', (tester) async {
     final h = await _open(tester);
     h.areas.runList = [
       _run('1', 'succeeded', [_trigger]),
@@ -104,12 +107,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.areas.calls, contains('runs a1'));
     expect(find.text('Failed'), findsOneWidget);
-    expect(find.textContaining('1 check with no new event'), findsOneWidget);
+    expect(find.textContaining('No new event'), findsOneWidget);
 
     await tester.tap(find.text('Failed'));
     await tester.pumpAndSettle();
     expect(find.text('Discord message'), findsOneWidget);
     expect(find.textContaining('Discord refused'), findsOneWidget);
+  });
+
+  Future<Harness> openRuns(WidgetTester tester) async {
+    final h = await _open(tester);
+    await tester.tap(find.text('Urgent issues'));
+    await tester.pumpAndSettle();
+    return h;
+  }
+
+  Future<void> checkNow(WidgetTester tester) async {
+    await tester.tap(find.text('Check now'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('check now follows the run until it is over', (tester) async {
+    final h = await openRuns(tester);
+    h.areas.nextRun = _run('m1', 'succeeded', [_trigger, _discord]);
+    await checkNow(tester);
+    expect(h.areas.calls, contains('checkNow a1'));
+    expect(find.text('Done: the automation ran.'), findsOneWidget);
+    expect(find.text('Succeeded'), findsOneWidget);
+  });
+
+  testWidgets('check now says when nothing is new or a step failed',
+      (tester) async {
+    final h = await openRuns(tester);
+    h.areas.nextRun = _run('m1', 'succeeded', [_trigger]);
+    await checkNow(tester);
+    expect(find.text('No new event found.'), findsOneWidget);
+
+    h.areas.nextRun = _run('m2', 'failed', [_trigger, _failedDiscord]);
+    await checkNow(tester);
+    expect(find.textContaining('ran and failed'), findsOneWidget);
+  });
+
+  testWidgets('check now gives up on a run that stays queued', (tester) async {
+    final h = await openRuns(tester);
+    h.areas.nextRun = _run('m1', 'queued', []);
+    await checkNow(tester);
+    expect(find.textContaining('Still running'), findsOneWidget);
+  });
+
+  testWidgets('check now reports an unreachable server', (tester) async {
+    final h = await openRuns(tester);
+    h.areas.checkError = const AreaException(AreaFailure.unreachable);
+    await checkNow(tester);
+    expect(find.textContaining('cannot be reached'), findsOneWidget);
+  });
+
+  testWidgets('the executions screen meets the accessibility guidelines',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await openRuns(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('the list shows the last run', (tester) async {
+    await _open(tester, areas: [
+      const AreaSummary(
+        id: 'a1',
+        name: 'Urgent issues',
+        enabled: true,
+        triggerType: 'github.new_issue',
+        lastRunStatus: 'failed',
+      ),
+    ]);
+    expect(find.textContaining('Last run: Failed'), findsOneWidget);
   });
 
   testWidgets('the list meets the accessibility guidelines', (tester) async {

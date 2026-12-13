@@ -135,17 +135,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runsEmpty => 'No execution yet.';
 
   @override
-  String runsHiddenChecks(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count checks with no new event are hidden.',
-      one: '1 check with no new event is hidden.',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get statusSucceeded => 'Succeeded';
 
   @override
@@ -171,4 +160,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepNtfy => 'ntfy notification';
+
+  @override
+  String get checkNow => 'Check now';
+
+  @override
+  String get checkingNow => 'Checking for new events...';
+
+  @override
+  String get checkDone => 'Done: the automation ran.';
+
+  @override
+  String get checkNothingNew => 'No new event found.';
+
+  @override
+  String get checkFailed =>
+      'The automation ran and failed. Open the execution below.';
+
+  @override
+  String get checkStillRunning => 'Still running. Refresh in a moment.';
+
+  @override
+  String get noNewEvent => 'No new event';
+
+  @override
+  String lastRun(String status) {
+    return 'Last run: $status';
+  }
 }

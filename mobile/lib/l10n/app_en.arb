@@ -46,7 +46,6 @@
   "toggleArea": "Enable {name}",
   "toggleFailed": "\"{name}\" could not be changed.",
   "runsEmpty": "No execution yet.",
-  "runsHiddenChecks": "{count, plural, =1{1 check with no new event is hidden.} other{{count} checks with no new event are hidden.}}",
   "statusSucceeded": "Succeeded",
   "statusFailed": "Failed",
   "statusQueued": "Queued",
@@ -70,10 +69,18 @@
       }
     }
   },
-  "@runsHiddenChecks": {
+  "checkNow": "Check now",
+  "checkingNow": "Checking for new events...",
+  "checkDone": "Done: the automation ran.",
+  "checkNothingNew": "No new event found.",
+  "checkFailed": "The automation ran and failed. Open the execution below.",
+  "checkStillRunning": "Still running. Refresh in a moment.",
+  "noNewEvent": "No new event",
+  "lastRun": "Last run: {status}",
+  "@lastRun": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "status": {
+        "type": "String"
       }
     }
   }

@@ -70,6 +70,19 @@ class FakeAreas implements AreaRepository {
     calls.add('runs $areaId');
     return runList;
   }
+
+  /// Added to [runList] when a check is asked for, as the server would.
+  Run? nextRun;
+  AreaException? checkError;
+
+  @override
+  Future<String> checkNow(String areaId) async {
+    calls.add('checkNow $areaId');
+    if (checkError != null) throw checkError!;
+    final run = nextRun!;
+    runList = [run, ...runList];
+    return run.id;
+  }
 }
 
 class Harness {

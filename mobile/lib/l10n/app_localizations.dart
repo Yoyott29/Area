@@ -332,12 +332,6 @@ abstract class AppLocalizations {
   /// **'No execution yet.'**
   String get runsEmpty;
 
-  /// No description provided for @runsHiddenChecks.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 check with no new event is hidden.} other{{count} checks with no new event are hidden.}}'**
-  String runsHiddenChecks(int count);
-
   /// No description provided for @statusSucceeded.
   ///
   /// In en, this message translates to:
@@ -391,6 +385,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ntfy notification'**
   String get stepNtfy;
+
+  /// No description provided for @checkNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get checkNow;
+
+  /// No description provided for @checkingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for new events...'**
+  String get checkingNow;
+
+  /// No description provided for @checkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: the automation ran.'**
+  String get checkDone;
+
+  /// No description provided for @checkNothingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'No new event found.'**
+  String get checkNothingNew;
+
+  /// No description provided for @checkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The automation ran and failed. Open the execution below.'**
+  String get checkFailed;
+
+  /// No description provided for @checkStillRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Still running. Refresh in a moment.'**
+  String get checkStillRunning;
+
+  /// No description provided for @noNewEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'No new event'**
+  String get noNewEvent;
+
+  /// No description provided for @lastRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Last run: {status}'**
+  String lastRun(String status);
 }
 
 class _AppLocalizationsDelegate

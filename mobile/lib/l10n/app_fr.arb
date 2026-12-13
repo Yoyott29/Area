@@ -39,7 +39,6 @@
   "toggleArea": "Activer {name}",
   "toggleFailed": "Impossible de modifier « {name} ».",
   "runsEmpty": "Aucune exécution pour le moment.",
-  "runsHiddenChecks": "{count, plural, =1{1 vérification sans nouvel événement est masquée.} other{{count} vérifications sans nouvel événement sont masquées.}}",
   "statusSucceeded": "Réussie",
   "statusFailed": "Échec",
   "statusQueued": "En attente",
@@ -48,5 +47,13 @@
   "stepNewIssue": "GitHub : nouvelle issue",
   "stepCondition": "Condition",
   "stepDiscord": "Message Discord",
-  "stepNtfy": "Notification ntfy"
+  "stepNtfy": "Notification ntfy",
+  "checkNow": "Vérifier maintenant",
+  "checkingNow": "Recherche de nouveaux événements...",
+  "checkDone": "Terminé : l’automatisation a été exécutée.",
+  "checkNothingNew": "Aucun nouvel événement.",
+  "checkFailed": "L’automatisation a échoué. Ouvrez l’exécution ci-dessous.",
+  "checkStillRunning": "Toujours en cours. Actualisez dans un instant.",
+  "noNewEvent": "Aucun nouvel événement",
+  "lastRun": "Dernière exécution : {status}"
 }
