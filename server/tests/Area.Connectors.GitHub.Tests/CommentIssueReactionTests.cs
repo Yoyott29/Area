@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Area.Abstractions;
 using Area.Connectors.GitHub;
+using Area.Core.Catalog;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -198,5 +199,16 @@ public class CommentIssueReactionTests
     public void Valid_parameters_are_accepted()
     {
         Assert.Empty(Validate(Parameters));
+    }
+
+    [Fact]
+    public void The_published_schema_marks_all_four_parameters_required()
+    {
+        var schema = Schemas.Parameters(typeof(CommentIssueParams));
+
+        // The web and mobile clients build their form out of about.json: a parameter missing from
+        // this list is offered as optional, although the engine refuses an area that leaves it out.
+        var required = schema["required"]!.AsArray().Select(n => (string?)n).OrderBy(n => n).ToList();
+        Assert.Equal(["body", "issue_number", "owner", "repo"], required);
     }
 }

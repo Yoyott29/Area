@@ -11,7 +11,7 @@ namespace Area.Connectors.GitHub;
 public sealed record CommentIssueParams(
     [property: Required, RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"), Description("Owner of the repository (user or organisation)")] string Owner,
     [property: Required, RegularExpression(@"^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$"), Description("Name of the repository")] string Repo,
-    [property: Range(1, int.MaxValue), Description("Issue number to comment on")] int IssueNumber,
+    [property: Required, Range(1, int.MaxValue), Description("Issue number to comment on")] int IssueNumber,
     [property: Required, StringLength(65536, MinimumLength = 1), Description("Comment body, GitHub markdown")] string Body);
 
 public sealed record CommentIssueOutput(
