@@ -7,6 +7,25 @@ cd "$(dirname "$0")"
 
 if [ "$1" = "--docker" ]; then
   [ -f .env ] || cp .env.example .env
+  # Trois variables décident de ce que la stack peut faire, et la première bloque tout au lieu de
+  # dégrader. Un .env plus ancien qu'elle (un git pull sur un vieux dépôt) tombe là, avec un message
+  # de compose qui ne dit pas quoi ajouter : le dire avant.
+  cle=$(sed -n 's/^TOKEN_ENCRYPTION_KEY=//p' .env | head -n1)
+  case "$cle" in
+    ''|replace-with-*)
+      echo "TOKEN_ENCRYPTION_KEY est vide (ou l'ancien placeholder) dans .env : docker compose refuse"
+      echo "de partir sans clé, et la valeur de démo est déjà dans .env.example. Sinon :"
+      echo "  sed -i \"s|^TOKEN_ENCRYPTION_KEY=.*|TOKEN_ENCRYPTION_KEY=\$(openssl rand -base64 32)|\" .env"
+      exit 1
+      ;;
+  esac
+  # Les deux autres ne bloquent pas le démarrage, elles coûtent plus tard : tout le monde déconnecté à
+  # la première reprise, ou quota GitHub consommé par un seul workflow. Le lire au démarrage vaut mieux
+  # que le lire à ce moment-là.
+  grep -qE '^JWT_SECRET=[^[:space:]]+' .env \
+    || echo "attention : JWT_SECRET vide -> clé de signature tirée au hasard à chaque démarrage, donc tout le monde est déconnecté au redémarrage."
+  grep -qE '^GITHUB_TOKEN=[^[:space:]]+' .env \
+    || echo "attention : GITHUB_TOKEN vide -> appels GitHub anonymes, 60 par heure pour toute la stack (un workflow au timer d'une minute les consomme)."
   exec docker compose up --build
 fi
 

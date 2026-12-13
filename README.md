@@ -19,14 +19,28 @@ Projet Epitech. **État : MVP en cours.** L'API (comptes, AREA, historique des e
 Depuis la racine d'un clone :
 
 ```bash
-cp .env.example .env          # identifiants de la base (fichier ignoré par Git)
-sed -i "s|^TOKEN_ENCRYPTION_KEY=.*|TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env   # clé obligatoire, vide dans .env.example
-sed -i "s|^TOKEN_ENCRYPTION_KEY=$|TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env
+cp .env.example .env          # identifiants et clés de démo, prêts à l'emploi (fichier ignoré par Git)
 docker compose up --build     # db + serveur (8080) + client web (8081)
 curl localhost:8080/health    # autre terminal ; les migrations passent avant la 1re réponse
 ```
 
-`TOKEN_ENCRYPTION_KEY` chiffre les tokens OAuth des services connectés (#35) : le serveur refuse de démarrer sans elle, et `docker compose` le dit au lieu de démarrer avec une clé vide. Elle ne doit jamais être perdue ni changer en cours de route, sinon tous les comptes reliés doivent être re-connectés. Générée une fois par machine, elle se sauvegarde à part de la base.
+**Trois variables changent ce que la stack peut faire.** `.env.example` en livre des valeurs de démo qui
+fonctionnent telles quelles ; sur une machine joignable par d'autres, régénérez-les, elles sont publiées
+dans Git avec le dépôt.
+
+- `TOKEN_ENCRYPTION_KEY` chiffre les tokens OAuth des services connectés (#35). `docker compose` refuse
+  de tourner tant qu'elle est vide — sur un `.env` écrit avant son apparition aussi, ce que rencontre un
+  `git pull` sur un vieux dépôt : ajoutez la ligne, la stack démarre. Elle ne doit jamais être perdue ni
+  changer en cours de route, sinon tous les comptes reliés doivent être re-connectés. Elle se sauvegarde
+  à part de la base, et doit se décoder en exactement 32 octets : un placeholder tapé à la main n'est pas
+  une clé.
+- `JWT_SECRET` signe les jetons de connexion. Vide : une clé est tirée au hasard à chaque démarrage, donc
+  **tout le monde est déconnecté à chaque redémarrage**, au milieu d'une démo comme ailleurs. Le serveur
+  le dit dans ses logs au lieu de laisser le symptôme arriver seul.
+- `GITHUB_TOKEN` authentifie les appels à l'API GitHub. Vide : ils sont anonymes et plafonnés à
+  **60 par heure pour toute la stack**, ce qu'un seul workflow au timer d'une minute consomme ; le
+  déclencheur échoue alors en disant « GitHub asked to slow down ». Un token sans scope lit les dépôts
+  publics, ce que la démo demande. Le serveur le dit aussi au démarrage.
 
 Connexion OAuth2 (#29) : `GET /connections/{serviceId}/start` (avec le bearer token) renvoie en JSON l'URL d'autorisation du fournisseur (pas de 302 : un navigateur ne peut pas envoyer l'en-tête `Authorization`, c'est donc le client qui ouvre l'URL). Le fournisseur revient sur `GET /connections/callback`, qui échange le code (PKCE S256), chiffre et enregistre les tokens. Le fournisseur `google` (service `gmail`) s'active avec `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` et `GOOGLE_OAUTH_REDIRECT_URI` dans `.env` ; vides, la stack démarre sans fournisseur. Un autre fournisseur se déclare sous `Area:OAuth:<nom>:*` (URLs comprises, voir `OAuthProviders`).
 
