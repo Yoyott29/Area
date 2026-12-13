@@ -18,7 +18,7 @@ namespace Area.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -284,7 +284,7 @@ namespace Area.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("runs_branch_check", "branch IN ('then', 'else')");
 
-                            t.HasCheckConstraint("runs_status_check", "status IN ('queued', 'running', 'waiting_retry', 'succeeded', 'dead_letter')");
+                            t.HasCheckConstraint("runs_status_check", "status IN ('queued', 'running', 'waiting_retry', 'succeeded', 'failed', 'dead_letter')");
                         });
                 });
 

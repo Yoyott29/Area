@@ -21,7 +21,11 @@ public sealed class Run
     /// <summary>Event data: title, author, labels, url. Stored as jsonb.</summary>
     public JsonElement TriggerOutput { get; set; }
 
-    /// <summary>'queued', 'running', 'waiting_retry', 'succeeded' or 'dead_letter'.</summary>
+    /// <summary>
+    /// 'queued', 'running', 'waiting_retry', 'succeeded', 'failed' or 'dead_letter'. 'succeeded' means
+    /// every step that ran succeeded; 'failed' means the poll worked but a reaction step failed, and
+    /// error_code is that step's. 'dead_letter' is a poll that could not be completed.
+    /// </summary>
     public string Status { get; set; } = "queued";
 
     /// <summary>Which side of the condition ran: 'then' or 'else'. Null without a condition.</summary>

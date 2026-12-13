@@ -26,7 +26,7 @@ public abstract class ReactionHarness
     /// <summary>The labels of every polled issue; the demos branch on "bug", case-insensitively.</summary>
     protected string[] Labels { get; set; } = ["Bug", "ui"];
 
-    /// <summary>The keys of the events the poll returns, all new; issue numbers start at 7.</summary>
+    /// <summary>The keys of the events the poll returns, all unseen, the first acted on; issue numbers start at 7.</summary>
     protected string[] Keys { get; set; } = ["issue-7"];
 
     /// <summary>One worker pass on a fresh github.issue_opened trigger, which it returns.</summary>
@@ -34,7 +34,7 @@ public abstract class ReactionHarness
     {
         var trigger = new FakeTrigger("github.issue_opened", (_, _) => Task.FromResult(new PollResult(
             Keys.Select((key, i) => new TriggerEvent(key, Issue(7 + i))).ToList(), null)));
-        Queue.NewKeys = [.. Keys];
+        Queue.NewKeys = [.. Keys.Take(1)]; // the real queue reports the one event the run acts on
 
         var registry = new FakeRegistry(trigger, Discord, Gmail, Drive, Calendar, Broken);
         var services = new ServiceCollection().AddSingleton<IRunQueue>(Queue).BuildServiceProvider();

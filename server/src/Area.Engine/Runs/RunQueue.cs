@@ -62,36 +62,63 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             DateTimeOffset now,
             CancellationToken ct)
         {
-            var fresh = new List<string>();
-            foreach (var polled in events)
+            // The first insert that lands decides which event this run acts on, and stops the walk: the
+            // events after it are not inserted, so they are not seen and the trigger reports them again.
+            // The primary key (area_id, event_key) is the judge: a key an earlier run, a concurrent one
+            // or a replica already inserted inserts nothing here.
+            string? acted = null;
+            var unseen = new HashSet<string>();
+            for (var i = 0; i < events.Count && acted is null; i++)
             {
-                // The primary key (area_id, event_key) decides what is new: a key this run, an earlier
-                // run or a concurrent one already inserted inserts nothing here.
                 var inserted = await db.Database.ExecuteSqlAsync(
-                    $"INSERT INTO seen_events (area_id, event_key) VALUES ({run.AreaId}, {polled.Key}) ON CONFLICT DO NOTHING",
+                    $"INSERT INTO seen_events (area_id, event_key) VALUES ({run.AreaId}, {events[i].Key}) ON CONFLICT DO NOTHING",
                     ct);
-                if (inserted == 1)
+                if (inserted != 1)
                 {
-                    fresh.Add(polled.Key);
+                    continue;
                 }
+
+                acted = events[i].Key;
+                unseen.Add(acted);
+
+                // Read after the insert: a later entry carrying the acted key again is not left over.
+                var later = events.Skip(i + 1).Select(e => e.Key).ToList();
+                var seen = await db.SeenEvents
+                    .AsNoTracking()
+                    .Where(s => s.AreaId == run.AreaId && later.Contains(s.EventKey))
+                    .Select(s => s.EventKey)
+                    .ToListAsync(ct);
+                unseen.UnionWith(later.Except(seen));
             }
 
-            await WriteStepAsync(step, "succeeded", StepOutput(events, fresh), failure: null, now, ct);
-
-            // A null cursor means the trigger has nothing to remember: keep the last one rather than
-            // forget where an incremental trigger stopped.
-            if (nextCursor is { } cursor)
+            // An unseen event besides the acted one: the cursor must not move past it.
+            var leftOver = unseen.Count > 1;
+            if (!leftOver && nextCursor is { } cursor)
             {
+                // A null cursor means the trigger has nothing to remember: keep the last one rather
+                // than forget where an incremental trigger stopped.
                 area.TriggerState = cursor;
             }
 
-            run.Status = "succeeded";
-            run.NextAttemptAt = null;
-            run.ErrorCode = null;
-            run.FinishedAt = now;
+            // A poll that found nothing to act on leaves no run. A manual run stays: its 202 named
+            // the run and the user is waiting for it in the history. The steps of an earlier failed
+            // attempt go with the row (ON DELETE CASCADE), and the trigger step is not worth writing.
+            if (acted is null && !run.EventKey.StartsWith("manual:", StringComparison.Ordinal))
+            {
+                db.Runs.Remove(run);
+            }
+            else
+            {
+                await WriteStepAsync(step, "succeeded", StepOutput(events, unseen, acted), failure: null, now, ct);
+                run.Status = "succeeded";
+                run.NextAttemptAt = null;
+                run.ErrorCode = null;
+                run.FinishedAt = now;
+            }
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return fresh;
+            return acted is null ? [] : [acted];
         }
 
         public async Task FailAsync(PollStep? step, RetryDecision decision, string message, DateTimeOffset now, CancellationToken ct)
@@ -157,6 +184,29 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             await db.SaveChangesAsync(ct);
         }
 
+        public async Task FinishRunAsync(DateTimeOffset now, CancellationToken ct)
+        {
+            // Read from the table, not from what this instance recorded: the steps are the truth the
+            // history shows. The anonymous row tells "no failed step" from "failed without a code".
+            var failed = await db.RunSteps
+                .AsNoTracking()
+                .Where(s => s.RunId == run.Id && s.Status == "failed")
+                .OrderBy(s => s.StartedAt)
+                .ThenBy(s => s.Id)
+                .Select(s => new { s.ErrorCode })
+                .FirstOrDefaultAsync(ct);
+            if (failed is null)
+            {
+                return;
+            }
+
+            run.Status = "failed";
+            run.ErrorCode = failed.ErrorCode;
+
+            // The run's transaction is committed by now: this save is a transaction of its own.
+            await db.SaveChangesAsync(ct);
+        }
+
         private async Task<RunStep> RowAsync(string nodeId, string nodeType, DateTimeOffset startedAt, CancellationToken ct)
         {
             // (run_id, node_id) is unique: a retry updates the step of the first attempt.
@@ -177,7 +227,9 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             return row;
         }
 
-        private static JsonElement StepOutput(IReadOnlyList<PolledEvent> events, List<string> fresh)
+        // "new" is whether the area had never seen the event, so an event left for a later poll reads
+        // new: true; "acted" is whether this run is the one that acts on it.
+        private static JsonElement StepOutput(IReadOnlyList<PolledEvent> events, HashSet<string> unseen, string? acted)
         {
             var list = new JsonArray();
             foreach (var polled in events)
@@ -185,7 +237,8 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
                 list.Add(new JsonObject
                 {
                     ["key"] = polled.Key,
-                    ["new"] = fresh.Contains(polled.Key),
+                    ["new"] = unseen.Contains(polled.Key),
+                    ["acted"] = polled.Key == acted,
                     ["output"] = JsonNode.Parse(polled.Output.GetRawText()),
                 });
             }

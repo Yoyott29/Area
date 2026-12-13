@@ -178,6 +178,34 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         Assert.Equal(newestFirst.Take(50), huge.Select(r => r.Id));
     }
 
+    [Fact]
+    public async Task A_scheduled_poll_that_found_nothing_does_not_appear_in_the_history()
+    {
+        using var host = Host;
+        var client = await LoggedInAsync(host);
+        var area = await CreateAreaAsync(client);
+        var event1 = new PolledEvent("issue-1", JsonDocument.Parse("""{"title":"Crash"}""").RootElement.Clone());
+
+        // Three ticks of a 60 s poll: the first finds an issue, the next two find the same one again.
+        var acting = await QueuePollAsync(host, area.Id, Start);
+        await QueuePollAsync(host, area.Id, Start.AddMinutes(1));
+        await QueuePollAsync(host, area.Id, Start.AddMinutes(2));
+        var now = Start.AddMinutes(3);
+
+        Assert.Equal(["issue-1"], await SettleNextAsync(host, area.Id, event1, now));
+        Assert.Empty(await SettleNextAsync(host, area.Id, event1, now));
+        Assert.Empty(await SettleNextAsync(host, area.Id, event1, now));
+
+        // The list holds the execution and not the two polls that did nothing: with limit 50 and a
+        // tick every minute, the empty ones would have pushed it out of the history within the hour.
+        var runs = (await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/runs?limit=50"))!;
+        var run = Assert.Single(runs);
+        Assert.Equal(acting, run.Id);
+        Assert.Equal("succeeded", run.Status);
+        Assert.StartsWith("poll:", run.EventKey);
+        Assert.Equal("trigger", Assert.Single(run.Steps).NodeId);
+    }
+
     [Theory]
     [InlineData("abc")]
     [InlineData("1.5")]
@@ -213,6 +241,40 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         var response = await client.PostAsJsonAsync("/areas", new CreateAreaRequest("Every 5 minutes", Workflow));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
+    }
+
+    // What the scheduler leaves for a tick: a queued run keyed on the tick it claimed, with no event yet.
+    private static async Task<Guid> QueuePollAsync(WebApplicationFactory<Program> host, Guid areaId, DateTimeOffset dueAt)
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AreaDb>();
+        var run = new Run
+        {
+            AreaId = areaId,
+            EventKey = PollRun.EventKey(dueAt),
+            DefinitionSnapshot = Workflow,
+            TriggerOutput = PollRun.NoOutput,
+            Status = "queued",
+            NextAttemptAt = dueAt,
+            CreatedAt = dueAt,
+        };
+        db.Runs.Add(run);
+        await db.SaveChangesAsync();
+        return run.Id;
+    }
+
+    // The worker's recording of one poll that returned <paramref name="polled"/>, through the real queue.
+    private static async Task<IReadOnlyList<string>> SettleNextAsync(
+        WebApplicationFactory<Program> host, Guid areaId, PolledEvent polled, DateTimeOffset now)
+    {
+        using var scope = host.Services.CreateScope();
+        var queue = scope.ServiceProvider.GetRequiredService<IRunQueue>();
+        await using var claimed = await queue.TakeNextAsync(now, CancellationToken.None);
+        Assert.NotNull(claimed);
+        Assert.Equal(areaId, claimed!.Run.AreaId);
+
+        var step = new PollStep("trigger", "timer.every_x_minutes", Workflow.GetProperty("trigger").GetProperty("params"), 1);
+        return await claimed.SucceedAsync(step, [polled], null, now, CancellationToken.None);
     }
 
     // What the worker leaves behind for a run that ended: two steps, the second one failed.

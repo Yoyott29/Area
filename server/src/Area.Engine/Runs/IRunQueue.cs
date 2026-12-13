@@ -48,8 +48,19 @@ public interface IClaimedRun : IAsyncDisposable
     QueuedRun Run { get; }
 
     /// <summary>
-    /// Writes the step, one seen_events row per key the area never saw, the new cursor when
-    /// there is one, and marks the run succeeded, in one transaction. Returns the new keys.
+    /// Settles a poll that answered, in one transaction, and returns the key of the event this run
+    /// acts on: the first one, in the trigger's order, whose seen_events insert the area had never
+    /// made. The list holds that one key, or none when every polled event was already seen.
+    /// <para>
+    /// An unseen event the run does not act on is left out of seen_events, and the trigger's new
+    /// cursor is not stored while such an event remains: the trigger reports it again on a later
+    /// poll, which acts on it. Otherwise the cursor is stored; a null one keeps the old.
+    /// </para>
+    /// <para>
+    /// A run that acted on nothing is deleted, with its steps, unless it is a manual run, which the
+    /// user was told about and stays in the history. A run that acted is marked succeeded and
+    /// gets its trigger step, which lists every polled event.
+    /// </para>
     /// </summary>
     Task<IReadOnlyList<string>> SucceedAsync(
         PollStep step,
@@ -67,4 +78,13 @@ public interface IClaimedRun : IAsyncDisposable
     /// run, so each reaction's result is kept even if a later one never gets recorded.
     /// </summary>
     Task RecordReactionAsync(ReactionStep step, DateTimeOffset now, CancellationToken ct);
+
+    /// <summary>
+    /// Makes the run's status say what its steps say, once the reactions have run: failed, with the
+    /// error_code of the earliest failed step (started_at, then id), when any step failed; left
+    /// succeeded otherwise. Like <see cref="RecordReactionAsync"/> it is a save of its own, the run's
+    /// transaction having been committed by <see cref="SucceedAsync"/>. finished_at stays the moment
+    /// the poll was recorded, so <paramref name="now"/> is not stored.
+    /// </summary>
+    Task FinishRunAsync(DateTimeOffset now, CancellationToken ct);
 }

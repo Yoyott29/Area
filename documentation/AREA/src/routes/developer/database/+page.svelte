@@ -112,7 +112,7 @@
         uuid area_id FK
         text event_key
         jsonb trigger_output &quot;event data&quot;
-        text status &quot;queued to succeeded or dead_letter&quot;
+        text status &quot;queued to succeeded, failed or dead_letter&quot;
         text branch &quot;then or else&quot;
     &#125;
     run_steps &#123;

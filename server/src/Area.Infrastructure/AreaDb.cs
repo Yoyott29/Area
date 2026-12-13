@@ -150,7 +150,7 @@ public class AreaDb(DbContextOptions<AreaDb> options) : DbContext(options)
             e.ToTable("runs", t =>
             {
                 t.HasCheckConstraint("runs_status_check",
-                    "status IN ('queued', 'running', 'waiting_retry', 'succeeded', 'dead_letter')");
+                    "status IN ('queued', 'running', 'waiting_retry', 'succeeded', 'failed', 'dead_letter')");
                 t.HasCheckConstraint("runs_branch_check", "branch IN ('then', 'else')");
             });
             e.HasKey(x => x.Id);
