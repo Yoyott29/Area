@@ -5,6 +5,55 @@
 <article class="doc-content">
 <h1 id="mobile-client-android">Mobile client (Android)</h1>
 <p><strong>Decision: Flutter (Dart).</strong> Runner-up and fallback: Kotlin + Jetpack Compose. Last reviewed: 2026-12-01.</p>
+
+<h2 id="current-state">Current state (14 December 2026)</h2>
+<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: the subject keeps building out of the mobile client. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/README.md" rel="nofollow"><code>mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/DEMO.md" rel="nofollow"><code>mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/DOC.md" rel="nofollow"><code>mobile/DOC.md</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>What the user does</th>
+<th>API</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server address</td>
+<td>Types the address of the server; it is checked, then saved</td>
+<td><code>GET /about.json</code></td>
+</tr>
+<tr>
+<td>Register, log in</td>
+<td>Email and password (8 to 128 characters)</td>
+<td><code>POST /auth/register</code>, <code>POST /auth/login</code></td>
+</tr>
+<tr>
+<td>Automations</td>
+<td>Sees the trigger, the state and the last run of each automation; switches it on or off</td>
+<td><code>GET /areas</code>, <code>PATCH /areas/&#123;id&#125;</code></td>
+</tr>
+<tr>
+<td>Executions</td>
+<td>Sees the status of each run and of each step, with the error message; <strong>Check now</strong> runs the automation at once</td>
+<td><code>GET /areas/&#123;id&#125;/runs</code>, <code>POST /areas/&#123;id&#125;/runs</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Languages:</strong> every screen has <strong>FR</strong> and <strong>EN</strong> buttons. Until one is tapped, the app follows the language of the phone (French, otherwise English); the choice is saved. All text goes through <code>lib/l10n/app_en.arb</code> and <code>app_fr.arb</code>, and server validation errors are rewritten in the language of the app from their codes.</li>
+<li><strong>Session:</strong> the login token is kept in the Android Keystore (<code>flutter_secure_storage</code>) and lasts 24 hours. An expired or rejected token logs the user out, and so does changing the server address.</li>
+<li><strong>Look:</strong> the same colours and headings as the web client, with the app name and icon. Dark theme only.</li>
+<li><strong>Delivery:</strong> Docker Compose builds the release <code>.apk</code> (<code>docker compose --profile mobile up --build</code>) and serves it on port 8082. A fixed signing key, kept out of Git, lets a new <code>.apk</code> update the installed app.</li>
+<li><strong>Checks:</strong> the <code>mobile</code> CI job runs <code>dart format</code>, <code>flutter analyze</code> and <code>flutter test</code> on every contribution. The tests include automated accessibility guidelines (contrast, tap target size, labels) on the server address, login, automations and executions screens.</li>
+</ul>
+<h3 id="current-state-limits">Known limits and next steps</h3>
+<ul>
+<li>No OAuth2 connection screen yet (M7, #58): the server has no route that lists the connections of a user.</li>
+<li>No login with an external identity provider yet (M3, OIDC with PKCE): the server has no OIDC route.</li>
+<li>The GitHub comment and Gmail nodes are shown with their technical type, not a readable name.</li>
+<li>The error message of a failed step is shown as the server wrote it, in one language.</li>
+<li>TalkBack was checked by hand on a real phone before the new look and the language buttons; large font sizes and keyboard navigation are not checked yet. Both go into the accessibility audit report.</li>
+</ul>
 <h2
   id="1-scope-what-the-mobile-app-must-do-in-area"
 >1. Scope: what the mobile app must do in AREA</h2>
