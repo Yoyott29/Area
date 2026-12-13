@@ -22,17 +22,27 @@ public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 // Body of PATCH /areas/{id}: switch an automation on or off. An absent field is left unchanged.
 public sealed record UpdateAreaRequest(bool? Enabled);
 
-// One automation in a list, without its workflow document.
-public sealed record AreaSummary(Guid Id, string Name, bool Enabled, string TriggerType, DateTimeOffset UpdatedAt);
+// One automation in a list, without its workflow document. LastRunStatus and LastRunAt describe the
+// most recent run, whatever its status; both are null while the automation has no run.
+public sealed record AreaSummary(
+    Guid Id,
+    string Name,
+    bool Enabled,
+    string TriggerType,
+    DateTimeOffset UpdatedAt,
+    string? LastRunStatus,
+    DateTimeOffset? LastRunAt);
 
-// One automation with its full workflow document.
+// One automation with its full workflow document. LastRunStatus and LastRunAt are the same as in the list.
 public sealed record AreaResponse(
     Guid Id,
     string Name,
     bool Enabled,
     JsonElement Definition,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? LastRunStatus,
+    DateTimeOffset? LastRunAt);
 
 // One node of a run. The error fields are null unless the step failed.
 public sealed record RunStepResponse(
@@ -114,7 +124,20 @@ public static class AreaEndpoints
         var areas = await db.Areas
             .Where(a => a.UserId == userId)
             .OrderByDescending(a => a.CreatedAt)
-            .Select(a => new AreaSummary(a.Id, a.Name, a.Enabled, a.TriggerType, a.UpdatedAt))
+            .Select(a => new AreaSummary(
+                a.Id,
+                a.Name,
+                a.Enabled,
+                a.TriggerType,
+                a.UpdatedAt,
+                // The last run, as in ReadAsync: two subqueries of the same statement, so one round trip
+                // and one snapshot. The id breaks a tie on CreatedAt, as in ListRuns.
+                db.Runs.Where(r => r.AreaId == a.Id)
+                    .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+                    .Select(r => r.Status).FirstOrDefault(),
+                db.Runs.Where(r => r.AreaId == a.Id)
+                    .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+                    .Select(r => (DateTimeOffset?)r.CreatedAt).FirstOrDefault()))
             .ToArrayAsync();
         return TypedResults.Ok(areas);
     }
@@ -175,13 +198,12 @@ public static class AreaEndpoints
     // Another user's automation gets 404 (not 403), so nobody can tell that the id exists.
     private static async Task<Results<Ok<AreaResponse>, NotFound>> Get(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
     {
-        var userId = user.UserId();
-        var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
+        var area = await ReadAsync(db, id, user.UserId());
         if (area == null)
         {
             return TypedResults.NotFound();
         }
-        return TypedResults.Ok(ToResponse(area));
+        return TypedResults.Ok(area);
     }
 
     private static async Task<Results<Ok<AreaResponse>, NotFound>> Update(
@@ -204,7 +226,9 @@ public static class AreaEndpoints
         }
         area.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
-        return TypedResults.Ok(ToResponse(area));
+
+        // Read back with the last run, so PATCH says the same as GET.
+        return TypedResults.Ok((await ReadAsync(db, id, userId))!);
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
@@ -311,6 +335,28 @@ public static class AreaEndpoints
         return TypedResults.Accepted((string?)null, new RunQueuedResponse(run.Id, run.Status));
     }
 
+    // A new automation has not run yet.
     private static AreaResponse ToResponse(AreaRow area) =>
-        new(area.Id, area.Name, area.Enabled, area.Definition, area.CreatedAt, area.UpdatedAt);
+        new(area.Id, area.Name, area.Enabled, area.Definition, area.CreatedAt, area.UpdatedAt, null, null);
+
+    // One automation of this user, with its last run, in one query. Null when it is not theirs.
+    private static Task<AreaResponse?> ReadAsync(AreaDb db, Guid id, Guid? userId) =>
+        db.Areas
+            .AsNoTracking()
+            .Where(a => a.Id == id && a.UserId == userId)
+            .Select(a => new AreaResponse(
+                a.Id,
+                a.Name,
+                a.Enabled,
+                a.Definition,
+                a.CreatedAt,
+                a.UpdatedAt,
+                // Written out here and in List: EF translates the lambda, not a helper called from it.
+                db.Runs.Where(r => r.AreaId == a.Id)
+                    .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+                    .Select(r => r.Status).FirstOrDefault(),
+                db.Runs.Where(r => r.AreaId == a.Id)
+                    .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+                    .Select(r => (DateTimeOffset?)r.CreatedAt).FirstOrDefault()))
+            .FirstOrDefaultAsync();
 }
