@@ -8,16 +8,16 @@ namespace Area.Connectors.Gmail;
 public sealed record SendEmailParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
         RegularExpression(SendEmailParams.EmailPattern, ErrorMessage = ValidationMessages.Email),
-        Description("Recipient email address")] string To,
+        Description("Adresse e-mail du destinataire")] string To,
     // No default value on purpose: a missing key binds to null all the same, and the catalogue
     // keeps the order a mail client shows (to, cc, subject, body).
     [property: RegularExpression(SendEmailParams.EmailPattern, ErrorMessage = ValidationMessages.Email),
-        Description("Optional address to copy")] string? Cc,
+        Description("Adresse à mettre en copie (facultatif)")] string? Cc,
     [property: Required(ErrorMessage = ValidationMessages.Required),
         StringLength(998, MinimumLength = 1, ErrorMessage = ValidationMessages.Length),
-        Description("Subject line")] string Subject,
-    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Body of the email")] string Body,
-    [property: Description("Send the body as HTML instead of plain text")] bool Html = false)
+        Description("Objet du message")] string Subject,
+    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Corps du message")] string Body,
+    [property: Description("Envoie le corps en HTML plutôt qu'en texte brut")] bool Html = false)
 {
     // One address of the usual local@domain.tld shape. No whitespace either, which also keeps
     // CR/LF out of the To and Cc headers.
@@ -25,8 +25,8 @@ public sealed record SendEmailParams(
 }
 
 public sealed record SendEmailOutput(
-    [property: Description("Gmail id of the sent message")] string MessageId,
-    [property: Description("Gmail id of the conversation the message belongs to")] string ThreadId);
+    [property: Description("Identifiant Gmail du message envoyé")] string MessageId,
+    [property: Description("Identifiant Gmail de la conversation du message")] string ThreadId);
 
 public sealed class SendEmailReaction(IHttpClientFactory httpFactory, GmailOptions options)
     : Reaction<SendEmailParams, SendEmailOutput>
@@ -35,7 +35,7 @@ public sealed class SendEmailReaction(IHttpClientFactory httpFactory, GmailOptio
 
     public override string Type => "gmail.send_email";
 
-    public override string Description => "Sends an email from the connected Gmail account.";
+    public override string Description => "Envoie un e-mail depuis le compte Gmail connecté.";
 
     protected override async Task<SendEmailOutput> ExecuteAsync(SendEmailParams parameters, ReactionContext ctx, CancellationToken ct)
     {

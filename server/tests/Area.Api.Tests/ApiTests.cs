@@ -29,6 +29,11 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         Assert.Equal(60, (int?)action["default_poll_interval_seconds"]);
         Assert.Equal(1, (int?)action["params"]!["properties"]!["minutes"]!["minimum"]);
         Assert.Equal("fired_at", (string?)action["outputs"]![0]!["key"]);
+
+        // Everything a person reads in the catalogue is French; identifiers and keys are not.
+        Assert.Equal("Se déclenche toutes les X minutes.", (string?)action["description"]);
+        Assert.Equal("Intervalle en minutes", (string?)action["params"]!["properties"]!["minutes"]!["description"]);
+        Assert.Equal("Heure du déclenchement, au format ISO 8601", (string?)action["outputs"]![0]!["description"]);
     }
 
     [Fact]

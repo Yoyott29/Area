@@ -11,19 +11,19 @@ namespace Area.Connectors.GitHub;
 public sealed record CommentIssueParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
         RegularExpression(GitHubNames.OwnerPattern, ErrorMessage = GitHubNames.OwnerMessage),
-        Description("Owner of the repository (user or organisation)")] string Owner,
+        Description("Propriétaire du dépôt (utilisateur ou organisation)")] string Owner,
     [property: Required(ErrorMessage = ValidationMessages.Required),
         RegularExpression(GitHubNames.RepoPattern, ErrorMessage = GitHubNames.RepoMessage),
-        Description("Name of the repository")] string Repo,
+        Description("Nom du dépôt")] string Repo,
     [property: Required(ErrorMessage = ValidationMessages.Required),
         Range(1, int.MaxValue, ErrorMessage = "Le champ {0} doit être un numéro d'issue : un nombre entier à partir de 1."),
-        Description("Issue number to comment on")] int IssueNumber,
+        Description("Numéro de l'issue à commenter")] int IssueNumber,
     [property: Required(ErrorMessage = ValidationMessages.Required),
         StringLength(65536, MinimumLength = 1, ErrorMessage = ValidationMessages.Length),
-        Description("Comment body, GitHub markdown")] string Body);
+        Description("Texte du commentaire, au format markdown de GitHub")] string Body);
 
 public sealed record CommentIssueOutput(
-    [property: Description("Web address of the comment that was created")] string Url);
+    [property: Description("Adresse web du commentaire créé")] string Url);
 
 /// <summary>The only field of GitHub's answer to a new comment that this connector reads.</summary>
 internal sealed record GitHubComment(string? HtmlUrl);
@@ -34,7 +34,7 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
 {
     public override string Type => "github.comment_issue";
 
-    public override string Description => "Posts a comment on an issue in a repository.";
+    public override string Description => "Publie un commentaire sur une issue d'un dépôt.";
 
     protected override async Task<CommentIssueOutput> ExecuteAsync(
         CommentIssueParams parameters, ReactionContext ctx, CancellationToken ct)
