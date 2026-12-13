@@ -61,6 +61,10 @@ printf 'storeFile=area-release.jks\nstorePassword=%s\nkeyAlias=area\nkeyPassword
 
 Keep a copy of both files: a lost key means uninstalling the app once. The `docker compose` build picks them up from `mobile/android/`.
 
+## Demo
+
+Step-by-step script of the MVP demo: [DEMO.md](DEMO.md).
+
 ## Layout
 
 ```

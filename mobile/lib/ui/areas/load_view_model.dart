@@ -10,6 +10,9 @@ abstract class LoadViewModel<T> extends ChangeNotifier {
   bool _disposed = false;
 
   @protected
+  bool get disposed => _disposed;
+
+  @protected
   Future<List<T>> fetch();
 
   Future<void> load() async {

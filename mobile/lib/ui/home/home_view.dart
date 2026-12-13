@@ -7,6 +7,7 @@ import '../../data/storage/settings_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../areas/areas_view_model.dart';
 import '../areas/load_body.dart';
+import '../areas/runs_view.dart';
 
 /// The user's automations: switch them on or off, open their executions.
 class HomeView extends StatefulWidget {
@@ -53,6 +54,22 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
+  /// Opens the executions, then reloads: the last status may have changed.
+  Future<void> _open(AreaSummary area) async {
+    await context.push(Uri(
+      path: '/areas/${area.id}',
+      queryParameters: {'name': area.name},
+    ).toString());
+    if (mounted) await vm.load();
+  }
+
+  String _subtitle(AppLocalizations l10n, AreaSummary area) {
+    final state = area.enabled ? l10n.areaOn : l10n.areaOff;
+    final last = area.lastRunStatus;
+    if (last == null) return state;
+    return '$state\n${l10n.lastRun(runStatusLabel(l10n, last).$2)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -86,12 +103,8 @@ class _HomeViewState extends State<HomeView> {
                     Expanded(
                       child: ListTile(
                         title: Text(area.name),
-                        subtitle:
-                            Text(area.enabled ? l10n.areaOn : l10n.areaOff),
-                        onTap: () => context.push(Uri(
-                          path: '/areas/${area.id}',
-                          queryParameters: {'name': area.name},
-                        ).toString()),
+                        subtitle: Text(_subtitle(l10n, area)),
+                        onTap: () => _open(area),
                       ),
                     ),
                     Semantics(

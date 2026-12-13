@@ -7,6 +7,7 @@ class AreaSummary {
     required this.name,
     required this.enabled,
     required this.triggerType,
+    this.lastRunStatus,
   });
 
   factory AreaSummary.fromJson(Map<String, dynamic> json) => AreaSummary(
@@ -14,6 +15,7 @@ class AreaSummary {
         name: json['name'] as String,
         enabled: json['enabled'] as bool,
         triggerType: json['triggerType'] as String,
+        lastRunStatus: json['lastRunStatus'] as String?,
       );
 
   final String id;
@@ -21,11 +23,15 @@ class AreaSummary {
   final bool enabled;
   final String triggerType;
 
+  /// Null while the automation has no run.
+  final String? lastRunStatus;
+
   AreaSummary copyWith({bool? enabled}) => AreaSummary(
         id: id,
         name: name,
         enabled: enabled ?? this.enabled,
         triggerType: triggerType,
+        lastRunStatus: lastRunStatus,
       );
 }
 
@@ -72,8 +78,8 @@ class Run {
   final DateTime createdAt;
   final List<RunStep> steps;
 
-  /// Same rule as the web client: the server marks a run "succeeded" as soon as
-  /// the trigger worked, so a failed reaction only shows in the steps.
+  /// Same rule as the web client: a run is "succeeded" while its reactions are
+  /// still going, so a failed one may only show in the steps.
   String get displayedStatus {
     if (status == 'dead_letter') return 'failed';
     if (status == 'succeeded' && steps.any((s) => s.status == 'failed')) {
@@ -82,8 +88,8 @@ class Run {
     return status;
   }
 
-  /// The server stores one run per poll, even when nothing new happened: only
-  /// the trigger ran, and it succeeded.
+  /// Only the trigger ran, and it succeeded: nothing new happened. The server
+  /// keeps such a run when it was asked for by hand.
   bool get isEmptyCheck =>
       status == 'succeeded' &&
       steps.length == 1 &&
@@ -104,6 +110,9 @@ abstract class AreaRepository {
 
   /// Latest runs, newest first.
   Future<List<Run>> runs(String areaId);
+
+  /// Asks the server to check for new events now. Returns the id of the run.
+  Future<String> checkNow(String areaId);
 }
 
 /// Calls the `/areas` routes. The client it receives adds the token and logs
@@ -140,6 +149,13 @@ class HttpAreaRepository implements AreaRepository {
           for (final item in res.data!)
             Run.fromJson(item as Map<String, dynamic>),
         ];
+      });
+
+  @override
+  Future<String> checkNow(String areaId) => _guard(() async {
+        final res =
+            await _dio.post<Map<String, dynamic>>('/areas/$areaId/runs');
+        return res.data!['id'] as String;
       });
 
   Future<T> _guard<T>(Future<T> Function() call) async {
