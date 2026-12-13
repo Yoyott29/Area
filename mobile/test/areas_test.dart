@@ -81,6 +81,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(find.textContaining('could not be changed'), findsOneWidget);
+    expect(find.textContaining('server had a problem'), findsOneWidget);
+  });
+
+  testWidgets('a change without network says the server is unreachable',
+      (tester) async {
+    final h = await _open(tester);
+    h.areas.toggleError = const AreaException(AreaFailure.unreachable);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('cannot be reached'), findsOneWidget);
   });
 
   testWidgets('shows the runs and their steps, hides empty checks',

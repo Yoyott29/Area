@@ -12,17 +12,20 @@ class AreasViewModel extends LoadViewModel<AreaSummary> {
   @override
   Future<List<AreaSummary>> fetch() => _repository.list();
 
-  /// Moves the switch at once, and back if the server refuses. Returns false
-  /// in that case so the screen can say so.
-  Future<bool> setEnabled(AreaSummary area, bool enabled) async {
-    if (!saving.add(area.id)) return true;
+  /// Moves the switch at once, and back if the change fails. Returns why it
+  /// failed so the screen can say so, or null when it worked.
+  Future<AreaFailure?> setEnabled(AreaSummary area, bool enabled) async {
+    if (!saving.add(area.id)) return null;
     _replace(area.id, enabled);
     try {
       await _repository.setEnabled(area.id, enabled);
-      return true;
+      return null;
+    } on AreaException catch (e) {
+      _replace(area.id, area.enabled);
+      return e.failure;
     } catch (_) {
       _replace(area.id, area.enabled);
-      return false;
+      return AreaFailure.unknown;
     } finally {
       saving.remove(area.id);
       notifyListeners();

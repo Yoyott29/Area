@@ -4,6 +4,14 @@ import '../../data/areas/area_repository.dart';
 import '../../l10n/app_localizations.dart';
 import 'load_view_model.dart';
 
+/// What to tell the user when a call about automations fails.
+String areaFailureText(AppLocalizations l10n, AreaFailure failure) =>
+    switch (failure) {
+      AreaFailure.unreachable => l10n.errorUnreachable,
+      AreaFailure.server => l10n.errorServer,
+      AreaFailure.unknown => l10n.errorUnknown,
+    };
+
 /// Loading, error and pull-to-refresh handling shared by the two list screens.
 class LoadBody<T> extends StatelessWidget {
   const LoadBody({super.key, required this.viewModel, required this.children});
@@ -17,12 +25,8 @@ class LoadBody<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final items = viewModel.items;
-    final error = switch (viewModel.failure) {
-      null => null,
-      AreaFailure.unreachable => l10n.errorUnreachable,
-      AreaFailure.server => l10n.errorServer,
-      AreaFailure.unknown => l10n.errorUnknown,
-    };
+    final failure = viewModel.failure;
+    final error = failure == null ? null : areaFailureText(l10n, failure);
     return RefreshIndicator(
       onRefresh: viewModel.load,
       child: ListView(

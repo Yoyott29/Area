@@ -19,7 +19,8 @@ COPY . .
 
 # All CPU architectures by default (phones and the x86_64 emulator, about 51 MB). For a phone
 # only, add --build-arg TARGET_PLATFORM=android-arm64 (about 16 MB, faster to download).
-# The app is signed with the debug key: fine for a school project, never for a store release.
+# Signed with android/key.properties when it exists (see README.md), else with a debug key
+# that changes when the image is rebuilt from scratch. The key stays in this build stage.
 ARG TARGET_PLATFORM=android-arm,android-arm64,android-x64
 RUN flutter build apk --release --target-platform ${TARGET_PLATFORM} \
     && cp build/app/outputs/flutter-apk/app-release.apk /client.apk
