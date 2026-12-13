@@ -6,7 +6,8 @@ using Area.Abstractions;
 namespace Area.Connectors.Timer;
 
 public sealed record EveryXMinutesParams(
-    [property: Required, Range(1, 1440), Description("Interval in minutes")] int Minutes);
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        Range(1, 1440, ErrorMessage = ValidationMessages.Range), Description("Interval in minutes")] int Minutes);
 
 public sealed record EveryXMinutesOutput(
     [property: Description("ISO 8601 time of the tick")] string FiredAt);

@@ -222,6 +222,8 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!;
         Assert.Contains("limit", problem.Errors.Keys);
+        var codes = ((JsonElement)problem.Extensions["codes"]!).Deserialize<Dictionary<string, string[]>>()!;
+        Assert.Equal(["invalid_limit"], codes["limit"]);
     }
 
     private static async Task<HttpClient> LoggedInAsync(WebApplicationFactory<Program> host)

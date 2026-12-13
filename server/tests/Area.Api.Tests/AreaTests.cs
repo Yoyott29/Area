@@ -54,6 +54,9 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
         var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!;
         Assert.Contains("name", problem.Errors.Keys);
         Assert.Contains("definition.trigger.type", problem.Errors.Keys);
+        var codes = ((JsonElement)problem.Extensions["codes"]!).Deserialize<Dictionary<string, string[]>>()!;
+        Assert.Equal(["name_length"], codes["name"]);
+        Assert.Equal(["unknown_node_type"], codes["definition.trigger.type"]);
     }
 
     [Fact]

@@ -31,8 +31,9 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
         var errors = Validate(parameters, out var bound);
         if (errors.Count > 0)
         {
-            var details = string.Join("; ", errors.Select(e => $"{e.Path}: {e.Message}"));
-            throw new PermanentNodeException("invalid_params", details);
+            // The run step stores invalid_params as its error code; the message keeps each field's sentence.
+            var details = string.Join("; ", errors.Select(e => e.Path == "" ? e.Message : $"{e.Path} : {e.Message}"));
+            throw new PermanentNodeException(ValidationCodes.InvalidParams, details);
         }
         return bound!;
     }
@@ -46,21 +47,80 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
         }
         catch (JsonException e)
         {
-            return [new ValidationError(e.Path?.TrimStart('$', '.') ?? "", e.Message)];
+            // System.Text.Json explains in English: keep its path, say it in French.
+            var path = e.Path?.TrimStart('$', '.') ?? "";
+            return IsNull(parameters, path)
+                ? [new ValidationError(path, ValidationCodes.MissingField, string.Format(ValidationMessages.Required, path))]
+                : [new ValidationError(path, ValidationCodes.InvalidJson, ValidationMessages.WrongJsonType)];
         }
         if (bound is null)
         {
-            return [new ValidationError("", "Parameters are required.")];
+            return [new ValidationError("", ValidationCodes.InvalidParams, ValidationMessages.ParamsMissing)];
         }
 
-        var results = new List<ValidationResult>();
-        Validator.TryValidateObject(bound, new ValidationContext(bound), results, validateAllProperties: true);
-        return results
-            .Select(r => new ValidationError(
-                NodeJson.ToKey(r.MemberNames.FirstOrDefault() ?? ""),
-                r.ErrorMessage ?? "Invalid value."))
-            .ToList();
+        // One attribute at a time rather than Validator.TryValidateObject: the attribute that failed
+        // decides the code, and a ValidationResult does not say which one it was.
+        var errors = new List<ValidationError>();
+        foreach (var property in typeof(TParams).GetProperties())
+        {
+            var attributes = property.GetCustomAttributes(typeof(ValidationAttribute), inherit: true)
+                .Cast<ValidationAttribute>()
+                .ToList();
+            if (attributes.Count == 0)
+            {
+                continue;
+            }
+
+            var key = NodeJson.ToKey(property.Name);
+            var value = property.GetValue(bound);
+
+            // [Required] first, like the framework: a missing field gets no other error.
+            if (attributes.OfType<RequiredAttribute>().FirstOrDefault() is { } required)
+            {
+                if (!HasValue(parameters, key))
+                {
+                    errors.Add(new ValidationError(key, ValidationCodes.MissingField, required.FormatErrorMessage(key)));
+                    continue;
+                }
+                if (!required.IsValid(value))
+                {
+                    errors.Add(new ValidationError(key, ValidationCodes.EmptyValue, string.Format(ValidationMessages.Empty, key)));
+                    continue;
+                }
+            }
+
+            foreach (var attribute in attributes.Where(a => a is not RequiredAttribute))
+            {
+                if (!attribute.IsValid(value))
+                {
+                    errors.Add(new ValidationError(key, CodeOf(attribute), attribute.FormatErrorMessage(key)));
+                }
+            }
+        }
+        return errors;
     }
+
+    private static string CodeOf(ValidationAttribute attribute) => attribute switch
+    {
+        RangeAttribute => ValidationCodes.OutOfRange,
+        StringLengthAttribute or MinLengthAttribute or MaxLengthAttribute or LengthAttribute => ValidationCodes.OutOfRange,
+        RegularExpressionAttribute or EmailAddressAttribute or UrlAttribute => ValidationCodes.BadFormat,
+        AllowedValuesAttribute or DeniedValuesAttribute => ValidationCodes.NotAllowed,
+        _ => ValidationCodes.InvalidParams,
+    };
+
+    // Present and not null. Case-insensitive, like the binding (JsonSerializerDefaults.Web).
+    private static bool HasValue(JsonElement parameters, string key) =>
+        parameters.ValueKind == JsonValueKind.Object
+        && parameters.EnumerateObject().Any(p =>
+            string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind != JsonValueKind.Null);
+
+    // A top-level key whose value is null: the binder refuses it as a type error, but it is a missing field.
+    private static bool IsNull(JsonElement parameters, string key) =>
+        key != ""
+        && parameters.ValueKind == JsonValueKind.Object
+        && parameters.EnumerateObject().Any(p =>
+            string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.Null);
 }
 
 /// <summary>Base class of an action. Implement <see cref="PollAsync(TParams, TriggerContext, CancellationToken)"/>.</summary>

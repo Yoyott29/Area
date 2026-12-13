@@ -10,8 +10,12 @@ public enum AuthKind { None, OAuth2, WebhookUrl }
 /// <summary>A service (GitHub, Discord, Timer...). Its id prefixes every node type of the service.</summary>
 public sealed record ServiceInfo(string Id, string DisplayName, AuthKind Auth);
 
-/// <summary>A save-time validation error. Path is the snake_case parameter name ("" for the whole object).</summary>
-public sealed record ValidationError(string Path, string Message);
+/// <summary>
+/// A save-time validation error. Path is the snake_case parameter name ("" for the whole object).
+/// Code is one of <see cref="ValidationCodes"/>: stable, never translated, the part a client reacts to.
+/// Message is the French sentence shown to the user.
+/// </summary>
+public sealed record ValidationError(string Path, string Code, string Message);
 
 /// <summary>Common contract of every action and reaction: description and validation. Engine-agnostic.</summary>
 public interface INodeType

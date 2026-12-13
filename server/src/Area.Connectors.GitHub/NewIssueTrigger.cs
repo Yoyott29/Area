@@ -9,8 +9,12 @@ using Area.Abstractions;
 namespace Area.Connectors.GitHub;
 
 public sealed record NewIssueParams(
-    [property: Required, RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"), Description("Owner of the repository (user or organisation)")] string Owner,
-    [property: Required, RegularExpression(@"^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$"), Description("Name of the repository")] string Repo);
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        RegularExpression(GitHubNames.OwnerPattern, ErrorMessage = GitHubNames.OwnerMessage),
+        Description("Owner of the repository (user or organisation)")] string Owner,
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        RegularExpression(GitHubNames.RepoPattern, ErrorMessage = GitHubNames.RepoMessage),
+        Description("Name of the repository")] string Repo);
 
 public sealed record NewIssueOutput(
     [property: Description("Issue number in the repository")] int Number,

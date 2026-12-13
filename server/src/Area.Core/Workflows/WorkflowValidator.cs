@@ -6,7 +6,7 @@ namespace Area.Core.Workflows;
 
 // Checks a workflow before it is saved (format: explorations/area-format, ADR 02).
 // Returns every error found, with the path of the wrong field, for example
-// "definition.steps[0].type". An empty list means the workflow is valid.
+// "definition.steps[0].type", a stable code and a French message. An empty list means the workflow is valid.
 public class WorkflowValidator(INodeRegistry registry)
 {
     private static readonly string[] Operators =
@@ -22,14 +22,16 @@ public class WorkflowValidator(INodeRegistry registry)
 
         if (definition.ValueKind != JsonValueKind.Object)
         {
-            errors.Add(new ValidationError("definition", "The workflow must be a JSON object."));
+            errors.Add(new ValidationError("definition", ValidationCodes.BadFormat,
+                "Le workflow doit être un objet JSON avec un schemaVersion, un trigger et des steps."));
             return errors;
         }
 
         if (!definition.TryGetProperty("schemaVersion", out var version)
             || version.ValueKind != JsonValueKind.Number || version.ToString() != "1")
         {
-            errors.Add(new ValidationError("definition.schemaVersion", "Must be 1."));
+            errors.Add(new ValidationError("definition.schemaVersion", ValidationCodes.UnsupportedSchemaVersion,
+                "La version de schéma doit valoir 1, la seule que ce serveur sait lire."));
         }
 
         // The trigger: one action, its id is always "trigger".
@@ -40,12 +42,14 @@ public class WorkflowValidator(INodeRegistry registry)
                 && trigger.TryGetProperty("id", out var triggerId)
                 && triggerId.ToString() != "trigger")
             {
-                errors.Add(new ValidationError("definition.trigger.id", "The trigger's id must be 'trigger'."));
+                errors.Add(new ValidationError("definition.trigger.id", ValidationCodes.NotAllowed,
+                    "L'identifiant du déclencheur doit être 'trigger'."));
             }
         }
         else
         {
-            errors.Add(new ValidationError("definition.trigger", "A workflow needs a trigger."));
+            errors.Add(new ValidationError("definition.trigger", ValidationCodes.MissingField,
+                "Le workflow doit avoir un déclencheur : ajoutez un objet trigger."));
         }
 
         // The reactions that always run.
@@ -60,7 +64,8 @@ public class WorkflowValidator(INodeRegistry registry)
         }
         else if (stepCount == 0)
         {
-            errors.Add(new ValidationError("definition.steps", "Without a condition, the workflow needs at least one reaction."));
+            errors.Add(new ValidationError("definition.steps", ValidationCodes.EmptyValue,
+                "Sans condition, le workflow doit contenir au moins une réaction : ajoutez-en une dans steps."));
         }
 
         return errors;
@@ -72,7 +77,8 @@ public class WorkflowValidator(INodeRegistry registry)
         var path = "definition." + name;
         if (!definition.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array)
         {
-            errors.Add(new ValidationError(path, "Must be a list of reactions (it may be empty)."));
+            errors.Add(new ValidationError(path, ValidationCodes.BadFormat,
+                $"Le champ {name} doit être une liste de réactions (elle peut être vide : [])."));
             return 0;
         }
 
@@ -97,13 +103,15 @@ public class WorkflowValidator(INodeRegistry registry)
         var nodeType = registry.Find(type);
         if (nodeType == null)
         {
-            errors.Add(new ValidationError(path + ".type", $"Unknown node type '{type}'."));
+            errors.Add(new ValidationError(path + ".type", ValidationCodes.UnknownNodeType,
+                $"Le type de nœud '{type}' n'existe pas : choisissez un type publié dans about.json."));
             return;
         }
         if (nodeType.Kind != kind)
         {
-            var expected = kind == NodeKind.Trigger ? "an action" : "a reaction";
-            errors.Add(new ValidationError(path + ".type", $"'{type}' is not {expected}."));
+            var expected = kind == NodeKind.Trigger ? "une action" : "une réaction";
+            errors.Add(new ValidationError(path + ".type", ValidationCodes.NotAllowed,
+                $"'{type}' n'est pas {expected} : ce type ne peut pas être utilisé à cet endroit."));
             return;
         }
 
@@ -118,7 +126,7 @@ public class WorkflowValidator(INodeRegistry registry)
                 continue;
             }
             var errorPath = error.Path == "" ? path + ".params" : $"{path}.params.{error.Path}";
-            errors.Add(new ValidationError(errorPath, error.Message));
+            errors.Add(new ValidationError(errorPath, error.Code, error.Message));
         }
     }
 
@@ -133,23 +141,27 @@ public class WorkflowValidator(INodeRegistry registry)
 
         if (!condition.TryGetProperty("type", out var type) || type.ToString() != "core.condition")
         {
-            errors.Add(new ValidationError(path + ".type", "The condition's type must be 'core.condition'."));
+            errors.Add(new ValidationError(path + ".type", ValidationCodes.NotAllowed,
+                "Le type de la condition doit être 'core.condition'."));
         }
 
         var parameters = condition.GetProperty("params");
         if (!parameters.TryGetProperty("left", out var left) || !left.ToString().StartsWith("{{"))
         {
-            errors.Add(new ValidationError(path + ".params.left", "Must be a reference, for example '{{ trigger.title }}'."));
+            errors.Add(new ValidationError(path + ".params.left", ValidationCodes.InvalidReference,
+                "Le champ left doit être une référence, par exemple '{{ trigger.title }}'."));
         }
 
         var op = parameters.TryGetProperty("operator", out var opElement) ? opElement.ToString() : "";
         if (!Operators.Contains(op))
         {
-            errors.Add(new ValidationError(path + ".params.operator", "Must be one of: " + string.Join(", ", Operators) + "."));
+            errors.Add(new ValidationError(path + ".params.operator", ValidationCodes.NotAllowed,
+                "Le champ operator doit valoir l'une de ces valeurs : " + string.Join(", ", Operators) + "."));
         }
         else if (op != "is_empty" && op != "is_not_empty" && !parameters.TryGetProperty("right", out _))
         {
-            errors.Add(new ValidationError(path + ".params.right", $"'{op}' needs a 'right' value."));
+            errors.Add(new ValidationError(path + ".params.right", ValidationCodes.MissingField,
+                $"L'opérateur '{op}' a besoin d'une valeur de comparaison : ajoutez le champ right."));
         }
     }
 
@@ -158,18 +170,31 @@ public class WorkflowValidator(INodeRegistry registry)
     {
         if (node.ValueKind != JsonValueKind.Object)
         {
-            errors.Add(new ValidationError(path, "Must be an object with an id, a type and params."));
+            errors.Add(new ValidationError(path, ValidationCodes.BadFormat,
+                "Chaque nœud doit être un objet avec un id, un type et des params."));
             return false;
         }
 
-        if (!node.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String || id.ToString() == "")
+        if (!node.TryGetProperty("id", out var id) || id.ValueKind == JsonValueKind.Null)
         {
-            errors.Add(new ValidationError(path + ".id", "Every node needs an id."));
+            errors.Add(new ValidationError(path + ".id", ValidationCodes.MissingField,
+                "Chaque nœud doit avoir un identifiant : ajoutez le champ id."));
+        }
+        else if (id.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(new ValidationError(path + ".id", ValidationCodes.BadFormat,
+                "L'identifiant d'un nœud doit être un texte, par exemple \"send_mail\"."));
+        }
+        else if (id.ToString() == "")
+        {
+            errors.Add(new ValidationError(path + ".id", ValidationCodes.EmptyValue,
+                "L'identifiant d'un nœud ne peut pas être vide."));
         }
         else if (ids.Contains(id.ToString()))
         {
             // The engine saves one run step per node id, so two nodes can't share one.
-            errors.Add(new ValidationError(path + ".id", $"The id '{id}' is used twice."));
+            errors.Add(new ValidationError(path + ".id", ValidationCodes.DuplicateNodeId,
+                $"L'identifiant '{id}' est déjà utilisé par un autre nœud : choisissez-en un autre."));
         }
         else
         {
@@ -178,7 +203,8 @@ public class WorkflowValidator(INodeRegistry registry)
 
         if (!node.TryGetProperty("params", out var parameters) || parameters.ValueKind != JsonValueKind.Object)
         {
-            errors.Add(new ValidationError(path + ".params", "Must be an object (it may be empty)."));
+            errors.Add(new ValidationError(path + ".params", ValidationCodes.InvalidParams,
+                "Le champ params doit être un objet (il peut être vide : {})."));
             return false;
         }
         return true;

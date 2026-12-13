@@ -116,6 +116,46 @@ The trigger step's `output` lists every event the poll returned, in order:
 seen the event, so an event left for a later tick still reads `new: true`; `acted` says whether this
 run is the one that acted on it, which is what the other events of the list were not.
 
+## Validation errors
+
+Every 400 of the API has one shape. `errors` maps a field path to its messages, exactly as before; the
+messages are in **French**, the language of the product. `codes` sits next to it, with the same keys
+and one code per message in the same order:
+
+```json
+{
+  "title": "Requête invalide",
+  "status": 400,
+  "errors": { "definition.trigger.params.owner": ["Le champ owner est obligatoire."] },
+  "codes":  { "definition.trigger.params.owner": ["missing_field"] }
+}
+```
+
+The paths and the codes are the machine part of the answer: they are never translated and a code is
+never renamed. A client that needs another language translates from the code, not from the message.
+The codes live in `ValidationCodes` (`src/Area.Abstractions/Validation.cs`):
+
+| Code | Meaning |
+| --- | --- |
+| `unknown_node_type` | the node type is not in the registry |
+| `missing_field` | a field that must be present is absent or null |
+| `empty_value` | the field is present but blank, or a list that needs an item is empty |
+| `out_of_range` | a number, or the length of a text, is outside the allowed range |
+| `bad_format` | the value does not have the expected shape (pattern, object, list, email address) |
+| `not_allowed` | the value is well formed but not accepted here (operator, trigger id, node kind) |
+| `invalid_reference` | the value must be a `{{ reference }}` and is not one |
+| `duplicate_node_id` | two nodes of the workflow share one id |
+| `unsupported_schema_version` | `schemaVersion` is not one this server reads (only `1`) |
+| `invalid_json` | the JSON cannot be read, or a value has the wrong JSON type |
+| `invalid_params` | a node's `params` is not an object; also the `error_code` of a run step whose params fail at run time |
+| `name_length` | the automation name is empty or longer than 100 characters |
+| `invalid_limit` | `limit` on `GET /areas/{id}/runs` is not a whole number |
+| `password_length` | the password of `POST /auth/register` is shorter than 8 or longer than 128 characters |
+
+A connector gives every validation attribute an explicit French `ErrorMessage` (the shared sentences are
+in `ValidationMessages`); `NodeBase` picks the code from the attribute that failed. `Area.Api.Tests`
+fails if an attribute of a registered node has no `ErrorMessage` or if a message contains English.
+
 ## Layout
 
 | Project | Role |
@@ -139,7 +179,7 @@ Connectors reference only `Area.Abstractions`: they cannot touch the engine, the
 Full walkthrough: [the architecture page of the documentation site](../documentation/AREA/src/routes/developer/architecture/+page.svelte). In short:
 
 1. `dotnet new classlib -n Area.Connectors.Xxx` in `src/`, reference `Area.Abstractions`, add it to `Area.sln`.
-2. One class per action (`Trigger<TParams, TOutput>`) or reaction (`Reaction<TParams, TOutput>`). Parameters and outputs are records; DataAnnotations (`[Required]`, `[Range]`, `[RegularExpression]`, `[StringLength]`, `[Description]`) become the JSON Schema in `about.json`. See `Area.Connectors.Timer` for an example.
+2. One class per action (`Trigger<TParams, TOutput>`) or reaction (`Reaction<TParams, TOutput>`). Parameters and outputs are records; DataAnnotations (`[Required]`, `[Range]`, `[RegularExpression]`, `[StringLength]`, `[Description]`) become the JSON Schema in `about.json`. Each validation attribute takes a French `ErrorMessage` (see [Validation errors](#validation-errors)). See `Area.Connectors.Timer` for an example.
 3. An `AddXxxConnector()` extension that calls `AddService(...)` and `AddNode<T>()` for each node.
 4. One line in `src/Area.Api/Program.cs`: `builder.Services.AddXxxConnector();`
 

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using Area.Abstractions;
 using static Area.Engine.Tests.Fixtures;
 
 namespace Area.Engine.Tests;
@@ -22,6 +24,20 @@ public sealed class ReactionFailureTests : ReactionHarness
         Assert.Equal("invalid_reference", steps["mail_lead"].Failure!.Code);
         Assert.Null(steps["triage_slot"].Failure);
         Assert.Empty(Discord.Calls);
+    }
+
+    [Fact]
+    public async Task A_reaction_whose_params_fail_at_run_time_records_invalid_params_on_its_step()
+    {
+        // The real NodeBase binding, not a fake: the step's code is what the run history screen reads.
+        ExtraNodes.Add(new StrictReaction());
+        Queue.Queue(AreaId, Load(Final, d => d["then"]![0]!["type"] = StrictReaction.TypeName));
+
+        await PassAsync();
+
+        var failure = Queue.Reactions.Single(s => s.NodeId == "archive").Failure!;
+        Assert.Equal("invalid_params", failure.Code);
+        Assert.Contains("folder_id : Le champ folder_id est obligatoire.", failure.Message);
     }
 
     [Fact]
@@ -69,5 +85,23 @@ public sealed class ReactionFailureTests : ReactionHarness
         Assert.Equal(("trigger", "github.issue_opened"), (success.Step.NodeId, success.Step.NodeType));
         Assert.Empty(Queue.Failures);
         Assert.Empty(Queue.Reactions);
+    }
+
+    private sealed record StrictParams(
+        [property: Required(ErrorMessage = ValidationMessages.Required)] string FolderId);
+
+    private sealed record StrictOutput(string FileUrl);
+
+    // Needs a folder_id the shipped definitions never give it.
+    private sealed class StrictReaction : Reaction<StrictParams, StrictOutput>
+    {
+        public const string TypeName = "drive.strict";
+
+        public override string Type => TypeName;
+
+        public override string Description => "Saves into a folder.";
+
+        protected override Task<StrictOutput> ExecuteAsync(StrictParams parameters, ReactionContext ctx, CancellationToken ct) =>
+            Task.FromResult(new StrictOutput("https://drive/" + parameters.FolderId));
     }
 }

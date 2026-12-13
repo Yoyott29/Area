@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Area.Abstractions;
 using Area.Api.Auth;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
@@ -61,18 +62,20 @@ public static class AuthEndpoints
         CancellationToken cancellationToken)
     {
         var email = NormalizeEmail(body.Email);
-        var errors = new Dictionary<string, string[]>();
+        var errors = new List<ValidationError>();
         if (email.Length is 0 or > 254 || !email.Contains('@'))
         {
-            errors["email"] = ["Enter a valid email address."];
+            errors.Add(new ValidationError("email", ValidationCodes.BadFormat,
+                "Saisissez une adresse e-mail, par exemple alice@example.com."));
         }
         if (body.Password is null || body.Password.Length < MinPasswordLength || body.Password.Length > MaxPasswordLength)
         {
-            errors["password"] = [$"The password needs {MinPasswordLength} to {MaxPasswordLength} characters."];
+            errors.Add(new ValidationError("password", ValidationCodes.PasswordLength,
+                $"Le mot de passe doit contenir entre {MinPasswordLength} et {MaxPasswordLength} caractères."));
         }
         if (errors.Count > 0)
         {
-            return TypedResults.ValidationProblem(errors);
+            return ValidationProblems.From(errors);
         }
 
         if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))

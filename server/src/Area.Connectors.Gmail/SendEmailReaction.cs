@@ -6,12 +6,17 @@ using Area.Abstractions;
 namespace Area.Connectors.Gmail;
 
 public sealed record SendEmailParams(
-    [property: Required, RegularExpression(SendEmailParams.EmailPattern), Description("Recipient email address")] string To,
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        RegularExpression(SendEmailParams.EmailPattern, ErrorMessage = ValidationMessages.Email),
+        Description("Recipient email address")] string To,
     // No default value on purpose: a missing key binds to null all the same, and the catalogue
     // keeps the order a mail client shows (to, cc, subject, body).
-    [property: RegularExpression(SendEmailParams.EmailPattern), Description("Optional address to copy")] string? Cc,
-    [property: Required, StringLength(998, MinimumLength = 1), Description("Subject line")] string Subject,
-    [property: Required, Description("Body of the email")] string Body,
+    [property: RegularExpression(SendEmailParams.EmailPattern, ErrorMessage = ValidationMessages.Email),
+        Description("Optional address to copy")] string? Cc,
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        StringLength(998, MinimumLength = 1, ErrorMessage = ValidationMessages.Length),
+        Description("Subject line")] string Subject,
+    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Body of the email")] string Body,
     [property: Description("Send the body as HTML instead of plain text")] bool Html = false)
 {
     // One address of the usual local@domain.tld shape. No whitespace either, which also keeps

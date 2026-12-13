@@ -137,15 +137,14 @@ public static class AreaEndpoints
         var name = body.Name?.Trim() ?? "";
         if (name.Length == 0 || name.Length > 100)
         {
-            errors.Add(new ValidationError("name", "The name needs 1 to 100 characters."));
+            errors.Add(new ValidationError("name", ValidationCodes.NameLength,
+                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."));
         }
         if (errors.Count > 0)
         {
-            // 400 with { "errors": { "definition.trigger.type": ["Unknown node type ..."] } }
-            var byField = errors
-                .GroupBy(e => e.Path)
-                .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray());
-            return TypedResults.ValidationProblem(byField);
+            // 400 with { "errors": { "definition.trigger.type": ["Le type de nœud ..."] },
+            //            "codes":  { "definition.trigger.type": ["unknown_node_type"] } }
+            return ValidationProblems.From(errors);
         }
 
         // The workflow is valid, so its trigger exists in the registry.
@@ -235,10 +234,8 @@ public static class AreaEndpoints
         {
             if (!int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var requested))
             {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["limit"] = ["The limit must be a whole number."],
-                });
+                return ValidationProblems.From("limit", ValidationCodes.InvalidLimit,
+                    $"Le paramètre limit doit être un nombre entier, entre 1 et {MaxRunLimit}.");
             }
             take = Math.Clamp(requested, 1, MaxRunLimit);
         }
