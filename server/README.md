@@ -84,6 +84,38 @@ database rather than from your code:
   wants PostgreSQL itself to refuse a duplicate composite key (`seen_events`) must call
   `ChangeTracker.Clear()` first, otherwise it proves only that EF is watching.
 
+## Run history
+
+`GET /areas/{id}/runs` lists what the engine did, newest first. Three rules keep that list honest:
+
+- **A run holds one event.** A poll can return several events the area never saw; the run acts on the
+  first, in the order the trigger returned them, and leaves the others out of `seen_events`. The trigger's
+  new cursor is not stored while such events remain, so the trigger reports them again and a later
+  tick's run acts on the next one. Once nothing is left over the cursor is stored as usual (a null cursor
+  keeps the old one).
+- **A scheduled poll that found nothing leaves no run.** When no event is left to act on (none polled, or
+  all already seen) the run row is deleted in the transaction that records the poll, steps included.
+  A manual run (`event_key` starting with `manual:`) is always kept, and so is any run whose poll failed.
+- **The status says what the steps say.** `runs.status` is one of:
+
+  | Status | Meaning |
+  | --- | --- |
+  | `queued` | waiting for a worker |
+  | `running` | taken by a worker |
+  | `waiting_retry` | the poll failed transiently; `next_attempt_at` says when it is tried again |
+  | `succeeded` | the poll worked and every step that ran succeeded |
+  | `failed` | the poll worked but a reaction step failed; `error_code` is that of the earliest failed step |
+  | `dead_letter` | the poll failed for good (permanent error, or attempts exhausted) |
+
+  The worker commits `succeeded` when it records the poll, runs the reactions (each step saved as it
+  finishes), then `FinishRunAsync` moves the run to `failed` if a step did. Between the two, a run whose
+  reaction is about to fail reads `succeeded`.
+
+The trigger step's `output` lists every event the poll returned, in order:
+`{"events":[{"key": "...", "new": true, "acted": true, "output": {...}}]}`. `new` means the area had never
+seen the event, so an event left for a later tick still reads `new: true`; `acted` says whether this
+run is the one that acted on it, which is what the other events of the list were not.
+
 ## Layout
 
 | Project | Role |

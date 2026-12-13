@@ -747,7 +747,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
         text event_key
         jsonb definition_snapshot &quot;definition used by this run&quot;
         jsonb trigger_output &quot;event payload&quot;
-        text status &quot;queued, running, waiting_retry, succeeded, dead_letter&quot;
+        text status &quot;queued, running, waiting_retry, succeeded, failed, dead_letter&quot;
         text branch &quot;then, else, null&quot;
         timestamptz next_attempt_at
         text error_code
@@ -979,7 +979,9 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     waiting_retry --&gt; running: next_attempt_at reached
     running --&gt; dead_letter: permanent, unknown outcome, or attempts exhausted
     dead_letter --&gt; queued: user replays (planned; succeeded steps skipped)
-    succeeded --&gt; [*]</code>`}</pre>
+    succeeded --&gt; failed: a reaction step failed (the poll itself worked)
+    succeeded --&gt; [*]
+    failed --&gt; [*]</code>`}</pre>
 <p>If the process crashes while a run is <code>running</code>, a startup sweep moves runs stuck in <code>running</code> for more than <code>NodeTimeout x 2</code> back to <code>waiting_retry</code>; their <code>running</code> step is treated as <strong>unknown outcome</strong> (same rule as above).</p>
 <h3
   id="why-this-is-realistic-for-4-students"

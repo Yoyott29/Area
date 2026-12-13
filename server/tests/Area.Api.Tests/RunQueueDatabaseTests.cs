@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using Area.Engine.Runs;
+using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -117,6 +119,170 @@ public sealed class RunQueueDatabaseTests : IAsyncLifetime
 
         Assert.Equal(1, await db.SeenEvents.CountAsync(seen => seen.AreaId == area.Id && seen.EventKey == "tick-1"));
         Assert.Equal(1, await db.SeenEvents.CountAsync());
+
+        // The second poll acted on nothing: it left no run, only the first execution is in the history.
+        Assert.Equal([first.Id], await db.Runs.Select(r => r.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Two_unseen_events_are_acted_on_one_per_run_and_the_cursor_moves_only_after_the_last()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var first = await AddRunAsync(db, area, "queued", Now);
+        var second = await AddRunAsync(db, area, "queued", Now.AddMinutes(5));
+        var cursor = Json("""{"after":"2026-12-07T09:00:00Z"}""");
+
+        // A trigger that reports both issues until its cursor moves: what the real ones do.
+        var polled = new[] { Event("issue-1"), Event("issue-2") };
+
+        await using (var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None))
+        {
+            Assert.Equal(first.Id, claimed!.Run.RunId);
+            Assert.Equal(["issue-1"], await claimed.SucceedAsync(Step(1), polled, cursor, Now, CancellationToken.None));
+        }
+
+        // Only the acted event is seen, and the cursor stays where it was: issue-2 will be reported again.
+        Assert.Equal(["issue-1"], await db.SeenEvents.Select(s => s.EventKey).ToListAsync());
+        await db.Entry(area).ReloadAsync();
+        Assert.True(JsonElement.DeepEquals(Json("{}"), area.TriggerState));
+        Assert.Equal(
+            [("issue-1", true, true), ("issue-2", true, false)],
+            await TriggerStepAsync(db, first));
+
+        await using (var claimed = await Queue().TakeNextAsync(Now.AddMinutes(5), CancellationToken.None))
+        {
+            Assert.Equal(second.Id, claimed!.Run.RunId);
+            Assert.Null(claimed.Run.Cursor);
+            Assert.Equal(["issue-2"], await claimed.SucceedAsync(Step(1), polled, cursor, Now.AddMinutes(5), CancellationToken.None));
+        }
+
+        Assert.Equal(["issue-1", "issue-2"], await db.SeenEvents.Select(s => s.EventKey).OrderBy(k => k).ToListAsync());
+        await db.Entry(area).ReloadAsync();
+        Assert.True(JsonElement.DeepEquals(cursor, area.TriggerState));
+        Assert.Equal(
+            [("issue-1", false, false), ("issue-2", true, true)],
+            await TriggerStepAsync(db, second));
+    }
+
+    [Fact]
+    public async Task An_event_the_area_already_saw_is_passed_over_for_the_next_unseen_one()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        await AddRunAsync(db, area, "queued", Now);
+        db.SeenEvents.Add(new SeenEvent { AreaId = area.Id, EventKey = "issue-1" });
+        await db.SaveChangesAsync();
+        var cursor = Json("""{"after":"2026-12-07T09:00:00Z"}""");
+
+        await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
+        var acted = await claimed!.SucceedAsync(Step(1), [Event("issue-1"), Event("issue-2")], cursor, Now, CancellationToken.None);
+
+        // Nothing is left over, so the cursor moves with this run.
+        Assert.Equal(["issue-2"], acted);
+        await db.Entry(area).ReloadAsync();
+        Assert.True(JsonElement.DeepEquals(cursor, area.TriggerState));
+    }
+
+    [Fact]
+    public async Task A_scheduled_poll_that_found_nothing_leaves_no_run_and_keeps_what_the_poll_moved()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var run = await AddRunAsync(db, area, "queued", Now, PollRun.EventKey(Now));
+        var cursor = Json("""{"after":"2026-12-07T09:00:00Z"}""");
+
+        await using (var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None))
+        {
+            Assert.Empty(await claimed!.SucceedAsync(Step(1), [], cursor, Now, CancellationToken.None));
+        }
+
+        Assert.False(await db.Runs.AnyAsync(r => r.Id == run.Id));
+        Assert.Equal(0, await db.RunSteps.CountAsync());
+        await db.Entry(area).ReloadAsync();
+        Assert.True(JsonElement.DeepEquals(cursor, area.TriggerState));
+        Assert.Equal(Now, area.NextPollAt);
+    }
+
+    [Fact]
+    public async Task A_scheduled_poll_whose_events_were_all_seen_leaves_no_run()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        await AddRunAsync(db, area, "queued", Now, PollRun.EventKey(Now));
+        var again = await AddRunAsync(db, area, "queued", Now.AddMinutes(5), PollRun.EventKey(Now.AddMinutes(5)));
+
+        await using (var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None))
+        {
+            Assert.Equal(["tick-1"], await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None));
+        }
+
+        await using (var claimed = await Queue().TakeNextAsync(Now.AddMinutes(5), CancellationToken.None))
+        {
+            Assert.Empty(await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now.AddMinutes(5), CancellationToken.None));
+        }
+
+        Assert.False(await db.Runs.AnyAsync(r => r.Id == again.Id));
+        Assert.Equal(1, await db.Runs.CountAsync());
+    }
+
+    [Fact]
+    public async Task A_manual_run_with_nothing_to_act_on_is_kept_and_listed_with_its_trigger_step()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var run = await AddRunAsync(db, area, "queued", Now, "manual:" + Now.ToString("O", CultureInfo.InvariantCulture));
+
+        await using (var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None))
+        {
+            Assert.Empty(await claimed!.SucceedAsync(Step(1), [], null, Now, CancellationToken.None));
+        }
+
+        await db.Entry(run).ReloadAsync();
+        Assert.Equal("succeeded", run.Status);
+        Assert.Equal(Now, run.FinishedAt);
+        var step = Assert.Single(await db.RunSteps.Where(s => s.RunId == run.Id).ToListAsync());
+        Assert.Equal("succeeded", step.Status);
+        Assert.Empty(await TriggerStepAsync(db, run));
+    }
+
+    [Fact]
+    public async Task A_run_whose_reaction_failed_is_marked_failed_with_the_error_code_of_the_earliest_failed_step()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var run = await AddRunAsync(db, area, "queued", Now);
+
+        await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
+        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None);
+
+        // Recorded out of order on purpose: started_at decides, not the order of the inserts.
+        await claimed.RecordReactionAsync(Reaction("mail", Now.AddSeconds(3), "timeout"), Now.AddSeconds(4), CancellationToken.None);
+        await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), "no_access"), Now.AddSeconds(2), CancellationToken.None);
+        await claimed.RecordReactionAsync(Reaction("archive", Now.AddSeconds(2), null), Now.AddSeconds(3), CancellationToken.None);
+        await claimed.FinishRunAsync(Now.AddSeconds(5), CancellationToken.None);
+
+        await db.Entry(run).ReloadAsync();
+        Assert.Equal("failed", run.Status);
+        Assert.Equal("no_access", run.ErrorCode);
+        Assert.Equal(Now, run.FinishedAt);
+    }
+
+    [Fact]
+    public async Task A_run_whose_reactions_all_succeeded_stays_succeeded()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var run = await AddRunAsync(db, area, "queued", Now);
+
+        await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
+        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None);
+        await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), null), Now.AddSeconds(2), CancellationToken.None);
+        await claimed.FinishRunAsync(Now.AddSeconds(3), CancellationToken.None);
+
+        await db.Entry(run).ReloadAsync();
+        Assert.Equal("succeeded", run.Status);
+        Assert.Null(run.ErrorCode);
     }
 
     [Fact]
@@ -215,6 +381,18 @@ public sealed class RunQueueDatabaseTests : IAsyncLifetime
 
     private static PolledEvent Event(string key) => new(key, Json("""{"text":"hello"}"""));
 
+    private static ReactionStep Reaction(string nodeId, DateTimeOffset startedAt, string? errorCode) =>
+        new(nodeId, "discord.send_message", 1, null, null, errorCode is null ? null : new Failure(errorCode, "it failed", Permanent: true), startedAt);
+
+    // What the trigger step says about each polled event: key, new, acted.
+    private static async Task<List<(string Key, bool New, bool Acted)>> TriggerStepAsync(AreaDb db, Run run)
+    {
+        var step = await db.RunSteps.AsNoTracking().SingleAsync(s => s.RunId == run.Id && s.NodeId == "trigger");
+        return step.Output!.Value.GetProperty("events").EnumerateArray()
+            .Select(e => (e.GetProperty("key").GetString()!, e.GetProperty("new").GetBoolean(), e.GetProperty("acted").GetBoolean()))
+            .ToList();
+    }
+
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
 
     private static async Task<AreaRow> AddAreaAsync(AreaDb db)
@@ -238,12 +416,12 @@ public sealed class RunQueueDatabaseTests : IAsyncLifetime
         return area;
     }
 
-    private static async Task<Run> AddRunAsync(AreaDb db, AreaRow area, string status, DateTimeOffset nextAttemptAt)
+    private static async Task<Run> AddRunAsync(AreaDb db, AreaRow area, string status, DateTimeOffset nextAttemptAt, string? eventKey = null)
     {
         var run = new Run
         {
             AreaId = area.Id,
-            EventKey = $"tick-{Guid.NewGuid():N}",
+            EventKey = eventKey ?? $"tick-{Guid.NewGuid():N}",
             DefinitionSnapshot = Definition,
             TriggerOutput = Json("{}"),
             Status = status,

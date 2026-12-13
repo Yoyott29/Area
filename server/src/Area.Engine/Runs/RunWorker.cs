@@ -76,41 +76,31 @@ public sealed class RunWorker(
 
         // Outside the try on purpose: a database error while recording is not the trigger's
         // failure. It reaches the loop, the transaction rolls back and the run is taken again.
-        var fresh = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct);
+        var acted = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct);
 
         logger.Log(
-            fresh.Count > 0 ? LogLevel.Information : LogLevel.Debug,
-            "Run {RunId} of area {AreaId}: {New} new event(s) out of {Polled}.",
+            acted.Count > 0 ? LogLevel.Information : LogLevel.Debug,
+            "Run {RunId} of area {AreaId}: {Acted} event(s) acted on out of {Polled} polled.",
             run.RunId,
             run.AreaId,
-            fresh.Count,
+            acted.Count,
             events.Count);
 
-        // The keys in `fresh` are the events this area had never seen: only they reach the reactions.
-        // The run is already committed as succeeded; each later step is saved as it finishes.
+        // A run acts on ONE event: the first the area had never seen, in the order the trigger returned
+        // them, which the queue picked and returned. run_steps holds one row per (run, node) and the
+        // idempotency key is exactly "{run_id}:{node_id}", so a second event in the same run would have
+        // to reuse the first one's rows and keys, and a reaction that deduplicates on its key would
+        // drop it. The other unseen events are not marked seen and the cursor stays where it was: the
+        // trigger reports them again and a later tick's run acts on each, one per run.
         //
-        // A run acts on ONE event: the first new one, in the order the trigger returned them.
-        // run_steps holds one row per (run, node) and the idempotency key is exactly
-        // "{run_id}:{node_id}", so a second event in the same run would have to reuse the first one's
-        // rows and keys, and a reaction that deduplicates on its key would drop it. The other new
-        // events are still marked seen (the trigger step lists them with "new": true) but get no
-        // reactions; the warning below says how many. Acting on each needs one run per event.
-        var first = events.FirstOrDefault(e => fresh.Contains(e.Key));
+        // The run is already committed as succeeded; each later step is saved as it finishes, and
+        // FinishRunAsync turns the run to failed when one of them did.
+        var first = events.FirstOrDefault(e => acted.Contains(e.Key));
         if (!plan.IsEmpty && first is not null)
         {
-            if (fresh.Count > 1)
-            {
-                logger.LogWarning(
-                    "Run {RunId} of area {AreaId}: {New} new events, reactions run for {Key} only; {Skipped} skipped.",
-                    run.RunId,
-                    run.AreaId,
-                    fresh.Count,
-                    first.Key,
-                    fresh.Count - 1);
-            }
-
             var executor = new ReactionExecutor(registry, clock, options.Value, logger);
             await executor.RunAsync(claimed, node!.Id, plan, first, ct);
+            await claimed.FinishRunAsync(clock.GetUtcNow(), ct);
         }
 
         return true;
