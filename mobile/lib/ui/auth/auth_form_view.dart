@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/auth/auth_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../widgets/brand.dart';
 import 'auth_form_view_model.dart';
 
 /// The e-mail + password form used by both the login and the register screens.
@@ -91,6 +92,7 @@ class _AuthFormViewState extends State<AuthFormView> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const Brand(),
                 TextField(
                   controller: _email,
                   enabled: !submitting,
@@ -102,7 +104,6 @@ class _AuthFormViewState extends State<AuthFormView> {
                     labelText: l10n.emailLabel,
                     errorText: _emailError(l10n, vm),
                     errorMaxLines: 3,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -121,7 +122,6 @@ class _AuthFormViewState extends State<AuthFormView> {
                     labelText: l10n.passwordLabel,
                     errorText: _passwordError(l10n, vm),
                     errorMaxLines: 3,
-                    border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
                       tooltip:
                           _hidePassword ? l10n.showPassword : l10n.hidePassword,

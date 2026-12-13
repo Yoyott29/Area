@@ -3,7 +3,7 @@
     <!-- usesCleartextTraffic: the server address is user-defined and often plain http on a LAN. -->
     <application
         android:usesCleartextTraffic="true"
-        android:label="area_mobile"
+        android:label="AREA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

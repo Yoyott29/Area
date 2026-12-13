@@ -198,4 +198,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get errorValueRefused => 'Le serveur a refusé cette valeur.';
+
+  @override
+  String get stepTimer => 'Minuterie';
 }

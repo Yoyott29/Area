@@ -193,4 +193,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorValueRefused => 'The server refused this value.';
+
+  @override
+  String get stepTimer => 'Timer';
 }
