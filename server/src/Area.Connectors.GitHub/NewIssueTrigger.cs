@@ -19,7 +19,10 @@ public sealed record NewIssueOutput(
     [property: Description("Login of the user who opened the issue")] string Author,
     [property: Description("Names of the labels on the issue")] IReadOnlyList<string> Labels);
 
-/// <summary>Fires once for each issue opened in a repository.</summary>
+/// <summary>
+/// Fires once for each issue opened in a repository. The first poll only records where the repository
+/// stands: an issue somebody opened before the workflow existed is not news, so nothing fires for it.
+/// </summary>
 public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOptions options)
     : Trigger<NewIssueParams, NewIssueOutput>
 {
@@ -40,9 +43,11 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
 
         if (cursor is null)
         {
-            // First poll: only the newest issue fires, the rest of the list is history. An empty
-            // repository stores 0 so that every issue opened later fires.
-            fresh = fresh.TakeLast(1).ToList();
+            // First poll: store where the repository stands and fire for nothing. The issues already
+            // open were opened before this workflow asked to be told about them, so answering now would
+            // reply to a request nobody made. An empty repository stores 0, and every issue opened from
+            // then on fires exactly once.
+            fresh = [];
             cursor = issues.Count > 0 ? issues.Max(i => i.Id) : 0;
         }
         else if (fresh.Count > 0)
