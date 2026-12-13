@@ -11,17 +11,18 @@
 <ul>
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/mvp-bug-triage.json"
-><code>explorations/area-format/mvp-bug-triage.json</code></a>: the MVP workflow, as stored.</li>
+><code>explorations/area-format/mvp-bug-triage.json</code></a>: the bug-triage workflow designed at the Plan milestone.</li>
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/final-bug-triage-4-reactions.json"
-><code>explorations/area-format/final-bug-triage-4-reactions.json</code></a>: a workflow with 4 reaction nodes on one path (final defense requirement).</li>
+><code>explorations/area-format/final-bug-triage-4-reactions.json</code></a>: a workflow with 4 reaction nodes on one path (final defense requirement).<br>
+These two files predate the node renames (<code>github.issue_opened</code> became <code>github.new_issue</code>, <code>discord.send_message</code> became <code>discord.send_webhook_message</code>) and are kept as they are because the engine tests load them as fixtures. The current node names are the ones in <code>GET /about.json</code> and in the examples of this page.</li>
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/workflow.schema.json"
 ><code>explorations/area-format/workflow.schema.json</code></a>: JSON Schema of a workflow definition (both examples validate against it).</li>
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/about.json"
 ><code>explorations/area-format/about.json</code></a>: catalogue generated from the node registry.</li>
-<li>Architecture Decision Records (ADRs): <a href="/developer/decisions"><code>decision-records/</code></a>.</li>
+<li>Architecture Decision Records (ADRs): <a href="/developer/decisions">decision records</a> (<a href="/developer/adr-connectors">connectors</a>, <a href="/developer/adr-workflow-storage">workflow storage</a>, <a href="/developer/adr-engine">engine</a>).</li>
 </ul>
 <hr>
 <h2 id="contents">Contents</h2>
@@ -155,13 +156,14 @@
 <strong>Otherwise</strong> post a simple “new issue” message on Discord.</p>
 </blockquote>
 <p>That is 1 trigger, 1 condition and 3 reaction nodes (2 on the “then” branch, 1 on the “else” branch). It satisfies the MVP requirement “a trigger, at least two reactions, and one condition”.</p>
+<p>The Defense 2 demo runs the same shape with another condition: the issue <strong>title</strong> contains <code>urgent</code> (<code>&#123;&#123;trigger.title&#125;&#125;</code>, <code>contains</code>, <code>urgent</code>). Its step-by-step script is <code>mobile/DEMO.md</code>.</p>
 <h3 id="the-story-in-8-steps">The story in 8 steps</h3>
 <ol>
-<li><strong>Connect services (once).</strong> In the web client, the user clicks <em>Connect GitHub</em>. The server answers with the URL of GitHub’s OAuth2 consent page (<code>GET /connections/github/start</code>); GitHub redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token, <strong>encrypts them</strong> and stores them in <code>user_services</code>. ntfy needs no connection. For Discord the user pastes a channel webhook URL (also stored encrypted).</li>
+<li><strong>Connect services (once).</strong> Only the services that act on a user's account need a connection. For Gmail, the user clicks <em>Connect Gmail</em>; the server answers with the URL of Google's OAuth2 consent page (<code>GET /connections/gmail/start</code>); Google redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token (PKCE), <strong>encrypts them</strong> and stores them in <code>user_services</code>. Google is the only OAuth2 provider configured today. The MVP workflow needs no connection: a public GitHub repository is read with the server's token (<code>GITHUB_TOKEN</code>), ntfy needs no account, and the Discord webhook URL is a parameter of the reaction (<code>webhook_url</code>).</li>
 <li><strong>Discover the catalogue.</strong> The builder reads <code>GET /about.json</code>: the list of services, their actions and reactions, their parameters (as JSON Schema) and the keys each one publishes. Nothing is hard-coded in the clients.</li>
 <li><strong>Build the workflow.</strong> Wizard step <em>When</em>: pick <code>GitHub &gt; New issue</code>, fill <code>owner</code> and <code>repo</code>. Step <em>Only if</em>: pick <code>&#123;&#123;trigger.labels&#125;&#125;</code>, <code>contains</code>, <code>bug</code>. Step <em>Then</em> / <em>Otherwise</em>: add reactions and fill their fields; inserting a variable (<code>&#123;&#123;trigger.title&#125;&#125;</code>) is done by a picker that only proposes keys published by earlier nodes.</li>
 <li><strong>Save and validate.</strong> The client sends the workflow as JSON (<code>POST /areas</code>). The server validates it (structure, node types, parameters, references, connected services) and stores it as one <code>jsonb</code> document. Invalid workflows are rejected with <code>400</code> and the errors keyed by the path of the faulty field, so nothing broken is ever stored.</li>
-<li><strong>Detect (hook).</strong> A background service, the <code>HookScheduler</code>, wakes up every few seconds and picks the enabled workflows whose <code>next_poll_at</code> is due. For ours it calls GitHub (<code>GET /repos/area-team/area/issues</code>) with the user’s token. Each new issue becomes an <strong>event</strong> with a stable key (<code>issue:&lt;github id&gt;</code>).</li>
+<li><strong>Detect (hook).</strong> A background service, the <code>HookScheduler</code>, wakes up every few seconds and picks the enabled workflows whose <code>next_poll_at</code> is due. For ours it calls GitHub (<code>GET /repos/area-team/area/issues</code>) with the server's GitHub token. Each new issue becomes an <strong>event</strong> with a stable key (<code>issue:&lt;github id&gt;</code>).</li>
 <li><strong>Deduplicate.</strong> In one database transaction the scheduler inserts the event key into <code>seen_events</code> (unique on <code>area_id, event_key</code>) and creates a <code>runs</code> row in status <code>queued</code>. If the key already exists, the insert does nothing and no run is created: <strong>the same issue can never trigger twice</strong>, even after a restart or a crash.</li>
 <li><strong>Execute.</strong> The <code>RunWorker</code> (another background service) claims the queued run and walks the nodes in order: evaluate the condition with the trigger’s data, choose the branch, then for each reaction substitute the <code>&#123;&#123;...&#125;&#125;</code> references and call the connector (<code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code>). Each node is recorded as a <code>run_steps</code> row (input, output, status, attempts). Transient failures are retried with growing delays; a reaction already marked succeeded is never executed again.</li>
 <li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (subject: builder is web only).</li>
@@ -178,16 +180,17 @@
     participant GH as GitHub API
     participant DC as Discord webhook
     participant GM as ntfy server
+    participant GO as Google OAuth2
     participant M as Mobile client (Flutter)
 
     rect rgb(235, 242, 255)
-    note over U,GH: 1. Connect services (once per service)
-    U-&gt;&gt;W: Click &quot;Connect GitHub&quot;
-    W-&gt;&gt;API: GET /connections/github/start
-    API--&gt;&gt;W: 200, URL of github.com/login/oauth/authorize (state, PKCE)
-    U-&gt;&gt;GH: Consent
-    GH-&gt;&gt;API: GET /connections/callback?code&amp;state
-    API-&gt;&gt;GH: Exchange code for tokens
+    note over U,GO: 1. Connect a service that needs OAuth2 (once, Gmail here)
+    U-&gt;&gt;W: Click &quot;Connect Gmail&quot;
+    W-&gt;&gt;API: GET /connections/gmail/start
+    API--&gt;&gt;W: 200, URL of accounts.google.com/o/oauth2/v2/auth (state, PKCE)
+    U-&gt;&gt;GO: Consent
+    GO-&gt;&gt;API: GET /connections/callback?code&amp;state
+    API-&gt;&gt;GO: Exchange code for tokens
     API-&gt;&gt;DB: INSERT user_services (tokens encrypted with AES-GCM)
     end
 
@@ -279,7 +282,7 @@
             C2[&quot;GitHub&quot;]
             C3[&quot;Discord&quot;]
             C4[&quot;ntfy&quot;]
-            C5[&quot;Gmail / Drive / Calendar (planned)&quot;]
+            C5[&quot;Gmail (Drive, Calendar planned)&quot;]
         end
         CRYPTO[&quot;Token encryption&lt;br/&gt;AES-GCM, key from env&quot;]
     end
@@ -328,7 +331,7 @@
     Area.Connectors.GitHub/
     Area.Connectors.Discord/
     Area.Connectors.Ntfy/
-    Area.Connectors.Google/   &lt;- planned: Gmail, Drive, Calendar sharing one OAuth2 client
+    Area.Connectors.Gmail/    &lt;- Gmail, through the Google OAuth2 provider (Drive, Calendar planned)
     Area.Api/                 &lt;- Program.cs (composition root), endpoints, auth,
                                  hosts the engine BackgroundServices, OpenAPI
   tests/
@@ -639,14 +642,14 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
     <span class="token property">"then"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
       <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"alert_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_webhook_message"</span><span class="token punctuation">,</span>
-        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"[BUG] #&#123;&#123;trigger.number&#125;&#125; &#123;&#123;trigger.title&#125;&#125; (opened by &#123;&#123;trigger.author&#125;&#125;)&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"webhook_url"</span><span class="token operator">:</span> <span class="token string">"&lt;Discord webhook URL&gt;"</span><span class="token punctuation">,</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"[BUG] #&#123;&#123;trigger.number&#125;&#125; &#123;&#123;trigger.title&#125;&#125; (opened by &#123;&#123;trigger.author&#125;&#125;)&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
       <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"notify_lead"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"ntfy.send_notification"</span><span class="token punctuation">,</span>
         <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"topic"</span><span class="token operator">:</span> <span class="token string">"area-team-lead"</span><span class="token punctuation">,</span> <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"[BUG] &#123;&#123;trigger.title&#125;&#125;"</span><span class="token punctuation">,</span>
                     <span class="token property">"message"</span><span class="token operator">:</span> <span class="token string">"A bug was reported by &#123;&#123;trigger.author&#125;&#125;.&#92;nOpen it: &#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">]</span><span class="token punctuation">,</span>
     <span class="token property">"else"</span><span class="token operator">:</span> <span class="token punctuation">[</span>
       <span class="token punctuation">&#123;</span> <span class="token property">"id"</span><span class="token operator">:</span> <span class="token string">"info_discord"</span><span class="token punctuation">,</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"discord.send_webhook_message"</span><span class="token punctuation">,</span>
-        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"New issue #&#123;&#123;trigger.number&#125;&#125;: &#123;&#123;trigger.title&#125;&#125;&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
+        <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"webhook_url"</span><span class="token operator">:</span> <span class="token string">"&lt;Discord webhook URL&gt;"</span><span class="token punctuation">,</span> <span class="token property">"content"</span><span class="token operator">:</span> <span class="token string">"New issue #&#123;&#123;trigger.number&#125;&#125;: &#123;&#123;trigger.title&#125;&#125;&#92;n&#123;&#123;trigger.url&#125;&#125;"</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span>
     <span class="token punctuation">]</span>
   <span class="token punctuation">&#125;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
@@ -859,9 +862,9 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td><code>issue:&lt;github issue id&gt;</code> (pull requests filtered out)</td>
 </tr>
 <tr>
-<td><code>gmail.new_mail</code> (planned, not registered yet)</td>
-<td>Gmail <code>historyId</code></td>
-<td><code>mail:&lt;message id&gt;</code></td>
+<td><code>gmail.new_message</code></td>
+<td><code>&#123; newest receive time, ids seen at that time &#125;</code></td>
+<td>the Gmail message id</td>
 </tr>
 </tbody>
 </table>

@@ -19,10 +19,10 @@
 <li>work in <strong>two languages</strong> (French and English) on the whole main flow;</li>
 <li>call the server only through the <strong>OpenAPI</strong> contract.</li>
 </ul>
-<p>The current client lives in <code>src/web-client/</code> as a SvelteKit application using Svelte 5, JavaScript, Vite, and Paraglide. Its starter page demonstrates the When / If / Then workflow concept, with reusable components in <code>src/lib/components/</code> and French/English messages in <code>messages/</code>. Authentication, workflow editing, and API calls are not implemented yet.</p>
+<p>The current client lives in <code>src/web-client/</code> as a SvelteKit application using Svelte 5, JavaScript, Vite, and Paraglide. It has a home page that loads the catalogue (<code>/about.json</code>), register and login pages, a workflow builder (<code>/builder</code>: When / Only if / Then, built from the parameter schemas of <code>/about.json</code>) and an automations page (<code>/automations</code>: switch on or off, run history). Reusable components live in <code>src/lib/components/</code>, API calls in <code>src/lib/api/</code>, and French/English messages in <code>messages/</code>. The access token is kept in memory only, so reloading the page signs the user out.</p>
 <p>The architecture decision is to keep business rules in the ASP.NET Core server (<a
   href="/developer/backend"
->backend.md</a>) and deploy the web client as a static SPA. The new scaffold still uses SvelteKit's <code>adapter-auto</code> and Paraglide's server middleware for locale handling; the deployment adapter and static-only configuration remain to be set up. SvelteKit server routes must not contain product business logic.</p>
+>backend.md</a>) and to keep the web client a thin client of the API. It is built with SvelteKit's <code>adapter-node</code> and served by Node.js on port 8081 in Docker Compose (<code>src/web-client/Dockerfile</code>); Paraglide's server middleware handles the locale. SvelteKit server routes must not contain product business logic.</p>
 <h2 id="2-criteria">2. Criteria</h2>
 <p>Criteria C1 to C4 come from the first version of this document. C5 to C8 were added after review. C9 (performance) is kept low on purpose.</p>
 <table>
@@ -376,7 +376,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <td><code>openapi-fetch</code> 0.17.0 (candidate)</td>
 <td>2026-02-11</td>
 <td>17.5 M</td>
-<td>JavaScript-compatible fetch wrapper; no API integration exists in the current skeleton</td>
+<td>JavaScript-compatible fetch wrapper; not adopted: the client calls the API with small <code>fetch</code> modules in <code>src/lib/api/</code></td>
 </tr>
 <tr>
 <td>(alternative)</td>
