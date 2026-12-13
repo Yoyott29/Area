@@ -21,3 +21,23 @@ test('preserves the run status when no step failed', () => {
 		'running'
 	);
 });
+
+test('shows a run that failed for good as failed', () => {
+	assert.equal(
+		getDisplayedRunStatus({
+			status: 'dead_letter',
+			steps: [{ status: 'failed' }]
+		}),
+		'failed'
+	);
+});
+
+test('keeps a run waiting for a retry as waiting_retry, even with a failed step', () => {
+	assert.equal(
+		getDisplayedRunStatus({
+			status: 'waiting_retry',
+			steps: [{ status: 'failed' }]
+		}),
+		'waiting_retry'
+	);
+});

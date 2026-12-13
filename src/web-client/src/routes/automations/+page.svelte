@@ -147,10 +147,15 @@
 				return m.automations_run_queued();
 			case 'running':
 				return m.automations_run_running();
+			case 'waiting_retry':
+				return m.automations_run_waiting_retry();
 			case 'succeeded':
 				return m.automations_run_succeeded();
 			case 'failed':
+			case 'dead_letter':
 				return m.automations_run_failed();
+			case 'unknown':
+				return m.automations_run_uncertain();
 			default:
 				return m.automations_run_unknown({ status });
 		}
