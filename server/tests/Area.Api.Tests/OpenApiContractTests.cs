@@ -61,6 +61,21 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
             + $"Regenerate it with: {Regenerate}");
     }
 
+    [Theory]
+    [InlineData("AreaSummary")]
+    [InlineData("AreaResponse")]
+    public async Task The_committed_contract_gives_an_automation_a_nullable_last_run_status_and_date(string schema)
+    {
+        var path = CommittedPath();
+        if (!File.Exists(path)) Assert.Fail(Missing());
+        var properties = JsonNode.Parse(await File.ReadAllTextAsync(path))!["components"]!["schemas"]![schema]!["properties"]!.AsObject();
+
+        // The names are camelCase, and a client has to be told that null is a possible value.
+        Assert.Equal(["null", "string"], properties["lastRunStatus"]!["type"]!.AsArray().Select(t => (string?)t).Order(StringComparer.Ordinal));
+        Assert.Equal(["null", "string"], properties["lastRunAt"]!["type"]!.AsArray().Select(t => (string?)t).Order(StringComparer.Ordinal));
+        Assert.Equal("date-time", (string?)properties["lastRunAt"]!["format"]);
+    }
+
     // The document as the app serves it, in the canonical text form the file is committed in.
     private async Task<string> GeneratedAsync()
     {

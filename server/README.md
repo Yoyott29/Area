@@ -84,6 +84,10 @@ database rather than from your code:
   wants PostgreSQL itself to refuse a duplicate composite key (`seen_events`) must call
   `ChangeTracker.Clear()` first, otherwise it proves only that EF is watching.
 
+## Where an automation stands
+
+`GET /areas` and `GET /areas/{id}` (and the answer of `PATCH /areas/{id}`) carry `lastRunStatus` and `lastRunAt`: the status and the creation date of the automation's most recent run, whatever that status is (`queued` included), or `null` for both when it has no run yet - a scheduled poll that found nothing leaves none, see below. A client needs no call to `GET /areas/{id}/runs` per automation to draw the list.
+
 ## Run history
 
 `GET /areas/{id}/runs` lists what the engine did, newest first. Three rules keep that list honest:

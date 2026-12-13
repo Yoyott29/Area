@@ -32,6 +32,19 @@
             "format": "uuid",
             "type": "string"
           },
+          "lastRunAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastRunStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -46,7 +59,9 @@
           "enabled",
           "definition",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "lastRunStatus",
+          "lastRunAt"
         ],
         "type": "object"
       },
@@ -58,6 +73,19 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "lastRunAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastRunStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "name": {
             "type": "string"
@@ -75,7 +103,9 @@
           "name",
           "enabled",
           "triggerType",
-          "updatedAt"
+          "updatedAt",
+          "lastRunStatus",
+          "lastRunAt"
         ],
         "type": "object"
       },
