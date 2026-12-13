@@ -57,17 +57,17 @@
 <h2
   id="1-scope-what-the-mobile-app-must-do-in-area"
 >1. Scope: what the mobile app must do in AREA</h2>
-<p>The subject gives the mobile client a smaller role than the web client: it <strong>consumes and monitors</strong> workflows; building them is web only. The app must:</p>
+<p>The mobile client has a smaller role than the web client: it <strong>consumes and monitors</strong> workflows; building them is web only. The app must:</p>
 <ul>
-<li>let the user set the <strong>server address</strong> (subject: “Clients & Server”);</li>
+<li>let the user set the <strong>server address</strong>;</li>
 <li>log in with a password or OpenID Connect, securely: PKCE, tokens in secure storage (SEC-AUTH);</li>
 <li>connect services through OAuth2 (the browser opens the provider page);</li>
 <li>list workflows, <strong>enable / disable</strong> them, and show <strong>executions</strong> (what ran, what failed);</li>
 <li>reach <strong>WCAG 2.1 AA</strong> (checked with TalkBack) and work in <strong>French and English</strong>;</li>
 <li>be produced as an installable <strong><code>.apk</code> by Docker Compose</strong>;</li>
-<li>offer the same services as the web client: the subject counts features “based on the less complete client”.</li>
+<li>offer the same services as the web client: features are counted based on the less complete client.</li>
 </ul>
-<p>iOS is a bonus in the subject; we do not target it, but a cross-platform tool keeps the door open.</p>
+<p>iOS is a bonus; we do not target it, but a cross-platform tool keeps the door open.</p>
 <h2 id="2-criteria">2. Criteria</h2>
 <p>C1 to C4 come from the first version of this document. C5 to C8 were added after review. C9 is kept low on purpose.</p>
 <table>

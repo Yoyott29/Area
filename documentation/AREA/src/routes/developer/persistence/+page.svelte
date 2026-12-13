@@ -14,7 +14,7 @@
 <li><strong>service connections</strong> with OAuth2 access and refresh tokens, <strong>encrypted</strong> (SEC-CRYPTO);</li>
 <li><strong>workflows</strong>: an ordered list of nodes, each with its own parameters (a Gmail filter, a Discord channel, a condition…);</li>
 <li><strong>executions</strong> and their steps, so users can see what happened and failed runs can be replayed (ENG-RETRY);</li>
-<li><strong>seen events</strong> per hook, so the same mail or issue never triggers a workflow twice (subject: “Hooks”).</li>
+<li><strong>seen events</strong> per hook, so the same mail or issue never triggers a workflow twice.</li>
 </ul>
 <p>The API, the hook runner and the engine write at the same time. Everything runs in Docker Compose and must survive a restart.</p>
 <h2 id="2-criteria">2. Criteria</h2>
@@ -39,7 +39,7 @@
 <td>C2</td>
 <td>Deduplication</td>
 <td>15 %</td>
-<td>The subject requires that the same occurrence is not treated as new forever.</td>
+<td>The same occurrence must not be treated as new forever.</td>
 </tr>
 <tr>
 <td>C3</td>
@@ -323,7 +323,7 @@ Setup: table <code>seen_events(hook_id, external_id, payload, ...)</code> with <
 <li><strong>Standard SQL.</strong> Everything we use is in the PostgreSQL docs; no proprietary query language.</li>
 <li><strong>Persistence model doc.</strong> A first proposal (tables, diagram, dedup rule, tested SQL) is in <a
   href="/developer/database"
->architecture/database.md</a>; task S9 finalises it as the subject requires.</li>
+>architecture/database.md</a>; task S9 finalises it.</li>
 <li><strong>Operations.</strong> One official Docker image, one volume, one <code>pg_dump</code> command for backups.</li>
 </ul>
 <h2 id="8-ecosystem-health">8. Ecosystem health</h2>

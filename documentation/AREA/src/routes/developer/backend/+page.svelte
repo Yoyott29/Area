@@ -8,7 +8,7 @@
 <h2
   id="1-scope-what-the-server-must-do-in-area"
 >1. Scope: what the server must do in AREA</h2>
-<p>All business logic lives in the server (subject: “Clients & Server”). Concretely it must:</p>
+<p>All business logic lives in the server. Concretely it must:</p>
 <ul>
 <li>serve an <strong>HTTP API described by OpenAPI</strong> (<code>GET /openapi.json</code>; a browsable interface is not served yet), and fail a test when code and description disagree;</li>
 <li>handle <strong>local accounts</strong> (register, confirm, log in) and <strong>OpenID Connect</strong> login;</li>
@@ -89,7 +89,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>How weights were chosen:</strong> the three hard requirements of the subject that are specific to the server (contract, security, background work) get 15 % each, as does handover. Performance gets 5 % because the benchmarks below show every option handles tens of thousands of requests per second, and we need a few per second.</p>
+<p><strong>How weights were chosen:</strong> the three hard requirements that are specific to the server (contract, security, background work) get 15 % each, as does handover. Performance gets 5 % because the benchmarks below show every option handles tens of thousands of requests per second, and we need a few per second.</p>
 <h2 id="3-options-considered">3. Options considered</h2>
 <ul>
 <li><strong>C# / ASP.NET Core 10, minimal APIs.</strong> Microsoft’s open-source web framework. OpenAPI generation, authentication (cookies, JWT, OIDC), rate limiting, data protection and background services are part of the platform. Minimal APIs keep endpoints short, without MVC controllers or server-rendered pages.</li>
@@ -550,7 +550,7 @@ Method: start time = from process launch to first <code>200 OK</code> (polling e
 <td>Start with <code>BackgroundService</code> + PostgreSQL table; add Quartz only if cron-style schedules are needed</td>
 </tr>
 <tr>
-<td>No server-rendered pages allowed (subject discourages full-stack)</td>
+<td>No server-rendered pages allowed (full-stack is discouraged)</td>
 <td>Minimal APIs only, no MVC views or Razor Pages</td>
 </tr>
 </tbody>

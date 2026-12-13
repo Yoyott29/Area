@@ -1,6 +1,6 @@
 # SEC-CRYPTO: OAuth tokens encrypted at rest
 
-Issue #35. Evidence that the provider tokens a user links to AREA are never stored in clear.
+Evidence that the provider tokens a user links to AREA are never stored in clear.
 
 ## What is encrypted
 

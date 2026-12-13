@@ -48,7 +48,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </ol>
 <hr>
 <h2 id="1-vocabulary">1. Vocabulary</h2>
-<p>Words in <strong>bold</strong> are the subject’s own wording. We use them everywhere: code, API, UI, docs.</p>
+<p>Words in <strong>bold</strong> are the vocabulary we adopted. We use them everywhere: code, API, UI, docs.</p>
 <table>
 <thead>
 <tr>
@@ -130,7 +130,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </tr>
 <tr>
 <td><strong>Service connection</strong> (user service token)</td>
-<td>The delegated credentials a user gave us for a service (OAuth2 access + refresh token, or a Discord webhook URL). Encrypted at rest. “Subscribing to a service” in the subject = creating a connection.</td>
+<td>The delegated credentials a user gave us for a service (OAuth2 access + refresh token, or a Discord webhook URL). Encrypted at rest. “Subscribing to a service” = creating a connection.</td>
 <td><code>user_services</code> row</td>
 </tr>
 <tr>
@@ -145,7 +145,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </tr>
 </tbody>
 </table>
-<p>OIDC vs OAuth2 (the subject insists on it): <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>).</p>
+<p>OIDC vs OAuth2: <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>).</p>
 <hr>
 <h2 id="2-how-an-area-works-end-to-end">2. How an AREA works end to end</h2>
 <h3 id="the-mvp-example">The MVP example</h3>
@@ -166,7 +166,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <li><strong>Detect (hook).</strong> A background service, the <code>HookScheduler</code>, wakes up every few seconds and picks the enabled workflows whose <code>next_poll_at</code> is due. For ours it calls GitHub (<code>GET /repos/area-team/area/issues</code>) with the server's GitHub token. Each new issue becomes an <strong>event</strong> with a stable key (<code>issue:&lt;github id&gt;</code>).</li>
 <li><strong>Deduplicate.</strong> In one database transaction the scheduler inserts the event key into <code>seen_events</code> (unique on <code>area_id, event_key</code>) and creates a <code>runs</code> row in status <code>queued</code>. If the key already exists, the insert does nothing and no run is created: <strong>the same issue can never trigger twice</strong>, even after a restart or a crash.</li>
 <li><strong>Execute.</strong> The <code>RunWorker</code> (another background service) claims the queued run and walks the nodes in order: evaluate the condition with the trigger’s data, choose the branch, then for each reaction substitute the <code>&#123;&#123;...&#125;&#125;</code> references and call the connector (<code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code>). Each node is recorded as a <code>run_steps</code> row (input, output, status, attempts). Transient failures are retried with growing delays; a reaction already marked succeeded is never executed again.</li>
-<li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (subject: builder is web only).</li>
+<li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (the builder is web only).</li>
 </ol>
 <h3 id="sequence-diagram">Sequence diagram</h3>
 <pre class="language-mermaid">{@html `<code class="language-mermaid">sequenceDiagram
@@ -560,7 +560,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <h3
   id="the-workflow-format-schemaversion-1"
 >The workflow format (schemaVersion 1)</h3>
-<p>The subject bounds the shape: linear chain, at most one condition, two branches, no nesting, no merge. Instead of a generic graph (<code>nodes</code> + <code>edges</code>) that we would then have to check for cycles, merges and nesting, <strong>the format makes invalid shapes impossible to write</strong>:</p>
+<p>The workflow format is bounded: linear chain, at most one condition, two branches, no nesting, no merge. Instead of a generic graph (<code>nodes</code> + <code>edges</code>) that we would then have to check for cycles, merges and nesting, <strong>the format makes invalid shapes impossible to write</strong>:</p>
 <pre class="language-undefined">{@html `<code class="language-undefined">trigger -&gt; steps[] -&gt; condition? -&gt; then[] | else[]</code>`}</pre>
 <pre class="language-json">{@html `<code class="language-json"><span class="token punctuation">&#123;</span>
   <span class="token property">"schemaVersion"</span><span class="token operator">:</span> <span class="token number">1</span><span class="token punctuation">,</span>
@@ -992,8 +992,8 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <p>Two <code>BackgroundService</code> classes, SQL with <code>SKIP LOCKED</code>, one retry policy class, no broker, no Hangfire/Quartz to learn. Everything is testable with a fake node that fails N times and a real PostgreSQL in Testcontainers.</p>
 <hr>
 <h2 id="8-aboutjson">8. about.json</h2>
-<h3 id="what-the-subject-requires">What the subject requires</h3>
-<p>The current subject does <strong>not</strong> impose a format: <em>“the application server exposes a machine-readable description of the Services, Actions and REActions … enough information for clients to discover their identifiers, descriptions and parameters … The exact schema is part of the group’s modelling work. It must be documented, versionable and consistent with what the clients actually offer.”</em> ENG-EXT adds that a new action/reaction must appear in <code>about.json</code> <em>“without a second hard-coded catalogue nor a change to the payload shape”</em>.</p>
+<h3 id="what-the-subject-requires">What the format must provide</h3>
+<p>No format is imposed: <em>“the application server exposes a machine-readable description of the Services, Actions and REActions … enough information for clients to discover their identifiers, descriptions and parameters … The exact schema is part of the group’s modelling work. It must be documented, versionable and consistent with what the clients actually offer.”</em> ENG-EXT adds that a new action/reaction must appear in <code>about.json</code> <em>“without a second hard-coded catalogue nor a change to the payload shape”</em>.</p>
 <h3 id="our-format">Our format</h3>
 <p>We keep the historical AREA shape (<code>client.host</code>, <code>server.current_time</code>, <code>server.services[].actions[]/reactions[]</code> with <code>name</code> + <code>description</code>, already served by our <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/api/Program.cs"
@@ -1008,7 +1008,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <tbody>
 <tr>
 <td><code>server.about_version</code></td>
-<td>Versionable (subject). Additive changes keep the version; breaking ones bump it.</td>
+<td>Versionable. Additive changes keep the version; breaking ones bump it.</td>
 </tr>
 <tr>
 <td><code>services[].auth</code></td>
@@ -1387,7 +1387,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tbody>
 </table>
 <h3 id="docker-compose-for-the-demo">Docker Compose for the demo</h3>
-<p>The subject no longer imposes container names or ports; we keep the classic convention, first implemented in <a
+<p>No container names or ports are imposed; we keep the classic convention, first implemented in <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/docker-compose.yml"
 ><code>explorations/docker-compose.yml</code></a> (where <code>client_web</code> also served the apk on 8081). The real stack is the root <code>docker-compose.yml</code>:</p>
 <table>
@@ -1433,7 +1433,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <li>Dedup: <code>docker compose restart server</code> -> no duplicate message for already-seen issues.</li>
 <li>(If time) Show the code of one node and its one-line registration: “this is how a connector is added”.</li>
 </ol>
-<p>Fallback: a screen recording of steps 3-7 (the subject asks for it when relying on third parties).</p>
+<p>Fallback: a screen recording of steps 3-7 (the demo relies on third parties).</p>
 <hr>
 <h2 id="12-open-questions">12. Open questions</h2>
 <ol>
