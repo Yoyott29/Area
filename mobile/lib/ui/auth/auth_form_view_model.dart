@@ -19,9 +19,10 @@ abstract class AuthFormViewModel extends ChangeNotifier {
   bool emailInvalid = false;
   bool passwordMissing = false;
 
-  /// First message the server gave for a field (HTTP 400), shown under that field.
-  String? serverEmailError;
-  String? serverPasswordError;
+  /// Code of the first problem the server found in a field (HTTP 400), empty if
+  /// it gave none, null if it accepted the field.
+  String? emailCode;
+  String? passwordCode;
 
   /// Good enough to catch typos; the server stays the judge.
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -32,14 +33,20 @@ abstract class AuthFormViewModel extends ChangeNotifier {
   @protected
   Future<void> perform(String email, String password);
 
+  static String? _firstCode(AuthException e, String field) {
+    final codes = e.fieldCodes[field];
+    if (codes == null) return null;
+    return codes.firstOrNull ?? '';
+  }
+
   Future<void> submit(String email, String password) async {
     if (status == AuthStatus.submitting) return;
     final trimmed = email.trim();
     emailInvalid = !isValidEmail(trimmed);
     passwordMissing = password.isEmpty;
     failure = null;
-    serverEmailError = null;
-    serverPasswordError = null;
+    emailCode = null;
+    passwordCode = null;
     if (emailInvalid || passwordMissing) {
       status = AuthStatus.idle;
       notifyListeners();
@@ -52,8 +59,8 @@ abstract class AuthFormViewModel extends ChangeNotifier {
       status = AuthStatus.success;
     } on AuthException catch (e) {
       failure = e.failure;
-      serverEmailError = e.fieldErrors['email']?.firstOrNull;
-      serverPasswordError = e.fieldErrors['password']?.firstOrNull;
+      emailCode = _firstCode(e, 'email');
+      passwordCode = _firstCode(e, 'password');
       status = AuthStatus.failure;
     } catch (_) {
       failure = AuthFailure.unknown;

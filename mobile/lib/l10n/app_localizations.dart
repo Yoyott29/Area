@@ -433,6 +433,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last run: {status}'**
   String lastRun(String status);
+
+  /// No description provided for @errorPasswordLength.
+  ///
+  /// In en, this message translates to:
+  /// **'The password needs 8 to 128 characters.'**
+  String get errorPasswordLength;
+
+  /// No description provided for @errorValueRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused this value.'**
+  String get errorValueRefused;
 }
 
 class _AppLocalizationsDelegate

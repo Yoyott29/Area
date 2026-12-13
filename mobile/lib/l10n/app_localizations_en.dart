@@ -187,4 +187,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String lastRun(String status) {
     return 'Last run: $status';
   }
+
+  @override
+  String get errorPasswordLength => 'The password needs 8 to 128 characters.';
+
+  @override
+  String get errorValueRefused => 'The server refused this value.';
 }

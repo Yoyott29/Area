@@ -46,13 +46,21 @@ class _AuthFormViewState extends State<AuthFormView> {
   String? _emailError(AppLocalizations l10n, AuthFormViewModel vm) {
     if (vm.emailInvalid) return l10n.errorInvalidEmail;
     if (vm.failure == AuthFailure.emailTaken) return l10n.errorEmailTaken;
-    return vm.serverEmailError;
+    return _refused(l10n, vm.emailCode);
   }
 
   String? _passwordError(AppLocalizations l10n, AuthFormViewModel vm) {
     if (vm.passwordMissing) return l10n.errorPasswordRequired;
-    return vm.serverPasswordError;
+    return _refused(l10n, vm.passwordCode);
   }
+
+  /// The app's own words for a server error code.
+  String? _refused(AppLocalizations l10n, String? code) => switch (code) {
+        null => null,
+        'bad_format' => l10n.errorInvalidEmail,
+        'password_length' => l10n.errorPasswordLength,
+        _ => l10n.errorValueRefused,
+      };
 
   /// Problems that belong to no field. Field problems are shown under their field.
   String? _generalError(AppLocalizations l10n, AuthFormViewModel vm) =>
@@ -62,7 +70,7 @@ class _AuthFormViewState extends State<AuthFormView> {
         AuthFailure.server => l10n.errorServer,
         AuthFailure.unknown => l10n.errorUnknown,
         AuthFailure.validation =>
-          vm.serverEmailError == null && vm.serverPasswordError == null
+          vm.emailCode == null && vm.passwordCode == null
               ? l10n.errorUnknown
               : null,
         _ => null,
