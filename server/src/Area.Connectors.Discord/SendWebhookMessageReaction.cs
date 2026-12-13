@@ -7,7 +7,8 @@ using Area.Abstractions;
 namespace Area.Connectors.Discord;
 
 public sealed record SendWebhookMessageParams(
-    [property: Required, StringLength(2000, MinimumLength = 1), Description("Text of the message, 1 to 2000 characters")] string Content,
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        StringLength(2000, MinimumLength = 1, ErrorMessage = ValidationMessages.Length), Description("Text of the message, 1 to 2000 characters")] string Content,
     [property: Description("Discord webhook to post to, used when the area has no stored connection")] string? WebhookUrl = null);
 
 public sealed record SendWebhookMessageOutput(

@@ -190,6 +190,16 @@
       },
       "HttpValidationProblemDetails": {
         "properties": {
+          "codes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Same keys as errors, same order: the stable code of each message (unknown_node_type, missing_field, out_of_range, ...). Never translated.",
+            "type": "object"
+          },
           "detail": {
             "type": [
               "null",

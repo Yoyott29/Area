@@ -9,9 +9,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Area.Connectors.Ntfy;
 
 public sealed record SendNotificationParams(
-    [property: Required, Description("ntfy topic to publish to: every device subscribed to it gets the notification")] string Topic,
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        Description("ntfy topic to publish to: every device subscribed to it gets the notification")] string Topic,
     [property: Description("Notification title; can use {{ references }}")] string? Title,
-    [property: Required, Description("Notification text; can use {{ references }}")] string Message);
+    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Notification text; can use {{ references }}")] string Message);
 
 public sealed record SendNotificationOutput(
     [property: Description("Id ntfy gave to the notification; empty if ntfy did not return one")] string MessageId);

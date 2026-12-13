@@ -23,6 +23,9 @@ public abstract class ReactionHarness
     protected FakeReaction Calendar { get; } = Echo("calendar.create_event", "title", "event_id");
     protected FakeReaction Broken { get; } = new("drive.broken", _ => throw new PermanentNodeException("no_access", "The token was revoked."));
 
+    /// <summary>More node types for one test, registered next to the fakes above.</summary>
+    protected List<INodeType> ExtraNodes { get; } = [];
+
     /// <summary>The labels of every polled issue; the demos branch on "bug", case-insensitively.</summary>
     protected string[] Labels { get; set; } = ["Bug", "ui"];
 
@@ -36,7 +39,7 @@ public abstract class ReactionHarness
             Keys.Select((key, i) => new TriggerEvent(key, Issue(7 + i))).ToList(), null)));
         Queue.NewKeys = [.. Keys.Take(1)]; // the real queue reports the one event the run acts on
 
-        var registry = new FakeRegistry(trigger, Discord, Gmail, Drive, Calendar, Broken);
+        var registry = new FakeRegistry([trigger, Discord, Gmail, Drive, Calendar, Broken, .. ExtraNodes]);
         var services = new ServiceCollection().AddSingleton<IRunQueue>(Queue).BuildServiceProvider();
         var worker = new RunWorker(
             services.GetRequiredService<IServiceScopeFactory>(),

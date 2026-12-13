@@ -7,8 +7,9 @@ using Area.Abstractions;
 namespace Area.Connectors.Gmail;
 
 public sealed record NewMessageParams(
-    [property: StringLength(1000), Description("Gmail search query, e.g. from:alice@example.com is:unread")] string? Query = null,
-    [property: Range(1, 50), Description("How many of the newest matching messages each poll looks at")] int MaxResults = 10);
+    [property: StringLength(1000, ErrorMessage = ValidationMessages.MaxLength),
+        Description("Gmail search query, e.g. from:alice@example.com is:unread")] string? Query = null,
+    [property: Range(1, 50, ErrorMessage = ValidationMessages.Range), Description("How many of the newest matching messages each poll looks at")] int MaxResults = 10);
 
 public sealed record NewMessageOutput(
     [property: Description("Gmail id of the message")] string MessageId,

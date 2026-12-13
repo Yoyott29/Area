@@ -5,8 +5,9 @@ using Area.Abstractions;
 namespace Area.Core.Tests;
 
 public sealed record EchoParams(
-    [property: Required, StringLength(20), Description("Text to echo")] string Text,
-    [property: RegularExpression("^[a-z]+$")] string? Tag);
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        StringLength(20, ErrorMessage = ValidationMessages.MaxLength), Description("Text to echo")] string Text,
+    [property: RegularExpression("^[a-z]+$", ErrorMessage = "Le champ {0} ne doit contenir que des lettres minuscules.")] string? Tag);
 
 public sealed record EchoOutput(
     [property: Description("The echoed text")] string EchoedText,
@@ -22,7 +23,9 @@ public sealed class EchoReaction(string type = "fake.echo") : Reaction<EchoParam
         Task.FromResult(new EchoOutput(parameters.Text, ["a"]));
 }
 
-public sealed record TickParams([property: Required, Range(1, 60)] int Every);
+public sealed record TickParams(
+    [property: Required(ErrorMessage = ValidationMessages.Required),
+        Range(1, 60, ErrorMessage = ValidationMessages.Range)] int Every);
 
 public sealed record TickOutput(string Title);
 
