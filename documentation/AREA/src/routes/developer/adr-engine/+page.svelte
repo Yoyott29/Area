@@ -29,7 +29,13 @@
 <p>Option 2.</p>
 <ul>
 <li><code>HookScheduler</code> (BackgroundService) reads the areas that are <code>enabled</code> and whose <code>next_poll_at</code> has passed, then for each one opens a transaction, moves <code>next_poll_at</code> forward with a compare-and-set (the update lands only if the row is still enabled and still holds the value that was read), and inserts one <code>runs</code> row keyed on the tick it claimed. It never calls a third-party API: a slow or failing service cannot hold up the areas behind it, and a second replica that read the same row updates nothing. One tick, one run.</li>
-<li>Firing on the first poll, rather than marking the items that already existed as seen, is what is built today, and the timer trigger has no history to suppress. A connector that returns history needs a baseline rule, and that rule belongs to the connector rather than to the loop: it goes with the connectors that read history (F12, F13).</li>
+<li>A connector that returns history seeds its cursor on the first poll and fires for nothing. An issue
+opened, or a mail received, before the workflow asked to be told about new ones is not news to that
+workflow: answering then replies to a request nobody made. <code>github.new_issue</code> and
+<code>gmail.new_message</code> therefore store where the repository or the inbox stands and answer with no
+event, and every item that arrives from then on fires once. The rule belongs to the connector rather than
+to the loop, as decided here, and the timer trigger keeps firing on its first poll: it has no history to
+suppress.</li>
 <li><code>RunWorker</code> (BackgroundService) takes the oldest due run with <code>FOR UPDATE SKIP LOCKED</code>, so a second worker takes the next run instead of waiting behind it, calls <code>PollAsync</code> with the stored cursor under a timeout of its own, and records the result in one transaction: the trigger step, one <code>seen_events</code> row per key written with <code>ON CONFLICT DO NOTHING</code>, the new cursor when the trigger left one, and the run's status. A key an earlier run, another replica or a retry already inserted stays one row and is not reported as new, which is what keeps the same occurrence from firing twice. Retries: 4 attempts, 5 s / 15 s / 45 s with jitter, from configuration; a service that names a longer <code>Retry-After</code> wins. Exhausted and permanent failures go to <code>dead_letter</code>, and a worker that dies before deciding leaves its run queued and untouched, because the transaction never committed. Executing the reaction nodes is the next step, and the keys reported as new are where it takes over.</li>
 <li>Webhooks may be added later for GitHub, feeding the same <code>seen_events</code> -> <code>runs</code> pipeline.</li>
 </ul>

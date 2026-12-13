@@ -67,16 +67,33 @@ public class GmailNewMessageTests
     private static IEnumerable<string> Keys(PollResult result) => result.Events.Select(e => e.Key);
 
     [Fact]
-    public async Task The_first_poll_fires_only_the_newest_message_and_stores_the_cursor()
+    public async Task The_first_poll_stores_the_cursor_and_fires_nothing()
     {
         var mailbox = new Mailbox();
         mailbox.Messages["old"] = 1_764_900_000_000;
         mailbox.Messages["newest"] = 1_764_900_005_000;
         mailbox.Messages["middle"] = 1_764_900_002_000;
 
-        var result = await Poll(mailbox.Gmail, cursor: null);
+        var seeded = await Poll(mailbox.Gmail, cursor: null);
 
-        var fired = Assert.Single(result.Events);
+        // Mail that was already in the inbox when the workflow started is not news to it.
+        Assert.Empty(seeded.Events);
+
+        var cursor = seeded.NextCursor!.Value;
+        Assert.Equal(1_764_900_005_000, cursor.GetProperty("newest_seen_ms").GetInt64());
+        Assert.Equal(["newest"], cursor.GetProperty("seen_ids").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task A_message_that_arrives_afterwards_publishes_its_whole_output()
+    {
+        var mailbox = new Mailbox();
+        mailbox.Messages["old"] = 1_764_900_000_000;
+        var seeded = await Poll(mailbox.Gmail, cursor: null);
+
+        mailbox.Messages["newest"] = 1_764_900_005_000;
+        var fired = Assert.Single((await Poll(mailbox.Gmail, seeded.NextCursor)).Events);
+
         Assert.Equal("newest", fired.Key);
         var output = (NewMessageOutput)fired.Output;
         Assert.Equal("t-newest", output.ThreadId);
@@ -86,10 +103,6 @@ public class GmailNewMessageTests
         Assert.Equal("Snippet of newest", output.Snippet);
         Assert.Equal("2025-12-05T02:00:05.000Z", output.ReceivedAt);
         Assert.Equal(["INBOX", "UNREAD"], output.LabelIds);
-
-        var cursor = result.NextCursor!.Value;
-        Assert.Equal(1_764_900_005_000, cursor.GetProperty("newest_seen_ms").GetInt64());
-        Assert.Equal(["newest"], cursor.GetProperty("seen_ids").EnumerateArray().Select(e => e.GetString()));
     }
 
     [Fact]
@@ -128,11 +141,14 @@ public class GmailNewMessageTests
     public async Task Messages_sharing_the_newest_millisecond_each_fire_once()
     {
         var mailbox = new Mailbox();
+        mailbox.Messages["seed"] = 4_000;
+        var seeded = await Poll(mailbox.Gmail, cursor: null);
+
+        // Same millisecond as each other: the id, not the time, tells them apart.
         mailbox.Messages["x"] = 5_000;
-        var first = await Poll(mailbox.Gmail, cursor: null);
+        var first = await Poll(mailbox.Gmail, seeded.NextCursor);
         Assert.Equal(["x"], Keys(first));
 
-        // Same millisecond as x: the id, not the time, tells it apart.
         mailbox.Messages["y"] = 5_000;
         var second = await Poll(mailbox.Gmail, first.NextCursor);
         Assert.Equal(["y"], Keys(second));
