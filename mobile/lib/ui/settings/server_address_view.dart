@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../widgets/brand.dart';
+import '../widgets/language_switcher.dart';
 import 'server_address_view_model.dart';
 
 class ServerAddressView extends StatefulWidget {
@@ -53,6 +54,8 @@ class _ServerAddressViewState extends State<ServerAddressView> {
             padding: const EdgeInsets.all(16),
             children: [
               const Brand(),
+              const LanguageSwitcher(),
+              const SizedBox(height: 16),
               Text(l10n.serverAddressIntro),
               const SizedBox(height: 16),
               TextField(

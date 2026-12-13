@@ -7,7 +7,17 @@ class SettingsStore extends ChangeNotifier {
 
   static const _serverUrlKey = 'server_url';
 
+  static const _languageKey = 'language';
+
   final SharedPreferences _prefs;
+
+  /// 'fr' or 'en' once chosen in the app; null to follow the phone.
+  String? get language => _prefs.getString(_languageKey);
+
+  Future<void> saveLanguage(String code) async {
+    await _prefs.setString(_languageKey, code);
+    notifyListeners();
+  }
 
   String? get serverUrl => _prefs.getString(_serverUrlKey);
 

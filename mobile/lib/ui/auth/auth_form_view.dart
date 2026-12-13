@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../widgets/brand.dart';
+import '../widgets/language_switcher.dart';
 import 'auth_form_view_model.dart';
 
 /// The e-mail + password form used by both the login and the register screens.
@@ -93,6 +94,8 @@ class _AuthFormViewState extends State<AuthFormView> {
               padding: const EdgeInsets.all(16),
               children: [
                 const Brand(),
+                const LanguageSwitcher(),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _email,
                   enabled: !submitting,

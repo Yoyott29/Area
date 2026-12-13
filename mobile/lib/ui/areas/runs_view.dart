@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/areas/area_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../widgets/language_switcher.dart';
 import '../widgets/status.dart';
 import 'load_body.dart';
 import 'runs_view_model.dart';
@@ -53,6 +54,8 @@ class _RunsViewState extends State<RunsView> {
         builder: (context, _) => LoadBody<Run>(
           viewModel: vm,
           children: (runs) => [
+            const LanguageSwitcher(),
+            const SizedBox(height: 12),
             _CheckNow(vm),
             if (runs.isEmpty) Text(l10n.runsEmpty),
             for (final run in runs) _RunCard(run),

@@ -196,4 +196,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepTimer => 'Timer';
+
+  @override
+  String get languageLabel => 'Language';
 }

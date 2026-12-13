@@ -100,6 +100,17 @@ ThemeData buildAreaTheme() {
         textStyle: buttonText,
       ),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: AreaColors.raised,
+        foregroundColor: AreaColors.text,
+        selectedBackgroundColor: AreaColors.accent,
+        selectedForegroundColor: AreaColors.background,
+        side: const BorderSide(color: AreaColors.outline),
+        shape: buttonShape,
+        textStyle: buttonText,
+      ),
+    ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: AreaColors.raised,
       contentTextStyle: TextStyle(color: AreaColors.heading),

@@ -172,6 +172,16 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the language changes without leaving the executions screen',
+      (tester) async {
+    final h = await openRuns(tester);
+    await tester.tap(find.text('FR'));
+    await tester.pumpAndSettle();
+    expect(h.settings.language, 'fr');
+    expect(find.text('Vérifier maintenant'), findsOneWidget);
+    expect(find.text('Urgent issues'), findsOneWidget);
+  });
+
   testWidgets('the list shows the last run', (tester) async {
     await _open(tester, areas: [
       const AreaSummary(
