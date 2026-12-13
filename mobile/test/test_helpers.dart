@@ -1,5 +1,6 @@
 import 'package:area_mobile/app.dart';
 import 'package:area_mobile/data/api/server_probe.dart';
+import 'package:area_mobile/data/areas/area_repository.dart';
 import 'package:area_mobile/data/auth/auth_repository.dart';
 import 'package:area_mobile/data/storage/session_store.dart';
 import 'package:area_mobile/data/storage/settings_store.dart';
@@ -44,6 +45,33 @@ class FakeAuth implements AuthRepository {
   }
 }
 
+class FakeAreas implements AreaRepository {
+  List<AreaSummary> areas = [];
+  List<Run> runList = [];
+  AreaException? listError;
+  AreaException? toggleError;
+  final calls = <String>[];
+
+  @override
+  Future<List<AreaSummary>> list() async {
+    calls.add('list');
+    if (listError != null) throw listError!;
+    return areas;
+  }
+
+  @override
+  Future<void> setEnabled(String areaId, bool enabled) async {
+    calls.add('setEnabled $areaId $enabled');
+    if (toggleError != null) throw toggleError!;
+  }
+
+  @override
+  Future<List<Run>> runs(String areaId) async {
+    calls.add('runs $areaId');
+    return runList;
+  }
+}
+
 class Harness {
   Harness(this.settings, this.session, this.storage, this.auth, this.probe);
 
@@ -52,12 +80,14 @@ class Harness {
   final MemorySessionStorage storage;
   final FakeAuth auth;
   final FakeProbe probe;
+  final areas = FakeAreas();
 
   Widget get app => AreaApp(
         settings: settings,
         session: session,
         probe: probe,
         auth: auth,
+        areas: areas,
       );
 }
 

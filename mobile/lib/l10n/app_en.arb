@@ -19,7 +19,6 @@
       }
     }
   },
-  "homeComingSoon": "You are logged in. The automations list comes next.",
   "changeServer": "Change server",
   "loginTitle": "Log in",
   "loginButton": "Log in",
@@ -38,5 +37,44 @@
   "errorInvalidCredentials": "Wrong email or password.",
   "errorEmailTaken": "An account already exists with this email.",
   "errorServer": "The server had a problem. Try again in a moment.",
-  "errorUnknown": "Something went wrong. Try again."
+  "errorUnknown": "Something went wrong. Try again.",
+  "retry": "Retry",
+  "refresh": "Refresh",
+  "areasEmpty": "No automation yet. Create one on the web client.",
+  "areaOn": "On",
+  "areaOff": "Off",
+  "toggleArea": "Enable {name}",
+  "toggleFailed": "\"{name}\" could not be changed.",
+  "runsEmpty": "No execution yet.",
+  "runsHiddenChecks": "{count, plural, =1{1 check with no new event is hidden.} other{{count} checks with no new event are hidden.}}",
+  "statusSucceeded": "Succeeded",
+  "statusFailed": "Failed",
+  "statusQueued": "Queued",
+  "statusRunning": "Running",
+  "statusRetry": "Waiting to retry",
+  "stepNewIssue": "GitHub: new issue",
+  "stepCondition": "Condition",
+  "stepDiscord": "Discord message",
+  "stepNtfy": "ntfy notification",
+  "@toggleArea": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@toggleFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@runsHiddenChecks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

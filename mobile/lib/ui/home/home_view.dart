@@ -1,16 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/areas/area_repository.dart';
 import '../../data/storage/session_store.dart';
 import '../../data/storage/settings_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../areas/areas_view_model.dart';
+import '../areas/load_body.dart';
 
-/// Placeholder: replaced by the automations list (M4).
-class HomeView extends StatelessWidget {
-  const HomeView({super.key, required this.settings, required this.session});
+/// The user's automations: switch them on or off, open their executions.
+class HomeView extends StatefulWidget {
+  const HomeView({
+    super.key,
+    required this.settings,
+    required this.session,
+    required this.viewModel,
+  });
 
   final SettingsStore settings;
   final SessionStore session;
+  final AreasViewModel viewModel;
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  /// Kept here: the router may rebuild this screen with a new view model.
+  late final AreasViewModel vm = widget.viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    vm.load();
+  }
+
+  @override
+  void dispose() {
+    vm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle(AreaSummary area, bool enabled) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = AppLocalizations.of(context).toggleFailed(area.name);
+    if (!await vm.setEnabled(area, enabled)) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,25 +57,62 @@ class HomeView extends StatelessWidget {
         title: Text(l10n.homeTitle),
         actions: [
           IconButton(
+            tooltip: l10n.refresh,
+            icon: const Icon(Icons.refresh),
+            onPressed: vm.load,
+          ),
+          IconButton(
             tooltip: l10n.logout,
             icon: const Icon(Icons.logout),
             // The router sends the user back to the login screen.
-            onPressed: session.clear,
+            onPressed: widget.session.clear,
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(l10n.homeConnectedTo(settings.serverUrl ?? '')),
-          const SizedBox(height: 8),
-          Text(l10n.homeComingSoon),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => context.go('/server'),
-            child: Text(l10n.changeServer),
-          ),
-        ],
+      body: ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) => LoadBody<AreaSummary>(
+          viewModel: vm,
+          children: (areas) => [
+            if (areas.isEmpty) Text(l10n.areasEmpty),
+            for (final area in areas)
+              Card(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListTile(
+                        title: Text(area.name),
+                        subtitle:
+                            Text(area.enabled ? l10n.areaOn : l10n.areaOff),
+                        onTap: () => context.push(Uri(
+                          path: '/areas/${area.id}',
+                          queryParameters: {'name': area.name},
+                        ).toString()),
+                      ),
+                    ),
+                    Semantics(
+                      container: true,
+                      label: l10n.toggleArea(area.name),
+                      child: Switch(
+                        value: area.enabled,
+                        onChanged: vm.saving.contains(area.id)
+                            ? null
+                            : (value) => _toggle(area, value),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(l10n.homeConnectedTo(widget.settings.serverUrl ?? '')),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => context.go('/server'),
+              child: Text(l10n.changeServer),
+            ),
+          ],
+        ),
       ),
     );
   }

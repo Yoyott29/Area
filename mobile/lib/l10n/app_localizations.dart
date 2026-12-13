@@ -170,12 +170,6 @@ abstract class AppLocalizations {
   /// **'Connected to {url}'**
   String homeConnectedTo(String url);
 
-  /// No description provided for @homeComingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'You are logged in. The automations list comes next.'**
-  String get homeComingSoon;
-
   /// No description provided for @changeServer.
   ///
   /// In en, this message translates to:
@@ -289,6 +283,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get errorUnknown;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
+
+  /// No description provided for @areasEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No automation yet. Create one on the web client.'**
+  String get areasEmpty;
+
+  /// No description provided for @areaOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get areaOn;
+
+  /// No description provided for @areaOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get areaOff;
+
+  /// No description provided for @toggleArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable {name}'**
+  String toggleArea(String name);
+
+  /// No description provided for @toggleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" could not be changed.'**
+  String toggleFailed(String name);
+
+  /// No description provided for @runsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No execution yet.'**
+  String get runsEmpty;
+
+  /// No description provided for @runsHiddenChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 check with no new event is hidden.} other{{count} checks with no new event are hidden.}}'**
+  String runsHiddenChecks(int count);
+
+  /// No description provided for @statusSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get statusSucceeded;
+
+  /// No description provided for @statusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get statusFailed;
+
+  /// No description provided for @statusQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get statusQueued;
+
+  /// No description provided for @statusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get statusRunning;
+
+  /// No description provided for @statusRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to retry'**
+  String get statusRetry;
+
+  /// No description provided for @stepNewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub: new issue'**
+  String get stepNewIssue;
+
+  /// No description provided for @stepCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'Condition'**
+  String get stepCondition;
+
+  /// No description provided for @stepDiscord.
+  ///
+  /// In en, this message translates to:
+  /// **'Discord message'**
+  String get stepDiscord;
+
+  /// No description provided for @stepNtfy.
+  ///
+  /// In en, this message translates to:
+  /// **'ntfy notification'**
+  String get stepNtfy;
 }
 
 class _AppLocalizationsDelegate

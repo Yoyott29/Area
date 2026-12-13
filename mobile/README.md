@@ -5,7 +5,7 @@ Choice and comparison: [mobile page of the documentation](../documentation/AREA/
 
 ## Status
 
-Server address screen (checks `GET /about.json`, saves the address) and account screens: register and log in with email and password (`POST /auth/register`, `POST /auth/login`). The token is stored in the Android Keystore (`flutter_secure_storage`); an expired or rejected (401) token logs the user out, as does changing the server. The automations list and executions come next.
+Server address screen (checks `GET /about.json`, saves the address) and account screens: register and log in with email and password (`POST /auth/register`, `POST /auth/login`). The token is stored in the Android Keystore (`flutter_secure_storage`); an expired or rejected (401) token logs the user out, as does changing the server. Once logged in, the app lists the automations (`GET /areas`), switches them on or off (`PATCH /areas/{id}`) and shows their executions and steps (`GET /areas/{id}/runs`); checks that found nothing new are hidden. Automations are created on the web client.
 
 ## Setup
 
@@ -54,7 +54,7 @@ The `.apk` is signed with the debug key, which is enough for a school project. A
 lib/
   main.dart, app.dart, router.dart
   ui/      one folder per screen: view (widgets) + view model (state and logic)
-  data/    api/ (HTTP client, adds the bearer token), auth/ (register and login calls) and storage/ (server address, session token)
+  data/    api/ (HTTP client, adds the bearer token), auth/ (register and login calls), areas/ (automations and runs) and storage/ (server address, session token)
   l10n/    app_en.arb, app_fr.arb (texts); app_localizations*.dart are generated
 test/      widget and unit tests, including accessibility guideline checks
 ```
