@@ -93,7 +93,7 @@ database rather than from your code:
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Engine` | The run worker, the scheduler and the reaction pipeline: `HookScheduler`, `RunWorker`, `RunQueue`, `RetryPolicy` |
 | `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
-| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` |
+| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` (trigger), `github.comment_issue` (reaction) |
 | `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message` |
 | `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |

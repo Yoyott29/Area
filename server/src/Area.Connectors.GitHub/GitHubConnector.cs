@@ -19,6 +19,7 @@ public static class GitHubConnector
         services.AddHttpClient(HttpClientName);
         services.AddService(new ServiceInfo("github", "GitHub", AuthKind.OAuth2));
         services.AddNode<NewIssueTrigger>();
+        services.AddNode<CommentIssueReaction>();
         return services;
     }
 }

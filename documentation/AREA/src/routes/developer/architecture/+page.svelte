@@ -1336,7 +1336,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td>Actions / reactions</td>
-<td><code>timer.every_x_minutes</code>, <code>github.new_issue</code> / <code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code> (A + R = 4), plus the control node <code>core.condition</code></td>
+<td><code>timer.every_x_minutes</code>, <code>github.new_issue</code> / <code>discord.send_webhook_message</code>, <code>github.comment_issue</code>, <code>ntfy.send_notification</code> (A + R = 5), plus the control node <code>core.condition</code></td>
 <td>A = 7, R = 5 (A + R = 12)</td>
 </tr>
 <tr>
