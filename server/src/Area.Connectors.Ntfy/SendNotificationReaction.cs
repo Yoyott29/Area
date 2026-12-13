@@ -10,12 +10,12 @@ namespace Area.Connectors.Ntfy;
 
 public sealed record SendNotificationParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
-        Description("ntfy topic to publish to: every device subscribed to it gets the notification")] string Topic,
-    [property: Description("Notification title; can use {{ references }}")] string? Title,
-    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Notification text; can use {{ references }}")] string Message);
+        Description("Sujet ntfy sur lequel publier : tous les appareils abonnés reçoivent la notification")] string Topic,
+    [property: Description("Titre de la notification ; accepte les {{ references }}")] string? Title,
+    [property: Required(ErrorMessage = ValidationMessages.Required), Description("Texte de la notification ; accepte les {{ references }}")] string Message);
 
 public sealed record SendNotificationOutput(
-    [property: Description("Id ntfy gave to the notification; empty if ntfy did not return one")] string MessageId);
+    [property: Description("Identifiant donné par ntfy à la notification ; vide si ntfy n'en a pas renvoyé")] string MessageId);
 
 public sealed class SendNotificationReaction([FromKeyedServices(NtfyConnector.HttpClientKey)] HttpClient http)
     : Reaction<SendNotificationParams, SendNotificationOutput>
@@ -28,7 +28,7 @@ public sealed class SendNotificationReaction([FromKeyedServices(NtfyConnector.Ht
 
     public override string Type => "ntfy.send_notification";
 
-    public override string Description => "Sends a push notification to every device subscribed to an ntfy topic.";
+    public override string Description => "Envoie une notification push à tous les appareils abonnés à un sujet ntfy.";
 
     protected override async Task<SendNotificationOutput> ExecuteAsync(
         SendNotificationParams parameters, ReactionContext ctx, CancellationToken ct)

@@ -8,11 +8,11 @@ namespace Area.Connectors.Discord;
 
 public sealed record SendWebhookMessageParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
-        StringLength(2000, MinimumLength = 1, ErrorMessage = ValidationMessages.Length), Description("Text of the message, 1 to 2000 characters")] string Content,
-    [property: Description("Discord webhook to post to, used when the area has no stored connection")] string? WebhookUrl = null);
+        StringLength(2000, MinimumLength = 1, ErrorMessage = ValidationMessages.Length), Description("Texte du message, de 1 à 2000 caractères")] string Content,
+    [property: Description("Webhook Discord vers lequel publier, utilisé quand l'automatisation n'a pas de connexion enregistrée")] string? WebhookUrl = null);
 
 public sealed record SendWebhookMessageOutput(
-    [property: Description("Text that was sent")] string Content);
+    [property: Description("Texte qui a été envoyé")] string Content);
 
 /// <summary>Posts a message to a Discord channel through the user's webhook.</summary>
 public sealed class SendWebhookMessageReaction(IHttpClientFactory httpClients)
@@ -20,7 +20,7 @@ public sealed class SendWebhookMessageReaction(IHttpClientFactory httpClients)
 {
     public override string Type => "discord.send_webhook_message";
 
-    public override string Description => "Sends a message to a Discord channel through a webhook.";
+    public override string Description => "Envoie un message dans un canal Discord par un webhook.";
 
     protected override async Task<SendWebhookMessageOutput> ExecuteAsync(
         SendWebhookMessageParams parameters, ReactionContext ctx, CancellationToken ct)

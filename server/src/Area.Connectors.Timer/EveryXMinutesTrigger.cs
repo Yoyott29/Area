@@ -7,16 +7,16 @@ namespace Area.Connectors.Timer;
 
 public sealed record EveryXMinutesParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
-        Range(1, 1440, ErrorMessage = ValidationMessages.Range), Description("Interval in minutes")] int Minutes);
+        Range(1, 1440, ErrorMessage = ValidationMessages.Range), Description("Intervalle en minutes")] int Minutes);
 
 public sealed record EveryXMinutesOutput(
-    [property: Description("ISO 8601 time of the tick")] string FiredAt);
+    [property: Description("Heure du déclenchement, au format ISO 8601")] string FiredAt);
 
 public sealed class EveryXMinutesTrigger(TimeProvider clock) : Trigger<EveryXMinutesParams, EveryXMinutesOutput>
 {
     public override string Type => "timer.every_x_minutes";
 
-    public override string Description => "Fires every X minutes.";
+    public override string Description => "Se déclenche toutes les X minutes.";
 
     protected override Task<PollResult> PollAsync(EveryXMinutesParams parameters, TriggerContext ctx, CancellationToken ct)
     {

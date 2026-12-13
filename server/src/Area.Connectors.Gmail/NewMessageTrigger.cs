@@ -8,18 +8,18 @@ namespace Area.Connectors.Gmail;
 
 public sealed record NewMessageParams(
     [property: StringLength(1000, ErrorMessage = ValidationMessages.MaxLength),
-        Description("Gmail search query, e.g. from:alice@example.com is:unread")] string? Query = null,
-    [property: Range(1, 50, ErrorMessage = ValidationMessages.Range), Description("How many of the newest matching messages each poll looks at")] int MaxResults = 10);
+        Description("Recherche Gmail, par exemple from:alice@example.com is:unread")] string? Query = null,
+    [property: Range(1, 50, ErrorMessage = ValidationMessages.Range), Description("Nombre de messages récents correspondants examinés à chaque vérification")] int MaxResults = 10);
 
 public sealed record NewMessageOutput(
-    [property: Description("Gmail id of the message")] string MessageId,
-    [property: Description("Gmail id of the conversation the message belongs to")] string ThreadId,
-    [property: Description("From header of the message")] string From,
-    [property: Description("To header of the message")] string To,
-    [property: Description("Subject of the message")] string Subject,
-    [property: Description("Short plain-text extract of the body")] string Snippet,
-    [property: Description("ISO 8601 UTC time Gmail received the message")] string ReceivedAt,
-    [property: Description("Gmail labels of the message, e.g. INBOX, UNREAD")] IReadOnlyList<string> LabelIds);
+    [property: Description("Identifiant Gmail du message")] string MessageId,
+    [property: Description("Identifiant Gmail de la conversation du message")] string ThreadId,
+    [property: Description("En-tête From du message (expéditeur)")] string From,
+    [property: Description("En-tête To du message (destinataire)")] string To,
+    [property: Description("Objet du message")] string Subject,
+    [property: Description("Court extrait du corps du message, en texte brut")] string Snippet,
+    [property: Description("Heure de réception du message par Gmail, en UTC, au format ISO 8601")] string ReceivedAt,
+    [property: Description("Libellés Gmail du message, par exemple INBOX, UNREAD")] IReadOnlyList<string> LabelIds);
 
 /// <summary>
 /// What the trigger remembers between polls. Gmail ids are opaque and do not sort, so the cursor is
@@ -35,7 +35,7 @@ public sealed class NewMessageTrigger(IHttpClientFactory httpFactory, GmailOptio
 
     public override string Type => "gmail.new_message";
 
-    public override string Description => "Fires when a new message arrives in the mailbox, optionally filtered by a Gmail search.";
+    public override string Description => "Se déclenche quand un nouveau message arrive dans la boîte, filtré au besoin par une recherche Gmail.";
 
     public override TimeSpan DefaultPollInterval => TimeSpan.FromMinutes(1);
 

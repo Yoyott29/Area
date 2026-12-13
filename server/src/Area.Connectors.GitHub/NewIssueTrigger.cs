@@ -11,17 +11,17 @@ namespace Area.Connectors.GitHub;
 public sealed record NewIssueParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
         RegularExpression(GitHubNames.OwnerPattern, ErrorMessage = GitHubNames.OwnerMessage),
-        Description("Owner of the repository (user or organisation)")] string Owner,
+        Description("Propriétaire du dépôt (utilisateur ou organisation)")] string Owner,
     [property: Required(ErrorMessage = ValidationMessages.Required),
         RegularExpression(GitHubNames.RepoPattern, ErrorMessage = GitHubNames.RepoMessage),
-        Description("Name of the repository")] string Repo);
+        Description("Nom du dépôt")] string Repo);
 
 public sealed record NewIssueOutput(
-    [property: Description("Issue number in the repository")] int Number,
-    [property: Description("Title of the issue")] string Title,
-    [property: Description("Web address of the issue")] string Url,
-    [property: Description("Login of the user who opened the issue")] string Author,
-    [property: Description("Names of the labels on the issue")] IReadOnlyList<string> Labels);
+    [property: Description("Numéro de l'issue dans le dépôt")] int Number,
+    [property: Description("Titre de l'issue")] string Title,
+    [property: Description("Adresse web de l'issue")] string Url,
+    [property: Description("Identifiant de l'utilisateur qui a ouvert l'issue")] string Author,
+    [property: Description("Noms des étiquettes de l'issue")] IReadOnlyList<string> Labels);
 
 /// <summary>
 /// Fires once for each issue opened in a repository. The first poll only records where the repository
@@ -32,7 +32,7 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
 {
     public override string Type => "github.new_issue";
 
-    public override string Description => "Fires when an issue is opened in a repository.";
+    public override string Description => "Se déclenche quand une issue est ouverte dans un dépôt.";
 
     public override TimeSpan DefaultPollInterval => TimeSpan.FromMinutes(1);
 
