@@ -152,3 +152,26 @@ jobs:
       - name: Build
         if: hashFiles('src/web-client/package.json') != ''
         run: cd src/web-client && npm run build
+
+  # Same Flutter version as mobile/Dockerfile: bump both together.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ghcr.io/cirruslabs/flutter:3.44.0
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test

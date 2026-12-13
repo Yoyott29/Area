@@ -48,6 +48,19 @@ docker compose --profile mobile up --build
 
 The `.apk` is signed with the debug key, which is enough for a school project. Add `--build-arg TARGET_PLATFORM=android-arm64` to `docker compose build` for a phone-only file (about 16 MB instead of 51 MB).
 
+## Signing key
+
+Android only updates an app when the new `.apk` is signed with the same key. Without your own key, local and Docker builds use different debug keys and you have to uninstall first. To sign both with one key, create it once (never commit it, both files are git-ignored):
+
+```
+cd mobile/android
+PASS=$(openssl rand -hex 16)
+keytool -genkeypair -keystore area-release.jks -alias area -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=AREA"
+printf 'storeFile=area-release.jks\nstorePassword=%s\nkeyAlias=area\nkeyPassword=%s\n' "$PASS" "$PASS" > key.properties
+```
+
+Keep a copy of both files: a lost key means uninstalling the app once. The `docker compose` build picks them up from `mobile/android/`.
+
 ## Layout
 
 ```
