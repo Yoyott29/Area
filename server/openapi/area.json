@@ -642,6 +642,31 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Une automatisation avec son dernier run, une sans",
+                    "value": [
+                      {
+                        "enabled": true,
+                        "id": "0b7f1c52-6a1e-4a4f-9d0e-3f4c2a9b8e10",
+                        "lastRunAt": "2026-12-13T09:10:00+00:00",
+                        "lastRunStatus": "succeeded",
+                        "name": "Notification toutes les 5 minutes",
+                        "triggerType": "timer.every_x_minutes",
+                        "updatedAt": "2026-12-13T08:00:00+00:00"
+                      },
+                      {
+                        "enabled": true,
+                        "id": "c4a9e3d2-18b7-4f60-b5a1-92d7e6f03b18",
+                        "lastRunAt": null,
+                        "lastRunStatus": null,
+                        "name": "Prévenir quand alice ouvre une issue",
+                        "triggerType": "github.new_issue",
+                        "updatedAt": "2026-12-12T17:42:00+00:00"
+                      }
+                    ]
+                  }
+                },
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/AreaSummary"
@@ -671,6 +696,82 @@
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Un déclencheur timer et une réaction ntfy",
+                  "value": {
+                    "definition": {
+                      "schemaVersion": 1,
+                      "steps": [
+                        {
+                          "id": "notify",
+                          "params": {
+                            "message": "Il est {{ trigger.fired_at }}",
+                            "title": "Tick",
+                            "topic": "area-demo"
+                          },
+                          "type": "ntfy.send_notification"
+                        }
+                      ],
+                      "trigger": {
+                        "id": "trigger",
+                        "params": {
+                          "minutes": 5
+                        },
+                        "type": "timer.every_x_minutes"
+                      }
+                    },
+                    "name": "Notification toutes les 5 minutes"
+                  }
+                },
+                "example2": {
+                  "summary": "Avec une condition, then et else",
+                  "value": {
+                    "definition": {
+                      "condition": {
+                        "id": "is_alice",
+                        "params": {
+                          "left": "{{ trigger.author }}",
+                          "operator": "equals",
+                          "right": "alice"
+                        },
+                        "type": "core.condition"
+                      },
+                      "else": [
+                        {
+                          "id": "notify_other",
+                          "params": {
+                            "message": "Nouvelle issue : {{ trigger.title }}",
+                            "topic": "area-demo"
+                          },
+                          "type": "ntfy.send_notification"
+                        }
+                      ],
+                      "schemaVersion": 1,
+                      "steps": [],
+                      "then": [
+                        {
+                          "id": "notify_alice",
+                          "params": {
+                            "message": "Alice a ouvert {{ trigger.title }}",
+                            "topic": "area-demo"
+                          },
+                          "type": "ntfy.send_notification"
+                        }
+                      ],
+                      "trigger": {
+                        "id": "trigger",
+                        "params": {
+                          "owner": "area-team",
+                          "repo": "area"
+                        },
+                        "type": "github.new_issue"
+                      }
+                    },
+                    "name": "Prévenir quand alice ouvre une issue"
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/CreateAreaRequest"
               }
@@ -682,6 +783,41 @@
           "201": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "L'automatisation créée",
+                    "value": {
+                      "createdAt": "2026-12-13T08:00:00+00:00",
+                      "definition": {
+                        "schemaVersion": 1,
+                        "steps": [
+                          {
+                            "id": "notify",
+                            "params": {
+                              "message": "Il est {{ trigger.fired_at }}",
+                              "title": "Tick",
+                              "topic": "area-demo"
+                            },
+                            "type": "ntfy.send_notification"
+                          }
+                        ],
+                        "trigger": {
+                          "id": "trigger",
+                          "params": {
+                            "minutes": 5
+                          },
+                          "type": "timer.every_x_minutes"
+                        }
+                      },
+                      "enabled": true,
+                      "id": "0b7f1c52-6a1e-4a4f-9d0e-3f4c2a9b8e10",
+                      "lastRunAt": null,
+                      "lastRunStatus": null,
+                      "name": "Notification toutes les 5 minutes",
+                      "updatedAt": "2026-12-13T08:00:00+00:00"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/AreaResponse"
                 }
@@ -692,6 +828,32 @@
           "400": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "example1": {
+                    "summary": "errors et codes, clé par clé",
+                    "value": {
+                      "codes": {
+                        "definition.trigger.type": [
+                          "unknown_node_type"
+                        ],
+                        "name": [
+                          "name_length"
+                        ]
+                      },
+                      "errors": {
+                        "definition.trigger.type": [
+                          "Le type de nœud 'gmail.archive' n'existe pas : choisissez un type publié dans about.json."
+                        ],
+                        "name": [
+                          "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."
+                        ]
+                      },
+                      "status": 400,
+                      "title": "Requête invalide",
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -806,6 +968,14 @@
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Désactiver",
+                  "value": {
+                    "enabled": false
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/UpdateAreaRequest"
               }
@@ -817,6 +987,41 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "L'automatisation désactivée",
+                    "value": {
+                      "createdAt": "2026-12-13T08:00:00+00:00",
+                      "definition": {
+                        "schemaVersion": 1,
+                        "steps": [
+                          {
+                            "id": "notify",
+                            "params": {
+                              "message": "Il est {{ trigger.fired_at }}",
+                              "title": "Tick",
+                              "topic": "area-demo"
+                            },
+                            "type": "ntfy.send_notification"
+                          }
+                        ],
+                        "trigger": {
+                          "id": "trigger",
+                          "params": {
+                            "minutes": 5
+                          },
+                          "type": "timer.every_x_minutes"
+                        }
+                      },
+                      "enabled": false,
+                      "id": "0b7f1c52-6a1e-4a4f-9d0e-3f4c2a9b8e10",
+                      "lastRunAt": "2026-12-13T09:10:00+00:00",
+                      "lastRunStatus": "succeeded",
+                      "name": "Notification toutes les 5 minutes",
+                      "updatedAt": "2026-12-13T09:15:00+00:00"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/AreaResponse"
                 }
@@ -869,6 +1074,65 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Un run en échec, un run réussi",
+                    "value": [
+                      {
+                        "createdAt": "2026-12-13T09:10:00+00:00",
+                        "eventKey": "1781341800",
+                        "finishedAt": "2026-12-13T09:10:01+00:00",
+                        "id": "5c1d8e47-92b3-4d6a-8f1e-7a2b9c3d4e50",
+                        "nextAttemptAt": null,
+                        "status": "failed",
+                        "steps": [
+                          {
+                            "attempts": 1,
+                            "errorCode": null,
+                            "errorMessage": null,
+                            "nodeId": "trigger",
+                            "nodeType": "timer.every_x_minutes",
+                            "status": "succeeded"
+                          },
+                          {
+                            "attempts": 1,
+                            "errorCode": "notification_rejected",
+                            "errorMessage": "ntfy refused the notification (403).",
+                            "nodeId": "notify",
+                            "nodeType": "ntfy.send_notification",
+                            "status": "failed"
+                          }
+                        ]
+                      },
+                      {
+                        "createdAt": "2026-12-13T09:05:00+00:00",
+                        "eventKey": "1781341500",
+                        "finishedAt": "2026-12-13T09:05:01+00:00",
+                        "id": "e8f0a1b2-47c3-4d95-8a6e-0b1c2d3e4f56",
+                        "nextAttemptAt": null,
+                        "status": "succeeded",
+                        "steps": [
+                          {
+                            "attempts": 1,
+                            "errorCode": null,
+                            "errorMessage": null,
+                            "nodeId": "trigger",
+                            "nodeType": "timer.every_x_minutes",
+                            "status": "succeeded"
+                          },
+                          {
+                            "attempts": 1,
+                            "errorCode": null,
+                            "errorMessage": null,
+                            "nodeId": "notify",
+                            "nodeType": "ntfy.send_notification",
+                            "status": "succeeded"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/RunResponse"
@@ -882,6 +1146,26 @@
           "400": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "example1": {
+                    "summary": "limit n'est pas un entier",
+                    "value": {
+                      "codes": {
+                        "limit": [
+                          "invalid_limit"
+                        ]
+                      },
+                      "errors": {
+                        "limit": [
+                          "Le paramètre limit doit être un nombre entier, entre 1 et 50."
+                        ]
+                      },
+                      "status": 400,
+                      "title": "Requête invalide",
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -954,6 +1238,15 @@
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Les mêmes identifiants que register",
+                  "value": {
+                    "email": "alice@example.com",
+                    "password": "correct-horse-battery"
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
               }
@@ -965,6 +1258,15 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Le jeton à envoyer en Authorization: Bearer",
+                    "value": {
+                      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3ZTJhNGI5MC0uLi4ifQ.c2lnbmF0dXJl",
+                      "expiresAt": "2026-12-13T10:30:00+00:00"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/TokenResponse"
                 }
@@ -988,6 +1290,15 @@
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Un compte",
+                  "value": {
+                    "email": "alice@example.com",
+                    "password": "correct-horse-battery"
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/RegisterRequest"
               }
@@ -999,6 +1310,16 @@
           "201": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Le compte créé",
+                    "value": {
+                      "email": "alice@example.com",
+                      "id": "7e2a4b90-3c1d-4f58-a6b7-1d9e0c8f2a34",
+                      "locale": "fr"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
                 }
@@ -1009,6 +1330,32 @@
           "400": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Email et mot de passe refusés",
+                    "value": {
+                      "codes": {
+                        "email": [
+                          "bad_format"
+                        ],
+                        "password": [
+                          "password_length"
+                        ]
+                      },
+                      "errors": {
+                        "email": [
+                          "Saisissez une adresse e-mail, par exemple alice@example.com."
+                        ],
+                        "password": [
+                          "Le mot de passe doit contenir entre 8 et 128 caractères."
+                        ]
+                      },
+                      "status": 400,
+                      "title": "Requête invalide",
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }

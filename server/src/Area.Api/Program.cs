@@ -15,7 +15,7 @@ using Area.Infrastructure.OAuth;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi(options => options.AddHealthDocument().AddBearerDocument().AddValidationCodesDocument());
+builder.Services.AddOpenApi(options => options.AddHealthDocument().AddBearerDocument().AddValidationCodesDocument().AddExamplesDocument());
 // A body the binder cannot parse throws, so UseValidationProblems can answer it with the usual 400.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddAreaHealth();
