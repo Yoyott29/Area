@@ -58,6 +58,29 @@ test('places reactions in the true branch when a condition is enabled', () => {
 	assert.deepEqual(definition.else, []);
 });
 
+test('places conditional false-branch reactions in else with unique node ids', () => {
+	const definition = createWorkflowDefinition({
+		trigger,
+		triggerParams: { minutes: 5 },
+		includeCondition: true,
+		conditionLeft: '{{trigger.fired_at}}',
+		conditionOperator: 'contains',
+		conditionRight: 'T',
+		reactions,
+		elseReactions: [{ type: 'ntfy.send_notification', params: { message: 'No match' } }]
+	});
+
+	assert.equal(definition.then[0].id, 'reaction_1');
+	assert.deepEqual(definition.else, [
+		{
+			id: 'else_reaction_1',
+			type: 'ntfy.send_notification',
+			params: { message: 'No match' }
+		}
+	]);
+	assert.notEqual(definition.then[0].id, definition.else[0].id);
+});
+
 test('validates required fields and node schema constraints', () => {
 	const node = {
 		params: {

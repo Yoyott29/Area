@@ -26,13 +26,15 @@ export function createWorkflowDefinition({
 	conditionLeft,
 	conditionOperator,
 	conditionRight,
-	reactions
+	reactions,
+	elseReactions = []
 }) {
-	const reactionNodes = reactions.map(({ type, params }, index) => ({
-		id: `reaction_${index + 1}`,
+	const createReactionNodes = (nodes, prefix) =>
+		nodes.map(({ type, params }, index) => ({
+			id: `${prefix}_${index + 1}`,
 		type,
 		params
-	}));
+		}));
 	const definition = {
 		schemaVersion: 1,
 		trigger: {
@@ -55,10 +57,10 @@ export function createWorkflowDefinition({
 					: { right: conditionRight })
 			}
 		};
-		definition.then = reactionNodes;
-		definition.else = [];
+		definition.then = createReactionNodes(reactions, 'reaction');
+		definition.else = createReactionNodes(elseReactions, 'else_reaction');
 	} else {
-		definition.steps = reactionNodes;
+		definition.steps = createReactionNodes(reactions, 'reaction');
 	}
 
 	return definition;

@@ -2,7 +2,7 @@
 
 Build and save a GitHub automation in the browser, trigger it with a new urgent issue, then inspect its execution. About 5 minutes once everything is installed.
 
-> **Same backend, different builder capabilities:** web and Android automations are executed by the same server. The Android app does not create workflows; its demo workflow is created by `python3 src/mobile/create_demo_workflow.py`. The current web builder puts every reaction in the condition's `Then` branch, so this browser-created automation sends both Discord and ntfy only when the issue title contains `urgent`. That is a limitation of the web builder, not different execution behaviour between the clients.
+> **Same backend, different builder capabilities:** web and Android automations are executed by the same server. The Android app does not create workflows; its demo workflow is created by `python3 src/mobile/create_demo_workflow.py`. The web builder supports both `Then` and `Else` branches. In this demo, Discord and ntfy reactions are in `Then`, so they run only when the issue title contains `urgent`; `Else` is left empty.
 
 ## Before the demo
 
@@ -73,4 +73,4 @@ The run history loads on demand. Choose **Refresh history** after the poll if th
 | A Discord or ntfy message is missing | Open the run history and inspect the failed step and its error |
 | The stack has an error | Run `docker compose logs server --tail 40` |
 
-After the demo, pause the automation so it does not continue sending notifications.
+After the demo, pause the automation so it does not continue sending notifications, or delete it from **My automations** if you no longer need it. Deletion also removes its run history.
