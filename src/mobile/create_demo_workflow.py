@@ -5,7 +5,7 @@
 GitHub new issue -> Discord; if the title contains "urgent": Discord + ntfy.
 Secrets are asked at run time and never written to disk.
 
-Usage: python3 mobile/create_demo_workflow.py [server]   (default http://localhost:8080)
+Usage: python3 src/mobile/create_demo_workflow.py [server]   (default http://localhost:8080)
 """
 import getpass
 import json

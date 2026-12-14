@@ -7,7 +7,7 @@ plugins {
 }
 
 // Release signing key, never committed: android/key.properties and the keystore it
-// points to (see mobile/README.md). Without it the build falls back to the debug key,
+// points to (see src/mobile/README.md). Without it the build falls back to the debug key,
 // which differs from one machine or Docker image to the next.
 val keyPropertiesFile = rootProject.file("key.properties")
 val keyProperties = Properties()

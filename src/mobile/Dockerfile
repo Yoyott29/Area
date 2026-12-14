@@ -1,9 +1,9 @@
-# Image of the Android client (mobile/), built by docker-compose.yml (service client_mobile,
+# Image of the Android client (src/mobile/), built by docker-compose.yml (service client_mobile,
 # profile "mobile"). Stage 1 builds the release .apk with a pinned Flutter; stage 2 is a small
 # web server that serves it, so a phone on the same network downloads it with its browser.
 #
 # The Flutter version is pinned on purpose: the image tag "stable" moves, and a newer Flutter
-# can break the build. Bump it deliberately, together with the version in mobile/README.md.
+# can break the build. Bump it deliberately, together with the version in src/mobile/README.md.
 ARG FLUTTER_VERSION=3.44.0
 
 FROM ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION} AS build

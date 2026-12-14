@@ -35,8 +35,7 @@ services:
 
   server:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ./src/server
     restart: unless-stopped
     environment:
       # Assembled from the same three variables as db: one secret serves both.
@@ -95,14 +94,14 @@ services:
       retries: 3
       start_period: 10s
 
-  # Android client: builds the release .apk of ./mobile with a pinned Flutter (see
-  # mobile/Dockerfile) and serves it, so a phone on the same network can download and install
+  # Android client: builds the release .apk of ./src/mobile with a pinned Flutter (see
+  # src/mobile/Dockerfile) and serves it, so a phone on the same network can download and install
   # it. It does not run the app, so it does not depend on the server. Only started with
   # "--profile mobile". The server address is typed in the app, not baked into the image.
   client_mobile:
     profiles: ["mobile"]
     build:
-      context: ./mobile
+      context: ./src/mobile
     restart: unless-stopped
     ports:
       - "${APK_PORT:-8082}:80"

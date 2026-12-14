@@ -5,18 +5,18 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Area.Api.Tests;
 
-// server/openapi/area.json is the contract the web and mobile clients are written against. These
+// src/server/openapi/area.json is the contract the web and mobile clients are written against. These
 // tests fail when the code produces another document, so a route change cannot reach a client
 // without the file changing in the same pull request.
 public class OpenApiContractTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    private const string Contract = "server/openapi/area.json";
+    private const string Contract = "src/server/openapi/area.json";
 
     // Set to 1 to rewrite the committed file from the running app instead of comparing with it.
     private const string UpdateVariable = "AREA_UPDATE_OPENAPI";
 
     private const string Regenerate =
-        UpdateVariable + "=1 dotnet test server/tests/Area.Api.Tests --filter FullyQualifiedName~OpenApiContractTests";
+        UpdateVariable + "=1 dotnet test src/server/tests/Area.Api.Tests --filter FullyQualifiedName~OpenApiContractTests";
 
     // One serializer for both sides: indented, "\n" only, and no < escapes so a diff stays readable.
     private static readonly JsonSerializerOptions Format = new()
@@ -144,7 +144,7 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     private static string Missing() =>
         $"{Contract} does not exist: the OpenAPI contract has never been committed. Generate it with: {Regenerate}";
 
-    // server/openapi/area.json, found from the test binaries so it works from any working directory.
+    // src/server/openapi/area.json, found from the test binaries so it works from any working directory.
     private static string CommittedPath()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
