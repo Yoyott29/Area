@@ -19,6 +19,8 @@ The header shows sign-in and registration links while signed out. Once signed in
 
 The `/automations` page lists the signed-in user's automations, lets them enable or pause each one, and loads the 20 most recent runs on demand. Run status reflects failed steps even if the API's overall run status says `succeeded`.
 
+The login and register pages also offer the identity providers the API lists at `GET /auth/oidc/providers` ("Continue with Google", once Google is configured on the API). The provider sends the browser back to `/login/callback`, which trades the one-time code for the access token and only accepts a code that carries the state this tab started with.
+
 The `/services` page loads authentication requirements from `/about.json` and starts OAuth through `GET /connections/{serviceId}/start`. The current API cannot list existing connections, confirm their status, disconnect them, or redirect the callback back to the client, so the page reports those limitations instead of assuming a connection succeeded.
 
 For a guided end-to-end browser demo, see [DEMO.md](./DEMO.md).
@@ -33,7 +35,7 @@ npm run build
 
 ## Structure
 
-- `src/routes/` contains SvelteKit routes (`/builder`, `/automations`, `/services`, login/register) and the global stylesheet.
+- `src/routes/` contains SvelteKit routes (`/builder`, `/automations`, `/services`, login/register, `/login/callback`) and the global stylesheet.
 - `src/lib/components/` contains shared UI components: the app header, language switcher, action button, and feature card.
 - `messages/fr.json` and `messages/en.json` contain the French and English translations.
 - `project.inlang/settings.json` configures Paraglide, which generates message functions in `src/lib/paraglide/`.
