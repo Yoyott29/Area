@@ -1,7 +1,9 @@
 import { PUBLIC_API_URL } from '$app/env/public';
+import { writable } from 'svelte/store';
 import { readResponseBody } from './response-body.js';
 
 let accessToken = null;
+export const isAuthenticated = writable(false);
 
 export class AuthNetworkError extends Error {
 	constructor(cause) {
@@ -56,7 +58,7 @@ function postAuth(path, email, password) {
 export async function loginWithPassword(email, password) {
 	const result = await postAuth('/auth/login', email, password);
 	if (!result.response.ok) {
-		if (result.response.status === 401) accessToken = null;
+		if (result.response.status === 401) clearAccessToken();
 		return result;
 	}
 
@@ -68,6 +70,7 @@ export async function loginWithPassword(email, password) {
 
 	const user = await getCurrentUser();
 	if (!user.response.ok) return user;
+	isAuthenticated.set(true);
 	return { ...result, user: user.data };
 }
 
@@ -83,7 +86,7 @@ export async function getCurrentUser() {
 	const result = await request('/me', {
 		headers: { Authorization: `Bearer ${accessToken}` }
 	});
-	if (!result.response.ok && result.response.status === 401) accessToken = null;
+	if (!result.response.ok && result.response.status === 401) clearAccessToken();
 	return result;
 }
 
@@ -93,4 +96,5 @@ export function getAccessToken() {
 
 export function clearAccessToken() {
 	accessToken = null;
+	isAuthenticated.set(false);
 }

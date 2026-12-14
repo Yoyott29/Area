@@ -1,16 +1,27 @@
 <script>
+	import { goto } from '$app/navigation';
 	import { m } from '#lib/paraglide/messages.js';
+	import { clearAccessToken, isAuthenticated } from '#lib/api/auth.js';
 	import LanguageSwitcher from './LanguageSwitcher.svelte';
+
+	function signOut() {
+		clearAccessToken();
+		goto('/');
+	}
 </script>
 
 <header class="app-header">
 	<a class="brand" href="/" aria-label={m.home_link_label()}>AREA</a>
 	<div class="header-actions">
 		<nav aria-label={m.primary_navigation_label()}>
-			<a href="/builder">{m.builder_link()}</a>
-			<a href="/automations">{m.automations_link()}</a>
-			<a href="/login">{m.login_link()}</a>
-			<a href="/register">{m.register_link()}</a>
+			{#if $isAuthenticated}
+				<a href="/builder">{m.builder_link()}</a>
+				<a href="/automations">{m.automations_link()}</a>
+				<button class="nav-button" type="button" onclick={signOut}>{m.logout_link()}</button>
+			{:else}
+				<a href="/login">{m.login_link()}</a>
+				<a href="/register">{m.register_link()}</a>
+			{/if}
 		</nav>
 		<LanguageSwitcher />
 	</div>
@@ -43,17 +54,28 @@
 		gap: 1rem;
 	}
 
-	nav a {
+	nav a,
+	nav button {
 		color: #d8e4de;
 		font-weight: 600;
 		text-decoration: none;
 	}
 
-	nav a:hover {
+	nav button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	nav a:hover,
+	nav button:hover {
 		color: #ffb17e;
 	}
 
-	nav a:focus-visible {
+	nav a:focus-visible,
+	nav button:focus-visible {
 		outline: 3px solid #ff8a3d;
 		outline-offset: 3px;
 	}
@@ -80,7 +102,8 @@
 			width: 100%;
 		}
 
-		nav a {
+		nav a,
+		nav button {
 			font-size: 0.9rem;
 		}
 	}

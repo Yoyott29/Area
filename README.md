@@ -74,6 +74,8 @@ curl localhost:8080/about.json   # the services, actions and reactions
 | <http://localhost:8080/health> | State of the server and its dependencies (`503` when one is down) |
 | <http://localhost:8082/client.apk> | Android app (with `--profile mobile`) |
 
+For the guided browser walkthrough, see [src/web-client/DEMO.md](src/web-client/DEMO.md).
+
 ### 6. Install the Android app
 
 1. Phone and computer on the **same network**. Some networks and phone hotspots block traffic between devices; the phone's own hotspot works.

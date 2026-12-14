@@ -16,6 +16,7 @@
 	"primary_navigation_label": "Navigation principale",
 	"builder_link": "Créer une automatisation",
 	"automations_link": "Mes automatisations",
+	"logout_link": "Se déconnecter",
 	"builder_eyebrow": "Créateur d’automatisation",
 	"builder_title": "Créer une automatisation",
 	"builder_description": "Choisissez un déclencheur, ajoutez éventuellement une condition, puis configurez les réactions à exécuter.",

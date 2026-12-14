@@ -16,6 +16,7 @@
 	"primary_navigation_label": "Main navigation",
 	"builder_link": "Build an automation",
 	"automations_link": "My automations",
+	"logout_link": "Sign out",
 	"builder_eyebrow": "Automation builder",
 	"builder_title": "Build an automation",
 	"builder_description": "Choose a trigger, optionally add a condition, then configure the reactions AREA should run.",

@@ -1,4 +1,5 @@
 <script>
+	import { goto } from '$app/navigation';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		AuthConfigurationError,
@@ -44,9 +45,11 @@
 				return;
 			}
 
-			successMessage = isRegister
-				? m.auth_register_accepted()
-				: m.auth_login_accepted({ email: result.user.email });
+			if (isRegister) {
+				successMessage = m.auth_register_accepted();
+			} else {
+				await goto('/');
+			}
 		} catch (error) {
 			if (error instanceof AuthNetworkError) {
 				console.error('Authentication request failed', error);
