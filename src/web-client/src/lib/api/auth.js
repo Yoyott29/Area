@@ -83,7 +83,7 @@ async function acceptToken(result) {
 	return { ...result, user: user.data };
 }
 
-/** The identity providers the API offers for sign-in (for example "demo", "google"). */
+/** The identity providers the API offers for sign-in (for example "google"). */
 export async function listLoginProviders() {
 	const result = await request('/auth/oidc/providers', {});
 	if (!result.response.ok || !Array.isArray(result.data?.providers)) return [];
