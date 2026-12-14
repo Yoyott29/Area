@@ -1,0 +1,207 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for French (`fr`).
+class AppLocalizationsFr extends AppLocalizations {
+  AppLocalizationsFr([String locale = 'fr']) : super(locale);
+
+  @override
+  String get appTitle => 'AREA';
+
+  @override
+  String get serverAddressTitle => 'Adresse du serveur';
+
+  @override
+  String get serverAddressIntro =>
+      'Saisissez l\'adresse de votre serveur AREA.';
+
+  @override
+  String get serverAddressLabel => 'Adresse du serveur';
+
+  @override
+  String get serverAddressHint => 'http://192.168.1.10:8080';
+
+  @override
+  String get connect => 'Se connecter';
+
+  @override
+  String get checking => 'Vérification du serveur...';
+
+  @override
+  String get errorInvalidUrl =>
+      'Saisissez une adresse valide commençant par http:// ou https://';
+
+  @override
+  String get errorUnreachable =>
+      'Le serveur est injoignable. Vérifiez l\'adresse et votre réseau.';
+
+  @override
+  String get errorNotAreaServer =>
+      'Cette adresse ne ressemble pas à un serveur AREA.';
+
+  @override
+  String get homeTitle => 'Automatisations';
+
+  @override
+  String homeConnectedTo(String url) {
+    return 'Connecté à $url';
+  }
+
+  @override
+  String get changeServer => 'Changer de serveur';
+
+  @override
+  String get loginTitle => 'Connexion';
+
+  @override
+  String get loginButton => 'Se connecter';
+
+  @override
+  String get registerTitle => 'Créer un compte';
+
+  @override
+  String get registerButton => 'Créer le compte';
+
+  @override
+  String get goToRegister => 'Créer un compte';
+
+  @override
+  String get goToLogin => 'J\'ai déjà un compte';
+
+  @override
+  String get emailLabel => 'E-mail';
+
+  @override
+  String get passwordLabel => 'Mot de passe';
+
+  @override
+  String get showPassword => 'Afficher le mot de passe';
+
+  @override
+  String get hidePassword => 'Masquer le mot de passe';
+
+  @override
+  String get pleaseWait => 'Veuillez patienter...';
+
+  @override
+  String get logout => 'Se déconnecter';
+
+  @override
+  String get errorInvalidEmail => 'Saisissez une adresse e-mail valide.';
+
+  @override
+  String get errorPasswordRequired => 'Saisissez votre mot de passe.';
+
+  @override
+  String get errorInvalidCredentials => 'E-mail ou mot de passe incorrect.';
+
+  @override
+  String get errorEmailTaken => 'Un compte existe déjà avec cet e-mail.';
+
+  @override
+  String get errorServer =>
+      'Le serveur a rencontré un problème. Réessayez dans un instant.';
+
+  @override
+  String get errorUnknown => 'Une erreur est survenue. Réessayez.';
+
+  @override
+  String get retry => 'Réessayer';
+
+  @override
+  String get refresh => 'Actualiser';
+
+  @override
+  String get areasEmpty =>
+      'Aucune automatisation. Créez-en une sur le client web.';
+
+  @override
+  String get areaOn => 'Activée';
+
+  @override
+  String get areaOff => 'Désactivée';
+
+  @override
+  String toggleArea(String name) {
+    return 'Activer $name';
+  }
+
+  @override
+  String toggleFailed(String name) {
+    return 'Impossible de modifier « $name ».';
+  }
+
+  @override
+  String get runsEmpty => 'Aucune exécution pour le moment.';
+
+  @override
+  String get statusSucceeded => 'Réussie';
+
+  @override
+  String get statusFailed => 'Échec';
+
+  @override
+  String get statusQueued => 'En attente';
+
+  @override
+  String get statusRunning => 'En cours';
+
+  @override
+  String get statusRetry => 'Nouvel essai prévu';
+
+  @override
+  String get stepNewIssue => 'GitHub : nouvelle issue';
+
+  @override
+  String get stepCondition => 'Condition';
+
+  @override
+  String get stepDiscord => 'Message Discord';
+
+  @override
+  String get stepNtfy => 'Notification ntfy';
+
+  @override
+  String get checkNow => 'Vérifier maintenant';
+
+  @override
+  String get checkingNow => 'Recherche de nouveaux événements...';
+
+  @override
+  String get checkDone => 'Terminé : l’automatisation a été exécutée.';
+
+  @override
+  String get checkNothingNew => 'Aucun nouvel événement.';
+
+  @override
+  String get checkFailed =>
+      'L’automatisation a échoué. Ouvrez l’exécution ci-dessous.';
+
+  @override
+  String get checkStillRunning =>
+      'Toujours en cours. Actualisez dans un instant.';
+
+  @override
+  String get noNewEvent => 'Aucun nouvel événement';
+
+  @override
+  String lastRun(String status) {
+    return 'Dernière exécution : $status';
+  }
+
+  @override
+  String get errorPasswordLength =>
+      'Le mot de passe doit contenir entre 8 et 128 caractères.';
+
+  @override
+  String get errorValueRefused => 'Le serveur a refusé cette valeur.';
+
+  @override
+  String get stepTimer => 'Minuterie';
+
+  @override
+  String get languageLabel => 'Langue';
+}

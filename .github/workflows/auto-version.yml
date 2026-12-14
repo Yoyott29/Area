@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   release:
+    # Only on the working repository, not a second time on the organisation mirror
+    if: github.repository != 'EpitechPGE3-2026/G-YEP-500-LIL-5-1-area-13'
     runs-on: ubuntu-latest
 
     steps:

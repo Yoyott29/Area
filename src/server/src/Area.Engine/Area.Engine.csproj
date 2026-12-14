@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- BackgroundService and options binding ship with the ASP.NET Core shared framework the server already runs on. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- Area.Infrastructure takes EF Core from NuGet; without this the shared framework's older copy wins (CS1705). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Core\Area.Core.csproj" />
+    <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Abstractions\Area.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

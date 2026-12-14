@@ -1,0 +1,179 @@
+name: CI
+
+# No repository guard here, unlike mirror-repo.yml: CI is read-only and useful on
+# the organisation mirror too, so it runs wherever a pull request is opened.
+on:
+  pull_request:
+    branches: [main, dev]
+  # dev and main also receive direct pushes, and those used to be never built at all
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only PR runs are superseded: a push to main or dev must finish, it is the state
+# a release is cut from
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Same check as "dotnet format" in HOWTOCONTRIBUTE.md, but it fails instead of rewriting files
+      - name: Check formatting
+        run: dotnet format src/server/Area.sln --verify-no-changes
+
+      # -warnaserror: the contributor guide says warnings must not be merged
+      - name: Build
+        run: dotnet build src/server/Area.sln -c Release -warnaserror
+
+      # The image restores project by project, so a project missing from that list builds here and
+      # only fails later, at "docker compose up", with NETSDK1004. This says so where it is cheap.
+      # The paths in src/server/Dockerfile are relative to src/server, its build context.
+      - name: The image definition lists every project
+        working-directory: src/server
+        run: |
+          missing=0
+          for project in src/*/*.csproj; do
+            grep -q "^COPY $project " Dockerfile || { echo "src/server/Dockerfile does not restore $project"; missing=1; }
+          done
+          exit $missing
+
+      # The clients are written against src/server/openapi/area.json, so a route that changes without
+      # that file changing must fail here, by name. The full test step below runs the same two tests;
+      # this one exists so the break is not buried in the whole suite's log. The OpenApi packages are
+      # floating (10.0.*), so a red step after a patch bump is expected: regenerate and commit the
+      # file, the command is in the failure message. --no-build reuses the Release build above.
+      - name: OpenAPI contract is up to date
+        run: dotnet test src/server/Area.sln -c Release --no-build --filter "FullyQualifiedName~OpenApiContractTests" --logger "console;verbosity=normal"
+
+      # The logger prints the test count in the log, so a silent zero-test run is visible
+      - name: Test
+        run: dotnet test src/server/Area.sln -c Release --no-build --logger "console;verbosity=normal"
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: documentation/AREA
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: documentation/AREA/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # --if-present: the docs site has no lint or check script yet, so a missing
+      # script is skipped instead of failing the job. They start running once added.
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Type check
+        run: npm run check --if-present
+
+      - name: Build
+        run: npm run build
+
+      # Says out loud which of the guide's checks actually ran, so a green job is never silent
+      - name: "Report the scripts this site has"
+        run: |
+          node -e 'const s = require("./package.json").scripts; console.log("::notice::docs site scripts: " + Object.keys(s).join(", "))'
+
+  # The client lives at src/web-client, on its own branch for now. hashFiles only works on a step,
+  # so the steps stay skipped until the client lands on the branch being built, then they run by
+  # themselves without anyone editing this file.
+  web:
+    # No working-directory default here: the client is not on every branch this runs on, and a
+    # missing directory makes every step of the job fail on its implicit "cd". The steps that need
+    # it say "cd src/web-client" themselves, and each one is skipped while the client is absent.
+    #
+    # The path used to be web/, and nothing has ever created web/. Measured on run 12 of the CI
+    # workflow: the job was green, and the only steps that ran were the checkout and the notice
+    # below, the six steps that check anything were skipped. A green job that checks nothing is the
+    # one failure mode CI has to avoid, so the path is now where the client actually is.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Without this the job would look green while every step below was skipped
+      - name: Say when the client is absent
+        if: hashFiles('src/web-client/package.json') == ''
+        run: echo "::notice::src/web-client/package.json is absent, this job checks nothing until the client lands"
+
+      # The client commits a lock file, so the npm cache can be keyed on it
+      - uses: actions/setup-node@v4
+        if: hashFiles('src/web-client/package.json') != ''
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: src/web-client/package-lock.json
+
+      # npm ci rather than npm install: the lock file is committed, and ci refuses to quietly
+      # resolve something different when package.json and the lock file stop agreeing
+      - name: Install dependencies
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm ci
+
+      - name: Audit dependencies
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm audit --audit-level=high
+
+      # --if-present only on the two scripts the client does not have yet (lint, test), so a
+      # missing one is not an error. check and build exist today, so they stay required: if the
+      # owner renames one, this job should say so instead of going quiet.
+      - name: Lint
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run lint --if-present
+
+      - name: Type check
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run check
+
+      - name: Test
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm test --if-present
+
+      - name: Build
+        if: hashFiles('src/web-client/package.json') != ''
+        run: cd src/web-client && npm run build
+
+  # Same Flutter version as src/mobile/Dockerfile: bump both together.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ghcr.io/cirruslabs/flutter:3.44.0
+    defaults:
+      run:
+        working-directory: src/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test

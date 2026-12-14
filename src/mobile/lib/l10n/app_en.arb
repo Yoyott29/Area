@@ -1,0 +1,91 @@
+{
+  "@@locale": "en",
+  "appTitle": "AREA",
+  "serverAddressTitle": "Server address",
+  "serverAddressIntro": "Enter the address of your AREA server.",
+  "serverAddressLabel": "Server address",
+  "serverAddressHint": "http://192.168.1.10:8080",
+  "connect": "Connect",
+  "checking": "Checking the server...",
+  "errorInvalidUrl": "Enter a valid address starting with http:// or https://",
+  "errorUnreachable": "The server cannot be reached. Check the address and your network.",
+  "errorNotAreaServer": "This address does not look like an AREA server.",
+  "homeTitle": "Automations",
+  "homeConnectedTo": "Connected to {url}",
+  "@homeConnectedTo": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "changeServer": "Change server",
+  "loginTitle": "Log in",
+  "loginButton": "Log in",
+  "registerTitle": "Create an account",
+  "registerButton": "Create account",
+  "goToRegister": "Create an account",
+  "goToLogin": "I already have an account",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "pleaseWait": "Please wait...",
+  "logout": "Log out",
+  "errorInvalidEmail": "Enter a valid email address.",
+  "errorPasswordRequired": "Enter your password.",
+  "errorInvalidCredentials": "Wrong email or password.",
+  "errorEmailTaken": "An account already exists with this email.",
+  "errorServer": "The server had a problem. Try again in a moment.",
+  "errorUnknown": "Something went wrong. Try again.",
+  "retry": "Retry",
+  "refresh": "Refresh",
+  "areasEmpty": "No automation yet. Create one on the web client.",
+  "areaOn": "On",
+  "areaOff": "Off",
+  "toggleArea": "Enable {name}",
+  "toggleFailed": "\"{name}\" could not be changed.",
+  "runsEmpty": "No execution yet.",
+  "statusSucceeded": "Succeeded",
+  "statusFailed": "Failed",
+  "statusQueued": "Queued",
+  "statusRunning": "Running",
+  "statusRetry": "Waiting to retry",
+  "stepNewIssue": "GitHub: new issue",
+  "stepCondition": "Condition",
+  "stepDiscord": "Discord message",
+  "stepNtfy": "ntfy notification",
+  "@toggleArea": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@toggleFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "checkNow": "Check now",
+  "checkingNow": "Checking for new events...",
+  "checkDone": "Done: the automation ran.",
+  "checkNothingNew": "No new event found.",
+  "checkFailed": "The automation ran and failed. Open the execution below.",
+  "checkStillRunning": "Still running. Refresh in a moment.",
+  "noNewEvent": "No new event",
+  "lastRun": "Last run: {status}",
+  "@lastRun": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPasswordLength": "The password needs 8 to 128 characters.",
+  "errorValueRefused": "The server refused this value.",
+  "stepTimer": "Timer",
+  "languageLabel": "Language"
+}

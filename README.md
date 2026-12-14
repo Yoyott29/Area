@@ -1,50 +1,185 @@
 # AREA
 
-Application qui relie des services : quand une **action** se produit dans un service (ex. nouvelle issue GitHub), AREA déclenche une **réaction** dans un autre (ex. message Discord), même quand personne n'est connecté.
+AREA connects services: when an **action** happens in one service (for example a new GitHub issue), AREA runs **reactions** in other services (for example a Discord message and a phone notification), even when nobody is logged in.
 
-Projet Epitech. **État : exploration terminée, démarrage du MVP.**
+Epitech project, team of four. **Status: MVP.** The API (accounts, automations, run history), the engine (scheduler, condition, reactions, retries), the web client and the Android app exist; OAuth2 service connections are in progress. The catalogue has 5 services: Timer, GitHub, Discord, ntfy and Gmail.
+
+- [Run AREA on a clean machine](#run-area-on-a-clean-machine)
+- [Repository layout](#repository-layout)
 
 ## Stack
 
-| Couche | Choix | Pourquoi (détail dans [docs/choix-techniques.md](docs/choix-techniques.md)) |
+| Layer | Choice | Why (details in [technical choices](documentation/AREA/src/routes/developer/technical-choices/+page.svelte)) |
 | --- | --- | --- |
-| Serveur | ASP.NET Core 10 (C#) | Sécurité et tâches de fond intégrées, déjà pratiqué dans l'équipe |
-| Base de données | PostgreSQL | Contraintes d'unicité (anti-doublon), `jsonb`, déjà connu de tous |
-| Web | Svelte 5 + Vite | Warnings d'accessibilité à la compilation, code proche du HTML |
-| Mobile | Flutter (Android) | Une seule base de code, plus simple pour une équipe qui n'a jamais fait de mobile |
-| Lancement | Docker Compose | Un seul `docker compose up` pour tout lancer |
+| Server | ASP.NET Core 10 (C#) | Built-in security and background jobs, already known by the team |
+| Database | PostgreSQL 19 | Unique constraints against duplicate runs, `jsonb` for workflows |
+| Web client | SvelteKit + Svelte 5 + JavaScript + Paraglide | Shared components, French and English interface |
+| Mobile client | Flutter (Android `.apk`) | One codebase, simplest path for a team new to mobile |
+| Launch | Docker Compose | One command starts everything |
 
-## Démo (soutenance)
+## Run AREA on a clean machine
+
+Everything runs in Docker: you do **not** need .NET, Node.js, Flutter or PostgreSQL on your machine. You need Git, Docker with Docker Compose, and a few small command-line tools. Pick the instructions for your system below, then continue with step 2.
+
+**Machine:** about **10 GB of free disk space** (the Android build image alone takes several GB), 8 GB of RAM or more for the Android build, and an internet connection for the first build. Ports **8080** (API), **8081** (web client) and **8082** (Android app download) must be free.
+
+### 1. Install the prerequisites
+
+#### Ubuntu or Debian
 
 ```bash
-cd explorations
+# Small tools: Git, curl, OpenSSL, Python 3 (used by the mobile demo script)
+sudo apt update
+sudo apt install -y git curl openssl python3 ca-certificates
+
+# Docker Engine, the Compose plugin and Buildx, with Docker's official install script
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+
+# Start Docker now and at every boot, and use it without sudo
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+Log out and log back in (or run `newgrp docker`) so that the new group applies, then go to [Check the installation](#check-the-installation).
+
+The script installs from Docker's own repository. To do it by hand instead, follow <https://docs.docker.com/engine/install/ubuntu/> or <https://docs.docker.com/engine/install/debian/>.
+
+#### Fedora
+
+```bash
+sudo dnf install -y git curl openssl python3
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+Log out and log back in, then [check the installation](#check-the-installation). Manual steps: <https://docs.docker.com/engine/install/fedora/>.
+
+#### Arch Linux
+
+```bash
+sudo pacman -S --needed git curl openssl python docker docker-compose docker-buildx
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+Log out and log back in, then [check the installation](#check-the-installation).
+
+#### Windows 10 or 11
+
+AREA runs in Linux containers, so Windows uses WSL 2 (a Linux system inside Windows) and Docker Desktop.
+
+1. Open **PowerShell as administrator** and install WSL 2 with Ubuntu, then restart the computer:
+
+   ```powershell
+   wsl --install
+   ```
+
+   After the restart, the Ubuntu window opens: choose a Linux user name and password.
+2. Install **Docker Desktop**: <https://docs.docker.com/desktop/setup/install/windows-install/>. Keep "Use WSL 2 instead of Hyper-V" checked. Start Docker Desktop, then in **Settings → Resources → WSL integration**, turn on **Ubuntu** and click **Apply & restart**.
+3. Open the **Ubuntu** terminal (Start menu) and install the small tools in it:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y git curl openssl python3
+   ```
+
+Run **every command of this README in the Ubuntu terminal**, and keep the repository in the Linux home folder (`~`), not under `/mnt/c/`: builds are much faster there. Docker Desktop must be running whenever you use AREA.
+
+#### macOS
+
+1. Install the Apple command-line tools, which include Git and Python 3 (curl and OpenSSL are already there):
+
+   ```bash
+   xcode-select --install
+   ```
+
+2. Install **Docker Desktop** for your chip (Apple silicon or Intel): <https://docs.docker.com/desktop/setup/install/mac-install/>, then start it from Applications. Docker Desktop must be running whenever you use AREA.
+
+#### Check the installation
+
+```bash
+git --version
+docker --version
+docker compose version     # must print v2.x
+docker run --rm hello-world
+```
+
+`hello-world` prints "Hello from Docker!". If it says `permission denied ... docker.sock`, you did not log out and back in after `usermod` (Linux), or Docker Desktop is not started (Windows, macOS).
+
+If the Android build later stops with an out-of-memory error on Docker Desktop, give it more memory in **Settings → Resources**.
+
+### 2. Get the code
+
+The repository is public, so no GitHub account is needed:
+
+```bash
+git clone https://github.com/Yoyott29/Area.git
+cd Area
+```
+
+### 3. Create your `.env`
+
+```bash
 cp .env.example .env
-docker compose up --build                     # db + serveur (8080) + client web (8081)
-docker compose --profile mobile up --build    # + build de l'APK → http://localhost:8081/client.apk
 ```
 
-Détail et script de démo : [explorations/README.md](explorations/README.md). Sans Docker : `bash start.sh`.
+The values shipped in `.env.example` work as they are on your own machine; its comments explain each variable. Before a demo, fill in `GITHUB_TOKEN` with a token created at <https://github.com/settings/personal-access-tokens/new> (public repositories, read-only, no permission): without it GitHub allows only 60 requests per hour for the whole stack.
 
-## Dépôt
+`.env` is ignored by Git: never commit it.
 
-```
-docs/
-  choix-techniques.md        résumé des choix techniques + accessibilité
-  tech/                      comparaison détaillée par couche (critères, benchmarks, libs, équipe)
-  architecture/area.md       fonctionnement des AREA, architecture, format JSON
-  architecture/database.md   schéma de la base (proposition) + SQL testé
-  architecture/decision-records/   décisions d'architecture (01, 02, 03)
-  additional-features.md     features additionnelles choisies
-  planning/roadmap.md        rôles, services, tâches, planning
-  planning/sprints/          sprints d'une semaine (tâches à cocher, réunion le vendredi)
-  maquette.pdf               maquette
-explorations/                démo server + web + db + mobile (Docker Compose)
-explorations/area-format/    exemples JSON : workflow, JSON Schema, about.json
-explorations/db/schema.sql   schéma SQL proposé (testé sur Postgres 17)
-explorations/benchmarks/     scripts des benchmarks cités dans docs/tech
-HOWTOCONTRIBUTE.md           commits, branches, PR, workflow
+### 4. Start the stack
+
+```bash
+docker compose up --build                     # database + API (8080) + web client (8081)
+docker compose --profile mobile up --build    # the same, plus the Android app (8082)
 ```
 
-## Contribuer
+The first build downloads the base images and takes several minutes; the Android build takes the longest. Later starts reuse the cache. Add `-d` to run in the background.
 
-Lire [HOWTOCONTRIBUTE.md](HOWTOCONTRIBUTE.md) avant le premier commit (norme de commit vérifiée par un hook).
+### 5. Check that it works
+
+```bash
+curl localhost:8080/health       # {"status":"healthy","dependencies":{"database":"up",...}}
+curl localhost:8080/about.json   # the services, actions and reactions
+```
+
+| URL | What |
+| --- | --- |
+| <http://localhost:8081> | Web client: create an account, build an automation, follow its runs |
+| <http://localhost:8080/openapi.json> | OpenAPI description of the API |
+| <http://localhost:8080/about.json> | Catalogue of services, actions and reactions |
+| <http://localhost:8080/health> | State of the server and its dependencies (`503` when one is down) |
+| <http://localhost:8082/client.apk> | Android app (with `--profile mobile`) |
+
+For the guided browser walkthrough, see [src/web-client/DEMO.md](src/web-client/DEMO.md).
+
+### 6. Install the Android app
+
+1. Phone and computer on the **same network**. Some networks and phone hotspots block traffic between devices; the phone's own hotspot works.
+2. Find the computer's address on the network: `hostname -I | awk '{print $1}'` on Linux, `ipconfig getifaddr en0` on macOS. On Windows, run `ipconfig` in PowerShell and take the IPv4 address of the Wi-Fi or Ethernet adapter (not the WSL one), and allow Docker Desktop through the firewall if Windows asks.
+3. On the phone, open `http://<computer-ip>:8082/client.apk`, download it and allow the installation.
+4. In the app, enter the server address `http://<computer-ip>:8080`, then create an account or log in.
+
+### 7. Stop
+
+```bash
+docker compose down        # stop and remove the containers, keep the data
+docker compose down -v     # also delete the database volume (every account and automation)
+```
+
+## Repository layout
+
+```text
+src/server/                ASP.NET Core API, engine, connectors, their tests and the server Dockerfile
+src/web-client/            SvelteKit web client (JavaScript, French and English)
+src/mobile/                Flutter Android app: README.md (develop, build), DEMO.md (demo script), DOC.md (progress)
+documentation/AREA/        documentation site (cd documentation/AREA && npm ci && npm run dev, needs Node.js 22+)
+documentation/security/    evidence notes of the security features
+explorations/              Plan-milestone experiments (not the product)
+docker-compose.yml         the whole stack
+.env.example               configuration template
+HOWTOCONTRIBUTE.md         commit norm, branches, pull requests, adding a connector
+```

@@ -5,6 +5,55 @@
 <article class="doc-content">
 <h1 id="mobile-client-android">Mobile client (Android)</h1>
 <p><strong>Decision: Flutter (Dart).</strong> Runner-up and fallback: Kotlin + Jetpack Compose. Last reviewed: 2026-12-01.</p>
+
+<h2 id="current-state">Current state (14 December 2026)</h2>
+<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: the subject keeps building out of the mobile client. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/README.md" rel="nofollow"><code>src/mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DEMO.md" rel="nofollow"><code>src/mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DOC.md" rel="nofollow"><code>src/mobile/DOC.md</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>What the user does</th>
+<th>API</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server address</td>
+<td>Types the address of the server; it is checked, then saved</td>
+<td><code>GET /about.json</code></td>
+</tr>
+<tr>
+<td>Register, log in</td>
+<td>Email and password (8 to 128 characters)</td>
+<td><code>POST /auth/register</code>, <code>POST /auth/login</code></td>
+</tr>
+<tr>
+<td>Automations</td>
+<td>Sees the trigger, the state and the last run of each automation; switches it on or off</td>
+<td><code>GET /areas</code>, <code>PATCH /areas/&#123;id&#125;</code></td>
+</tr>
+<tr>
+<td>Executions</td>
+<td>Sees the status of each run and of each step, with the error message; <strong>Check now</strong> runs the automation at once</td>
+<td><code>GET /areas/&#123;id&#125;/runs</code>, <code>POST /areas/&#123;id&#125;/runs</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Languages:</strong> every screen has <strong>FR</strong> and <strong>EN</strong> buttons. Until one is tapped, the app follows the language of the phone (French, otherwise English); the choice is saved. All text goes through <code>lib/l10n/app_en.arb</code> and <code>app_fr.arb</code>, and server validation errors are rewritten in the language of the app from their codes.</li>
+<li><strong>Session:</strong> the login token is kept in the Android Keystore (<code>flutter_secure_storage</code>) and lasts 24 hours. An expired or rejected token logs the user out, and so does changing the server address.</li>
+<li><strong>Look:</strong> the same colours and headings as the web client, with the app name and icon. Dark theme only.</li>
+<li><strong>Delivery:</strong> Docker Compose builds the release <code>.apk</code> (<code>docker compose --profile mobile up --build</code>) and serves it on port 8082. A fixed signing key, kept out of Git, lets a new <code>.apk</code> update the installed app.</li>
+<li><strong>Checks:</strong> the <code>mobile</code> CI job runs <code>dart format</code>, <code>flutter analyze</code> and <code>flutter test</code> on every contribution. The tests include automated accessibility guidelines (contrast, tap target size, labels) on the server address, login, automations and executions screens.</li>
+</ul>
+<h3 id="current-state-limits">Known limits and next steps</h3>
+<ul>
+<li>No OAuth2 connection screen yet (M7, #58): the server has no route that lists the connections of a user.</li>
+<li>No login with an external identity provider yet (M3, OIDC with PKCE): the server has no OIDC route.</li>
+<li>The GitHub comment and Gmail nodes are shown with their technical type, not a readable name.</li>
+<li>The error message of a failed step is shown as the server wrote it, in one language.</li>
+<li>TalkBack was checked by hand on a real phone before the new look and the language buttons; large font sizes and keyboard navigation are not checked yet. Both go into the accessibility audit report.</li>
+</ul>
 <h2
   id="1-scope-what-the-mobile-app-must-do-in-area"
 >1. Scope: what the mobile app must do in AREA</h2>
@@ -300,12 +349,25 @@
 </table>
 <p>Dart alone is a small language, but almost all of its users write Flutter; Flutter itself was the most used cross-platform framework in the last survey that measured it.</p>
 <h3 id="53-measured-by-us">5.3 Measured by us</h3>
-<p>Nothing measured yet: the Flutter SDK is not installed on our machines today, and an honest startup or size measurement needs a release <code>.apk</code> on a real phone. Task <strong>M1</strong> (Flutter spike tested with TalkBack) will record, in <code>explorations/</code> (server+web+db+mobile demo):</p>
+<p>Measured on 2026-12-06 with the demo app in <code>explorations/mobile/</code>, built with <code>docker build --no-cache</code> from the image <code>ghcr.io/cirruslabs/flutter:stable</code> (Flutter 3.44.0, Dart 3.12.0), on one developer laptop. One run each, so treat the times as an order of magnitude.</p>
+<table>
+<thead>
+<tr><th>Build</th><th>Command</th><th>Build time</th><th>.apk size</th></tr>
+</thead>
+<tbody>
+<tr><td>Debug (what the demo Dockerfile ships today)</td><td><code>flutter build apk --debug</code></td><td>504 s</td><td>146 MB</td></tr>
+<tr><td>Release, all architectures, real app (<code>src/mobile/</code>), built by Docker Compose (task M5)</td><td><code>docker compose --profile mobile build --no-cache client_mobile</code> (Flutter 3.44.0 pinned)</td><td>268 s</td><td>51.3 MB</td></tr>
+<tr><td>Release, arm64 only</td><td><code>flutter build apk --release --analyze-size --target-platform android-arm64</code></td><td>461 s</td><td><strong>16.6 MB</strong></td></tr>
+</tbody>
+</table>
 <ul>
-<li>release <code>.apk</code> size (<code>flutter build apk --release --analyze-size</code>);</li>
-<li>time to build the <code>.apk</code> in Docker;</li>
-<li>TalkBack walkthrough of a list with a toggle, and the result of the automatic guideline tests (5.4).</li>
+<li>Pulling the Flutter image the first time took about 388 s. It is not included in the build times above.</li>
+<li>Do not compare the 16.6 MB with the 41.6 MB cited in 5.1: that benchmark measured a different app, and our demo has a single screen and one CPU architecture. The real app will be bigger.</li>
+<li>The demo Dockerfile builds a debug <code>.apk</code>. The delivered <code>.apk</code> must be a release build (task M5).</li>
+<li>The demo needs the Docker Compose v2 plugin (<code>docker compose</code>; on Ubuntu 24.04: <code>sudo apt install docker-compose-v2</code>). Checked on 2026-12-07 from a clean copy: database, server and web start, the click is stored and survives a restart, and the demo <code>.apk</code> is served on <code>:8081/client.apk</code>.</li>
 </ul>
+<p><p>The real app (address screen) was installed from its <code>.apk</code> on a physical Android phone and connected to a server on the local network (2026-12-06).</p>
+<p><strong>TalkBack result (2026-12-06, tested by the mobile owner on a physical phone):</strong> every element of the server address screen (title, text field, button, status and error messages) is read correctly. The automatic guideline tests (5.4) also pass on this screen. Not tested yet: a list with a toggle, which comes with task M4, and the phone model and Android version are not recorded here (to add for the accessibility audit report).</p>
 <h3
   id="54-accessibility-checks-available-in-flutter-documented"
 >5.4 Accessibility checks available in Flutter (documented)</h3>

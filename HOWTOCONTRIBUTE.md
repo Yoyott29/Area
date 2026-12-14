@@ -5,7 +5,7 @@ This guide explains how the four of us work on AREA, and how a newcomer can add 
 ## 1. Setup
 
 ```bash
-git clone <repo-url> && cd miroir
+git clone <repo-url> && cd Area
 git config core.hooksPath .githooks    # enables the commit-msg hook
 chmod +x .githooks/*
 ```
@@ -18,7 +18,7 @@ Tools (install only what your layer needs):
 | --- | --- |
 | Server | .NET SDK 10, PostgreSQL (through Docker) |
 | Web | Node.js 22, npm |
-| Mobile | Flutter SDK (stable), Android SDK / emulator |
+| Mobile | Flutter 3.44.0 (the version pinned in `src/mobile/Dockerfile`), Android SDK / emulator |
 | Everything | Docker and Docker Compose, Git |
 
 Quick check: `dotnet --version`, `node --version`, `flutter --version`, `docker compose version`.
@@ -100,7 +100,7 @@ Who reviews:
 
 ## 5. Workflow rules
 
-**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in [docs/planning/sprints/](docs/planning/sprints/README.md): tick your tasks as you finish them.
+**Board.** We use a Kanban GitHub Project: `Backlog` -> `To do` -> `In progress` -> `In review` -> `Done`. We work in one-week sprints (Monday to Friday) with a 30-minute meeting every Friday: review (what is done), retro (what to change), planning (next sprint). Each sprint has a checklist in the [Svelte documentation](documentation/AREA/src/routes/developer/sprints/+page.svelte): tick your tasks as you finish them.
 
 - Take a card only from `To do`, assign yourself, move it to `In progress`.
 - Opening the PR moves it to `In review`; merging closes the issue (`Closes #N`) and moves it to `Done`.
@@ -117,7 +117,7 @@ Who reviews:
 **Definition of Done.** A task is done when:
 
 - The code builds and CI is green; new logic has tests.
-- Documentation is updated (`docs/`, code comments for public APIs, this guide if the workflow changed).
+- Documentation is updated (`documentation/AREA/src/routes/`, code comments for public APIs, this guide if the workflow changed).
 - The OpenAPI file is updated if an endpoint changed.
 - For any UI change: keyboard navigation, visible focus, contrast, labels for screen readers (TalkBack on mobile, axe on web) were checked, and screenshots are in the PR.
 - No secret, no debug leftover, no commented-out code.
@@ -135,22 +135,75 @@ Who reviews:
 
 Run them before pushing; CI runs the same checks. Docs and code comments are written in English. Names: PascalCase for C# types, camelCase for TS/Dart members, kebab-case for file and branch names in web and docs.
 
+### Dependency findings
+
+The web CI runs `npm audit --audit-level=high` against `src/web-client/package-lock.json`; high and critical advisories fail the job. To investigate locally, run `cd src/web-client && npm audit`. Update affected direct dependencies and commit both `package.json` and `package-lock.json`; avoid `npm audit fix --force` because it can introduce breaking upgrades. If no compatible fix is available, document the affected package, risk, and a remediation plan in the PR rather than silently ignoring the finding.
+
 ## 7. Adding a service, an action or a reaction
 
-The server is code-first: a connector is a C# project that implements the `IService`, `IAction` and `IReaction` interfaces. The registry discovers them at startup and `about.json` (`/about.json`) is generated from the registry, so there is no manual list to edit.
+The server is code-first: a connector is a C# project. Each action is a `Trigger<TParams, TOutput>` class and each reaction a `Reaction<TParams, TOutput>` class (contracts in `src/server/src/Area.Abstractions`). A registry checks them at startup and generates `/about.json` from them, so there is no manual list and the engine never changes. Connectors reference only `Area.Abstractions`: they cannot touch the engine, the database or another connector. `src/server/src/Area.Connectors.Timer` is the smallest example, `src/server/src/Area.Connectors.Ntfy` the smallest reaction.
 
-In short:
+### Steps
 
-1. Create or open the connector project of the service.
-2. Implement `IService` (name, authentication), then `IAction` (trigger, parameters, output) or `IReaction` (parameters, execution).
-3. Add unit tests, and check that the node appears in `/about.json`.
-4. Document it in `docs/` and open a PR with the `server` label.
+1. **Create the project** in `src/server/src/` and declare it:
 
-See `docs/architecture/area.md` for details (interfaces, registration, parameters, OAuth2, polling vs webhooks).
+   ```bash
+   cd src/server
+   dotnet new classlib -n Area.Connectors.Xxx -o src/Area.Connectors.Xxx
+   dotnet add src/Area.Connectors.Xxx reference src/Area.Abstractions
+   dotnet add src/Area.Api reference src/Area.Connectors.Xxx
+   dotnet sln Area.sln add src/Area.Connectors.Xxx
+   ```
+
+2. **Write one class per action or reaction.** Parameters and outputs are records; their DataAnnotations (`[Required]`, `[Range]`, `[StringLength]`, `[RegularExpression]`, `[Description]`) become the JSON Schema published in `/about.json`, and the validator rejects a workflow whose parameters break them. Node ids follow `service.name`.
+
+   ```csharp
+   public sealed record EveryXMinutesParams(
+       [property: Required(ErrorMessage = ValidationMessages.Required),
+           Range(1, 1440, ErrorMessage = ValidationMessages.Range), Description("Interval in minutes")] int Minutes);
+
+   public sealed record EveryXMinutesOutput([property: Description("Time of the tick, ISO 8601")] string FiredAt);
+
+   public sealed class EveryXMinutesTrigger(TimeProvider clock) : Trigger<EveryXMinutesParams, EveryXMinutesOutput>
+   {
+       public override string Type => "timer.every_x_minutes";
+       public override string Description => "Fires every X minutes.";
+
+       // Called by the scheduler. Each event has a stable key: the engine runs a key only once.
+       protected override Task<PollResult> PollAsync(EveryXMinutesParams parameters, TriggerContext ctx, CancellationToken ct)
+       { /* ... */ }
+   }
+   ```
+
+   A reaction overrides `ExecuteAsync(TParams parameters, ReactionContext ctx, CancellationToken ct)` and returns its output. Throw `TransientNodeException` for a failure worth retrying (timeout, rate limit, 5xx) and `PermanentNodeException` for one that will never succeed (bad parameters, revoked access): the retry policy uses this difference.
+
+3. **Register the service and its nodes** in an extension method:
+
+   ```csharp
+   public static IServiceCollection AddXxxConnector(this IServiceCollection services)
+   {
+       services.AddService(new ServiceInfo("xxx", "Xxx", AuthKind.None)); // or OAuth2, WebhookUrl
+       services.AddNode<SomethingHappenedTrigger>();
+       services.AddNode<DoSomethingReaction>();
+       return services;
+   }
+   ```
+
+   Then add one line to `src/server/src/Area.Api/Program.cs`: `builder.Services.AddXxxConnector();`
+
+4. **Add the project to the server image** (`src/server/Dockerfile`): one `COPY src/Area.Connectors.Xxx/Area.Connectors.Xxx.csproj src/Area.Connectors.Xxx/` line next to the others (paths are relative to `src/server`, the build context). Without it the tests pass but `docker compose up --build` fails; the CI compares this list with `src/server/src`.
+
+5. **Configuration**: if the connector needs a secret or a server address, read it from configuration, add the variable to `.env.example` (with a comment saying where to get it) and to the `server` environment in `docker-compose.yml`, and document it in the README. For OAuth2, declare a provider under `Area:OAuth:<provider>:*` (see `src/server/src/Area.Infrastructure/OAuth`).
+
+6. **Test and check**: unit tests in `src/server/tests/` (connectors are tested against a fake `HttpMessageHandler`), then `dotnet format`, `dotnet build` and `dotnet test`. Start the stack and check that the service and its nodes appear in `GET /about.json`. The registry stops the server at startup if an id is duplicated or malformed, and `Area.Api.Tests` checks that every node has a description, a parameter schema and outputs.
+
+7. **Document and open the PR**: list the node in the connector table of `src/server/README.md` and on the documentation site (`documentation/AREA/src/routes/`), update `src/server/openapi/area.json` if an endpoint changed, then open a PR with the `server` label.
+
+More details (interfaces, parameters, OAuth2, polling): [src/server/README.md](src/server/README.md#add-a-connector) and the [architecture page](documentation/AREA/src/routes/developer/architecture/+page.svelte).
 
 ## 8. Getting help
 
 - Questions about a task: comment on the issue, mention the owner of the layer.
 - Blocked more than half a day: say it in the team chat, do not wait for the weekly review.
-- Doubt about a decision: open an issue labelled `question`; important decisions end up as a short ADR in `docs/`.
+- Doubt about a decision: open an issue labelled `question`; important decisions end up as a short ADR in `documentation/AREA/src/routes/developer/`.
 - Team discussions can be in French; everything written in the repository (code, issues, PRs, docs) is in English.

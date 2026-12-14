@@ -5,7 +5,7 @@
   const cards = [
     {
       title: 'User',
-      text: 'Learn what AREA does and how an automation is expected to work.',
+      text: 'Learn what AREA does, its services and how to create your first automation.',
       href: '/user/about',
       cta: 'Read the user guide'
     },

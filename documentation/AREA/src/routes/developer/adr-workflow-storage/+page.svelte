@@ -5,8 +5,9 @@
 <article class="doc-content">
 <h1 id="02---how-a-workflow-is-stored">02 - How a workflow is stored</h1>
 <ul>
-<li><strong>Status:</strong> Proposed</li>
+<li><strong>Status:</strong> Accepted</li>
 <li><strong>Date:</strong> 2026-12-01</li>
+<li><strong>Accepted on:</strong> 2026-12-10</li>
 <li><strong>See also:</strong> <a
   href="/developer/architecture#5-how-a-users-area-is-stored"
 >area.md section 5</a>, <a href="/developer/persistence">persistence.md</a>, <a href="/developer/adr-connectors">01</a></li>

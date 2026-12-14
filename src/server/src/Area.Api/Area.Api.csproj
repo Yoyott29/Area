@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
+    <!-- Pulled in by JwtBearer at 10.0.2, which has a known high severity flaw (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.*" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Core\Area.Core.csproj" />
+    <ProjectReference Include="..\Area.Infrastructure\Area.Infrastructure.csproj" />
+    <ProjectReference Include="..\Area.Engine\Area.Engine.csproj" />
+    <ProjectReference Include="..\Area.Connectors.GitHub\Area.Connectors.GitHub.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Discord\Area.Connectors.Discord.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Ntfy\Area.Connectors.Ntfy.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
+  </ItemGroup>
+</Project>

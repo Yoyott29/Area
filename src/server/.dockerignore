@@ -1,0 +1,11 @@
+# The build context is src/server, but the image only needs the sources of the application:
+# not the tests, the OpenAPI contract or the README. Everything is left out, then
+# Directory.Build.props and src/ are let back in.
+*
+!Directory.Build.props
+!src/
+
+# Local build output: obj/ holds a restore made for the host's package paths, and copying
+# it over the one made in the image breaks "dotnet publish --no-restore".
+**/bin/
+**/obj/

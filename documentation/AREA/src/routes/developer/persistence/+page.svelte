@@ -4,7 +4,7 @@
 
 <article class="doc-content">
 <h1 id="persistence">Persistence</h1>
-<p><strong>Decision: PostgreSQL 18.</strong> Runner-up: SQLite. Last reviewed: 2026-12-01.</p>
+<p><strong>Decision: PostgreSQL 19.</strong> Runner-up: SQLite. Last reviewed: 2026-12-07.</p>
 <h2
   id="1-scope-what-the-database-must-do-in-area"
 >1. Scope: what the database must do in AREA</h2>
@@ -165,6 +165,7 @@ Setup: table <code>seen_events(hook_id, external_id, payload, ...)</code> with <
 <li>PostgreSQL 17.11 (<code>postgres:17-alpine</code> container), driver <code>pg</code> 8.</li>
 <li>SQLite 3.53.4 (Node’s built-in <code>node:sqlite</code>), WAL mode, file on tmpfs.</li>
 </ul>
+<p>The numbers below were measured on 2026-12-01, on PostgreSQL 17.11, before the team moved to 19. The same schema applies unchanged on PostgreSQL 19.0 (measured 2026-12-07: 10 tables, 6 unique constraints, no errors), and the concurrent-writer claim is now carried by <code>Area.Api.Tests/DatabaseTests</code>, which runs against a real PostgreSQL container in CI rather than a one-off script.</p>
 <table>
 <thead>
 <tr>
@@ -376,7 +377,7 @@ Setup: table <code>seen_events(hook_id, external_id, payload, ...)</code> with <
 <li>No one has used MongoDB. Its modelling (embedding vs referencing, no joins by default) is a new way of thinking we would learn during the MVP, on the part where bugs lose data.</li>
 </ul>
 <h2 id="10-decision">10. Decision</h2>
-<p><strong>PostgreSQL 18.</strong> Unique constraints give exact deduplication of hook events, even with concurrent writers (measured). <code>jsonb</code> stores node parameters flexibly without giving up foreign keys between users, connections, workflows and executions. Concurrent writers are handled by the database, not by retry settings in our code. Everyone in the team knows SQL, and it is the most used and most admired database in the latest survey.</p>
+<p><strong>PostgreSQL 19.</strong> Unique constraints give exact deduplication of hook events, even with concurrent writers (measured). <code>jsonb</code> stores node parameters flexibly without giving up foreign keys between users, connections, workflows and executions. Concurrent writers are handled by the database, not by retry settings in our code. Everyone in the team knows SQL, and it is the most used and most admired database in the latest survey.</p>
 <p><strong>Fallback: SQLite</strong> (with WAL and a busy timeout) only if we had to drop the database container, for example for a very small demo. It keeps the same SQL and EF Core code.</p>
 <h2 id="11-risks-and-mitigations">11. Risks and mitigations</h2>
 <table>
