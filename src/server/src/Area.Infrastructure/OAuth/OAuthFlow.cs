@@ -135,7 +135,7 @@ public sealed class OAuthFlow(
         }
     }
 
-    private static string AuthorizationUrl(OAuthProvider provider, OAuthState state)
+    internal static string AuthorizationUrl(OAuthProvider provider, OAuthState state)
     {
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(state.CodeVerifier)));
         var query = new List<KeyValuePair<string, string>>
@@ -155,7 +155,7 @@ public sealed class OAuthFlow(
     }
 
     // 32 random bytes: 43 characters, inside the 43-128 range RFC 7636 asks of a verifier.
-    private static string RandomToken() => Base64Url(RandomNumberGenerator.GetBytes(32));
+    internal static string RandomToken() => Base64Url(RandomNumberGenerator.GetBytes(32));
 
     private static string Base64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');

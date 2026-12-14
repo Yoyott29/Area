@@ -8,6 +8,7 @@
 		loginWithPassword,
 		registerWithPassword
 	} from '#lib/api/auth.js';
+	import ProviderLogin from './ProviderLogin.svelte';
 
 	let { mode } = $props();
 	let email = $state('');
@@ -75,6 +76,8 @@
 	{#if isRegister}
 		<p class="notice">{m.auth_password_hint()}</p>
 	{/if}
+
+	<ProviderLogin />
 
 	<form method="post" onsubmit={submit}>
 		<label for="auth-email">{m.auth_email_label()}</label>

@@ -1,0 +1,123 @@
+using Area.Api.Auth;
+using Area.Infrastructure;
+using Area.Infrastructure.OAuth;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Area.Api.Endpoints;
+
+// Answer of GET /auth/oidc/providers: the identity providers the login page offers.
+public sealed record LoginProvidersResponse(IReadOnlyList<string> Providers);
+
+// Body of POST /auth/oidc/token: the one-time code and the state the web client started from.
+public sealed record LoginTokenRequest(string Code, string State);
+
+/// <summary>
+/// Sign in with an identity provider (OpenID Connect). The web client asks start for the provider URL and
+/// opens it; the provider sends the browser to callback, which finds or creates the user and sends the
+/// browser on to the web client with a one-time code; the web client trades it at token for our JWT.
+/// </summary>
+public static class OidcEndpoints
+{
+    public static IEndpointRouteBuilder MapOidcEndpoints(this IEndpointRouteBuilder app)
+    {
+        var oidc = app.MapGroup("/auth/oidc").WithTags("Auth");
+
+        oidc.MapGet("/providers", Providers)
+            .WithName("ListLoginProviders")
+            .WithSummary("The identity providers a user can sign in with.");
+
+        oidc.MapGet("/{providerId}/start", Start)
+            .WithName("StartLogin")
+            .WithSummary("Begin signing in with an identity provider; returns the provider URL to open.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Opened by the provider's redirect. It always answers with a redirect to the web client: a one-time
+        // code on success, an error code otherwise, both in the fragment so no server logs them.
+        oidc.MapGet("/callback", Callback)
+            .WithName("CompleteLogin")
+            .WithSummary("Where the provider sends the user back; redirects to the web client with a one-time code.")
+            .Produces(StatusCodes.Status302Found)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        oidc.MapPost("/token", Token)
+            .WithName("LoginToken")
+            .WithSummary("Trade the one-time code of a finished sign-in for an access token.")
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        return app;
+    }
+
+    private static Ok<LoginProvidersResponse> Providers([FromServices] LoginProviders? providers) =>
+        TypedResults.Ok(new LoginProvidersResponse(providers?.Ids ?? []));
+
+    private static async Task<Results<Ok<AuthorizationStartResponse>, ProblemHttpResult>> Start(
+        string providerId,
+        [FromServices] LoginFlow flow,
+        CancellationToken ct)
+    {
+        var started = await flow.StartAsync(providerId, ct);
+        return started is null
+            ? Problem(StatusCodes.Status404NotFound, "login_provider_unknown",
+                $"No identity provider '{providerId}' is configured for sign-in.")
+            : TypedResults.Ok(new AuthorizationStartResponse(started.AuthorizationUrl, started.ExpiresAt));
+    }
+
+    private static async Task<Results<RedirectHttpResult, ProblemHttpResult>> Callback(
+        [FromQuery] string? code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
+        [FromServices] LoginFlow flow,
+        [FromServices] LoginProviders providers,
+        [FromServices] LoginHandoffs handoffs,
+        CancellationToken ct)
+    {
+        if (providers.WebCallbackUrl is not { } web)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "invalid_callback", "No sign-in is configured.");
+        }
+        try
+        {
+            var user = await flow.CompleteAsync(state, code, error, ct);
+            return TypedResults.Redirect(Fragment(web, ("code", handoffs.Issue(user.Id, state!)), ("state", state!)));
+        }
+        catch (OAuthException exception)
+        {
+            // Our codes only: the provider's text never reaches the browser.
+            var reason = exception switch
+            {
+                LoginRefusedException refused => refused.Code,
+                OAuthCallbackException => "invalid_callback",
+                OAuthInvalidGrantException => "invalid_grant",
+                OAuthRejectedException { ProviderError: "access_denied" } => "access_denied",
+                OAuthTransientException => "provider_unavailable",
+                _ => "provider_rejected",
+            };
+            return TypedResults.Redirect(Fragment(web, ("error", reason)));
+        }
+    }
+
+    private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>> Token(
+        LoginTokenRequest body,
+        [FromServices] LoginHandoffs handoffs,
+        [FromServices] AreaDb db,
+        TokenService tokens,
+        CancellationToken ct)
+    {
+        if (!handoffs.TryTake(body.Code, body.State, out var userId)
+            || await db.Users.FindAsync([userId], ct) is not { } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+        return TypedResults.Ok(tokens.Issue(user, DateTimeOffset.UtcNow));
+    }
+
+    private static string Fragment(string url, params (string Name, string Value)[] values) =>
+        url + "#" + string.Join('&', values.Select(v => $"{Uri.EscapeDataString(v.Name)}={Uri.EscapeDataString(v.Value)}"));
+
+    private static ProblemHttpResult Problem(int status, string code, string detail) =>
+        TypedResults.Problem(
+            detail: detail,
+            statusCode: status,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
+}

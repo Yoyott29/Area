@@ -55,6 +55,29 @@ public sealed partial class OAuthTokenClient(HttpClient http)
         return null;
     }
 
+    /// <summary>Who signed in, from the OpenID Connect userinfo endpoint: "sub" is required, "email" and
+    /// "email_verified" are read when present.</summary>
+    public async Task<LoginIdentity> GetIdentityAsync(OAuthProvider provider, string accessToken, CancellationToken ct)
+    {
+        if (provider.UserInfoEndpoint is null)
+        {
+            throw new OAuthRejectedException("no_userinfo");
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Get, provider.UserInfoEndpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var body = await SendAsync(request, ct);
+
+        var subject = Text(body, "sub") ?? throw new OAuthRejectedException("no_subject");
+        // Google sends a boolean, a few providers send the string "true".
+        var verified = body.TryGetProperty("email_verified", out var flag) && flag.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.String => string.Equals(flag.GetString(), "true", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+        return new LoginIdentity(subject.Trim(), Text(body, "email")?.Trim(), verified);
+    }
+
     private async Task<OAuthTokens> TokensAsync(
         OAuthProvider provider, Dictionary<string, string> form, CancellationToken ct)
     {

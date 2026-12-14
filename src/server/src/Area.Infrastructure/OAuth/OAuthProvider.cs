@@ -58,53 +58,54 @@ public sealed class OAuthProviders
 
     /// <summary>Providers with no ClientId, ClientSecret and RedirectUri stay off; a half-filled one stops
     /// the start.</summary>
-    public static OAuthProviders FromConfiguration(IConfiguration configuration)
-    {
-        var providers = new List<OAuthProvider>();
-        foreach (var section in configuration.GetSection(Section).GetChildren())
-        {
-            var id = section.Key.ToLowerInvariant();
-            var known = OAuthProviderDefaults.For(id);
-            var (clientId, secret, redirect) = (section["ClientId"], section["ClientSecret"], section["RedirectUri"]);
-            var filled = new[] { clientId, secret, redirect }.Count(v => !string.IsNullOrWhiteSpace(v));
-            if (filled == 0)
-            {
-                continue;
-            }
-            if (filled < 3)
-            {
-                throw new InvalidOperationException(
-                    $"OAuth provider '{id}' needs ClientId, ClientSecret and RedirectUri together.");
-            }
+    public static OAuthProviders FromConfiguration(IConfiguration configuration) => new(
+        configuration.GetSection(Section).GetChildren()
+            .Select(section => Parse(section, OAuthProviderDefaults.For(section.Key.ToLowerInvariant())))
+            .OfType<OAuthProvider>());
 
-            var parameters = new Dictionary<string, string>(known.AuthorizationParameters);
-            foreach (var extra in section.GetSection("AuthParameters").GetChildren())
-            {
-                parameters[extra.Key] = extra.Value ?? "";
-            }
-            providers.Add(new OAuthProvider(
-                id,
-                Pick(section["ServiceId"], known.ServiceId) ?? id,
-                Url(id, "AuthorizationEndpoint", Pick(section["AuthorizationEndpoint"], known.AuthorizationEndpoint)),
-                Url(id, "TokenEndpoint", Pick(section["TokenEndpoint"], known.TokenEndpoint)),
-                Pick(section["UserInfoEndpoint"], known.UserInfoEndpoint) is { Length: > 0 } info
-                    ? Url(id, "UserInfoEndpoint", info)
-                    : null,
-                clientId!.Trim(),
-                secret!.Trim(),
-                Url(id, "RedirectUri", redirect!.Trim()),
-                string.Join(' ', (Pick(section["Scopes"], known.Scopes) ?? "")
-                    .Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)),
-                parameters,
-                bool.TryParse(section["Fallback"], out var fallback) && fallback));
+    /// <summary>One provider section, or null when its ClientId, ClientSecret and RedirectUri are all empty.
+    /// Shared with the login providers, which read the same keys under another section.</summary>
+    internal static OAuthProvider? Parse(IConfigurationSection section, OAuthProviderDefaults known)
+    {
+        var id = section.Key.ToLowerInvariant();
+        var (clientId, secret, redirect) = (section["ClientId"], section["ClientSecret"], section["RedirectUri"]);
+        var filled = new[] { clientId, secret, redirect }.Count(v => !string.IsNullOrWhiteSpace(v));
+        if (filled == 0)
+        {
+            return null;
         }
-        return new OAuthProviders(providers);
+        if (filled < 3)
+        {
+            throw new InvalidOperationException(
+                $"OAuth provider '{id}' needs ClientId, ClientSecret and RedirectUri together.");
+        }
+
+        var parameters = new Dictionary<string, string>(known.AuthorizationParameters);
+        foreach (var extra in section.GetSection("AuthParameters").GetChildren())
+        {
+            parameters[extra.Key] = extra.Value ?? "";
+        }
+        return new OAuthProvider(
+            id,
+            Pick(section["ServiceId"], known.ServiceId) ?? id,
+            Url(id, "AuthorizationEndpoint", Pick(section["AuthorizationEndpoint"], known.AuthorizationEndpoint)),
+            Url(id, "TokenEndpoint", Pick(section["TokenEndpoint"], known.TokenEndpoint)),
+            Pick(section["UserInfoEndpoint"], known.UserInfoEndpoint) is { Length: > 0 } info
+                ? Url(id, "UserInfoEndpoint", info)
+                : null,
+            clientId!.Trim(),
+            secret!.Trim(),
+            Url(id, "RedirectUri", redirect!.Trim()),
+            string.Join(' ', (Pick(section["Scopes"], known.Scopes) ?? "")
+                .Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)),
+            parameters,
+            bool.TryParse(section["Fallback"], out var fallback) && fallback);
     }
 
     private static string? Pick(params string?[] candidates) =>
         candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))?.Trim();
 
-    private static string Url(string id, string name, string? value)
+    internal static string Url(string id, string name, string? value)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
         {
