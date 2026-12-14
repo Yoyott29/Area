@@ -48,6 +48,12 @@ app.Services.GetRequiredService<AboutCatalog>();
 // before the first request is served. Retries while PostgreSQL finishes starting.
 await app.Services.ApplyAreaMigrationsAsync(app.Logger);
 
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/openapi.json", "AREA API v1");
+    options.DocumentTitle = "AREA API";
+});
+
 app.UseCors();
 app.UseValidationProblems();
 // Read the token first (who?), then apply the route's rules (allowed?).
