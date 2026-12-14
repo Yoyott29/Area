@@ -15,6 +15,7 @@ export const userPages = [
 export const developerPages = [
   { title: 'System architecture', path: '/developer/architecture', section: 0 },
   { title: 'Database model', path: '/developer/database', section: 0 },
+  { title: 'Token security and OAuth2', path: '/developer/security', section: 0 },
 
   { title: 'Back end', path: '/developer/backend', section: 1 },
   { title: 'Web front end', path: '/developer/frontend', section: 1 },
