@@ -63,9 +63,10 @@ services:
       # service id gmail, so the authorization-code + PKCE flow completes on one machine with no internet
       # and no third-party account. The authorization endpoint is opened by the browser, so it must be an
       # address the browser reaches (DEMO_IDP_PUBLIC_URL); the token and userinfo endpoints are only called
-      # by this container, over the compose network. At most one provider may serve one service id:
-      # with GOOGLE_OAUTH_* filled as well, the server refuses to start and says which two collide.
+      # by this container, over the compose network. It is a fallback: once the three GOOGLE_OAUTH_*
+      # variables are filled in .env, Google serves gmail and this provider steps aside, nothing to edit here.
       Area__OAuth__demo__ServiceId: gmail
+      Area__OAuth__demo__Fallback: "true"
       Area__OAuth__demo__ClientId: ${DEMO_IDP_CLIENT_ID:-area-demo}
       Area__OAuth__demo__ClientSecret: ${DEMO_IDP_CLIENT_SECRET:-area-demo-secret}
       Area__OAuth__demo__RedirectUri: ${PUBLIC_API_URL:-http://localhost:8080}/connections/callback

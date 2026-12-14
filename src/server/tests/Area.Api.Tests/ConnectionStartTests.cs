@@ -155,6 +155,34 @@ public sealed class ConnectionStartTests(ApiDatabaseFixture api) : IClassFixture
         Assert.DoesNotContain("same key", error.Message);
     }
 
+    [Fact]
+    public void A_fallback_provider_gives_its_service_up_to_a_real_one()
+    {
+        var both = OAuthProviders.FromConfiguration(Config(DemoFallback(new()
+        {
+            ["Area:OAuth:google:ClientId"] = "id",
+            ["Area:OAuth:google:ClientSecret"] = "secret",
+            ["Area:OAuth:google:RedirectUri"] = "http://localhost:8080/connections/callback",
+        })));
+        Assert.Equal("google", both.ForService("gmail")?.Id);
+        Assert.Single(both.All);
+
+        var alone = OAuthProviders.FromConfiguration(Config(DemoFallback(new())));
+        Assert.Equal("demo", alone.ForService("gmail")?.Id);
+    }
+
+    private static Dictionary<string, string?> DemoFallback(Dictionary<string, string?> values)
+    {
+        values["Area:OAuth:demo:ServiceId"] = "gmail";
+        values["Area:OAuth:demo:Fallback"] = "true";
+        values["Area:OAuth:demo:ClientId"] = "id";
+        values["Area:OAuth:demo:ClientSecret"] = "secret";
+        values["Area:OAuth:demo:RedirectUri"] = "http://localhost:8080/connections/callback";
+        values["Area:OAuth:demo:AuthorizationEndpoint"] = "http://localhost:8090/authorize";
+        values["Area:OAuth:demo:TokenEndpoint"] = "http://idp:8090/token";
+        return values;
+    }
+
     private static IConfiguration Config(Dictionary<string, string?> values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 }

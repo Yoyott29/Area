@@ -71,8 +71,9 @@ To walk the flow by hand:
 The redirect address the idp accepts is `PUBLIC_API_URL` plus `/connections/callback`. Inside the container the
 idp reads `DEMO_IDP_CLIENT_ID`, `DEMO_IDP_CLIENT_SECRET`, `DEMO_IDP_REDIRECT_URIS` (comma separated),
 `DEMO_IDP_ACCOUNT_EMAIL` and `DEMO_IDP_ACCOUNT_NAME`; the server reads `Area__OAuth__demo__*`.
-At most one provider may serve one service id: to use Google instead, fill the `GOOGLE_OAUTH_` variables and
-remove the `Area__OAuth__demo__` lines of `docker-compose.yml`, or the server refuses to start.
+The demo provider is set as a fallback (`Area__OAuth__demo__Fallback: "true"`): to use Google instead, fill the
+three `GOOGLE_OAUTH_` variables in `.env`, and Google serves `gmail` while the demo provider steps aside. Two
+providers that are not fallbacks and serve the same service id still stop the start, naming both.
 
 Two honest limits: the idp keeps every code and token in memory, so a restart forgets them (a stored connection
 then fails to refresh and has to be made again), and there is exactly one demo account.
