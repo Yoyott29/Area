@@ -136,12 +136,13 @@ jobs:
         if: hashFiles('src/web-client/package.json') != ''
         run: cd src/web-client && npm audit --audit-level=high
 
-      # --if-present only on the two scripts the client does not have yet (lint, test), so a
-      # missing one is not an error. check and build exist today, so they stay required: if the
-      # owner renames one, this job should say so instead of going quiet.
+      # --if-present only on test, which a client branch may not have yet, so a missing one is not
+      # an error. lint, check and build exist today, so they stay required: if the owner renames
+      # one, this job should say so instead of going quiet. (lint used to be --if-present while
+      # the script did not exist, and the step passed without running anything.)
       - name: Lint
         if: hashFiles('src/web-client/package.json') != ''
-        run: cd src/web-client && npm run lint --if-present
+        run: cd src/web-client && npm run lint
 
       - name: Type check
         if: hashFiles('src/web-client/package.json') != ''
@@ -177,3 +178,31 @@ jobs:
 
       - name: Test
         run: flutter test
+
+  # Its own job so the Gradle build never delays the checks above. Same image as
+  # "mobile": bump both together with src/mobile/Dockerfile. Without android/key.properties the
+  # APK is signed with a debug key, so this one is for checking that the release build works, not
+  # for installing over a signed one.
+  mobile-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: ghcr.io/cirruslabs/flutter:3.44.0
+    defaults:
+      run:
+        working-directory: src/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      # Also generates lib/l10n/app_localizations*.dart, which the build needs
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build the release APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: area-mobile-apk
+          path: src/mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

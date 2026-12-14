@@ -432,7 +432,7 @@
 	{:else}
 		<nav aria-label={m.builder_steps_label()} class="step-navigation">
 			<ol>
-				{#each steps as label, index}
+				{#each steps as label, index (label)}
 					<li>
 						<button
 							type="button"

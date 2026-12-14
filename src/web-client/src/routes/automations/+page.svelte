@@ -29,6 +29,8 @@
 	let historyErrors = $state({});
 
 	let listController;
+	// Only aborted, never rendered, so it does not need to be reactive
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const historyControllers = new Map();
 
 	onMount(() => {
