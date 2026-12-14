@@ -22,6 +22,8 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
           "else": []
         }
         """).RootElement;
+    private static readonly JsonElement UpdatedWorkflow =
+        JsonDocument.Parse(Workflow.ToString().Replace("\"minutes\": 5", "\"minutes\": 10")).RootElement;
 
     [Fact]
     public async Task A_created_automation_can_be_listed_and_read()
@@ -95,6 +97,42 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
         Assert.False(off.Enabled);
         var on = (await (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(true))).Content.ReadFromJsonAsync<AreaResponse>())!;
         Assert.True(on.Enabled);
+    }
+
+    [Fact]
+    public async Task Patch_can_update_the_name_and_workflow_definition()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/areas/{area.Id}",
+            new UpdateAreaRequest(null, "  Every 10 minutes  ", UpdatedWorkflow));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.Equal("Every 10 minutes", updated.Name);
+        Assert.True(updated.Enabled);
+        Assert.True(JsonElement.DeepEquals(UpdatedWorkflow, updated.Definition));
+    }
+
+    [Fact]
+    public async Task Patch_rejects_an_invalid_workflow_without_changing_the_automation()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+        var invalid = JsonDocument.Parse(Workflow.ToString().Replace(
+            "timer.every_x_minutes",
+            "unknown.trigger")).RootElement;
+
+        var response = await client.PatchAsJsonAsync(
+            $"/areas/{area.Id}",
+            new UpdateAreaRequest(null, "Changed name", invalid));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var read = (await client.GetFromJsonAsync<AreaResponse>($"/areas/{area.Id}"))!;
+        Assert.Equal(area.Name, read.Name);
+        Assert.True(JsonElement.DeepEquals(Workflow, read.Definition));
     }
 
     [Fact]

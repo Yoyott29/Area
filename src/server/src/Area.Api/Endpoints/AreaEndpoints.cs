@@ -19,8 +19,8 @@ namespace Area.Api.Endpoints;
 // Body of POST /areas (definition = the workflow JSON, see ADR 02).
 public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 
-// Body of PATCH /areas/{id}: switch an automation on or off. An absent field is left unchanged.
-public sealed record UpdateAreaRequest(bool? Enabled);
+// Body of PATCH /areas/{id}: update any supplied automation fields; absent fields are left unchanged.
+public sealed record UpdateAreaRequest(bool? Enabled, string? Name = null, JsonElement? Definition = null);
 
 // One automation in a list, without its workflow document. LastRunStatus and LastRunAt describe the
 // most recent run, whatever its status; both are null while the automation has no run.
@@ -90,7 +90,7 @@ public static class AreaEndpoints
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapPatch("/{id:guid}", Update)
             .WithName("UpdateArea")
-            .WithSummary("Switch an automation on or off.")
+            .WithSummary("Update an automation's name, workflow, or enabled state.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapDelete("/{id:guid}", Delete)
             .WithName("DeleteArea")
@@ -205,11 +205,13 @@ public static class AreaEndpoints
         return TypedResults.Ok(area);
     }
 
-    private static async Task<Results<Ok<AreaResponse>, NotFound>> Update(
+    private static async Task<Results<Ok<AreaResponse>, NotFound, ValidationProblem>> Update(
         Guid id,
         UpdateAreaRequest body,
         ClaimsPrincipal user,
-        [FromServices] AreaDb db)
+        [FromServices] AreaDb db,
+        [FromServices] WorkflowValidator validator,
+        [FromServices] INodeRegistry registry)
     {
         var userId = user.UserId();
         var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
@@ -218,12 +220,42 @@ public static class AreaEndpoints
             return TypedResults.NotFound();
         }
 
+        var errors = new List<ValidationError>();
+        var name = body.Name?.Trim();
+        if (body.Name is not null && (name is null || name.Length == 0 || name.Length > 100))
+        {
+            errors.Add(new ValidationError("name", ValidationCodes.NameLength,
+                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."));
+        }
+        if (body.Definition is JsonElement definition)
+        {
+            errors.AddRange(validator.Validate(definition));
+        }
+        if (errors.Count > 0)
+        {
+            return ValidationProblems.From(errors);
+        }
+
         // The scheduler skips disabled automations.
         if (body.Enabled is bool enabled)
         {
             area.Enabled = enabled;
         }
-        area.UpdatedAt = DateTimeOffset.UtcNow;
+        if (name is not null)
+        {
+            area.Name = name;
+        }
+        var now = DateTimeOffset.UtcNow;
+        if (body.Definition is JsonElement updatedDefinition)
+        {
+            var triggerType = updatedDefinition.GetProperty("trigger").GetProperty("type").GetString()!;
+            var trigger = (ITriggerNode)registry.Find(triggerType)!;
+            area.Definition = updatedDefinition.Clone();
+            area.TriggerType = triggerType;
+            area.PollIntervalSeconds = Math.Max(60, (int)trigger.DefaultPollInterval.TotalSeconds);
+            area.NextPollAt = now;
+        }
+        area.UpdatedAt = now;
         await db.SaveChangesAsync();
 
         // Read back with the last run, so PATCH says the same as GET.

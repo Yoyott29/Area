@@ -128,6 +128,19 @@ function isAreaSummary(area) {
 	);
 }
 
+function isWorkflow(area, id) {
+	return (
+		area &&
+		area.id === id &&
+		typeof area.name === 'string' &&
+		typeof area.enabled === 'boolean' &&
+		area.definition &&
+		typeof area.definition === 'object' &&
+		!Array.isArray(area.definition) &&
+		isDate(area.updatedAt)
+	);
+}
+
 function isRunStep(step) {
 	return (
 		step &&
@@ -162,6 +175,14 @@ export async function listWorkflows(signal) {
 	return body;
 }
 
+export async function getWorkflow(id, signal) {
+	const { body, response } = await request(`/areas/${encodeURIComponent(id)}`, { signal });
+	if (!isWorkflow(body, id)) {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
 export async function updateWorkflowEnabled(id, enabled) {
 	const { body, response } = await request(`/areas/${encodeURIComponent(id)}`, {
 		method: 'PATCH',
@@ -169,6 +190,18 @@ export async function updateWorkflowEnabled(id, enabled) {
 		body: JSON.stringify({ enabled })
 	});
 	if (!body || body.id !== id || typeof body.enabled !== 'boolean') {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
+export async function updateWorkflow(id, name, definition) {
+	const { body, response } = await request(`/areas/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ name, definition })
+	});
+	if (!isWorkflow(body, id)) {
 		throw new WorkflowApiError('invalid_response', { status: response.status });
 	}
 	return body;
