@@ -49,11 +49,16 @@
   </li>
   <li>
     <strong>Connect to the server.</strong> Enter <code>http://&lt;server-ip&gt;:8080</code>, then
-    log in with the same account as on the web.
+    log in with the same account as on the web. The session lasts 24 hours.
   </li>
   <li>
-    <strong>Manage your automations.</strong> See the list, switch an automation on or off, run it
-    now and read its last runs. Automations are created on the web client.
+    <strong>Manage your automations.</strong> See the list, switch an automation on or off, tap
+    <em>Check now</em> to run it at once, and open its executions to see each step. Automations are
+    created on the web client.
+  </li>
+  <li>
+    <strong>Choose the language.</strong> The <strong>FR</strong> and <strong>EN</strong> buttons
+    switch the app between French and English; by default it follows the language of the phone.
   </li>
 </ol>
 

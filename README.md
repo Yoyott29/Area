@@ -95,7 +95,7 @@ docker compose down -v     # also delete the database volume (every account and 
 ```text
 server/                    ASP.NET Core API, engine, connectors and their tests
 src/web-client/            SvelteKit web client (JavaScript, French and English)
-mobile/                    Flutter Android app, demo script (DEMO.md)
+mobile/                    Flutter Android app: README.md (develop, build), DEMO.md (demo script), DOC.md (progress)
 documentation/AREA/        documentation site: architecture, decision records, roadmap, sprints
 documentation/security/    evidence notes of the security features
 explorations/              Plan-milestone experiments (not the product)
