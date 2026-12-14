@@ -28,6 +28,8 @@ docker compose up --build
 
 Open <http://localhost:8081>. The UI is bilingual; the steps below use English labels, so switch to EN in the header if needed. The API health check is at <http://localhost:8080/health>. Keep the terminal open to see container logs.
 
+To preview the interface with simulated color-vision deficiencies, choose a mode from **Color vision simulation** in the header. The setting is remembered by the browser. These are approximate simulations for evaluation, not accessibility fixes or medical tools.
+
 ## Create the automation
 
 1. In the web client, create an account or sign in.

@@ -3,6 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { clearAccessToken, isAuthenticated } from '#lib/api/auth.js';
 	import LanguageSwitcher from './LanguageSwitcher.svelte';
+	import ColorVisionSimulator from './ColorVisionSimulator.svelte';
 
 	function signOut() {
 		clearAccessToken();
@@ -24,6 +25,7 @@
 			{/if}
 		</nav>
 		<LanguageSwitcher />
+		<ColorVisionSimulator />
 	</div>
 </header>
 

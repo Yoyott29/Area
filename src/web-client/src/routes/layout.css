@@ -16,6 +16,26 @@ body {
 	min-width: 20rem;
 	min-height: 100vh;
 	margin: 0;
+	background: #0d1210;
+}
+
+.color-vision-filter-definitions {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+}
+
+html[data-color-vision='protanopia'] body {
+	filter: url(#area-protanopia);
+}
+
+html[data-color-vision='deuteranopia'] body {
+	filter: url(#area-deuteranopia);
+}
+
+html[data-color-vision='tritanopia'] body {
+	filter: url(#area-tritanopia);
 }
 
 button,
