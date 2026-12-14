@@ -98,7 +98,7 @@ public sealed class RunWorker(
         var first = events.FirstOrDefault(e => acted.Contains(e.Key));
         if (!plan.IsEmpty && first is not null)
         {
-            var executor = new ReactionExecutor(registry, clock, options.Value, logger);
+            var executor = new ReactionExecutor(registry, scopes, clock, options.Value, logger);
             await executor.RunAsync(claimed, node!.Id, plan, first, ct);
             await claimed.FinishRunAsync(clock.GetUtcNow(), ct);
         }
@@ -121,7 +121,8 @@ public sealed class RunWorker(
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.NodeTimeoutSeconds), clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
 
-        var context = new TriggerContext(run.AreaId, run.UserId, node.Parameters, run.Cursor, NoConnection.Instance);
+        var connection = new StoredConnection(scopes, run.UserId, trigger.ServiceId);
+        var context = new TriggerContext(run.AreaId, run.UserId, node.Parameters, run.Cursor, connection);
         var result = await trigger.PollAsync(context, linked.Token);
 
         var events = result.Events

@@ -165,7 +165,7 @@
 	"auth_server_error": "The authentication server returned error {status}.",
 	"auth_unexpected_error": "An unexpected authentication error occurred.",
 	"auth_register_accepted": "Account created. Sign in to continue.",
-	"auth_login_accepted": "Signed in as {email}. Your access token stays in memory until this page is reloaded.",
+	"auth_login_accepted": "Signed in as {email}. You stay signed in in this tab until you close it.",
 	"auth_have_account": "Already have an account?",
 	"auth_need_account": "New to AREA?",
 	"oidc_providers_label": "Sign in with another account",

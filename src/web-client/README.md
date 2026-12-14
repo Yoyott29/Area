@@ -13,7 +13,7 @@ PUBLIC_API_URL=http://localhost:8080 npm run dev
 
 The home page fetches `GET /about.json` from `PUBLIC_API_URL` in the browser and displays the available services. In Docker Compose this URL is passed into the production build; configure it to the API address reachable by the user's browser.
 
-The workflow builder reads trigger, reaction, and parameter schemas from `/about.json`, then submits validated workflows to `POST /areas`. Sign in at `/login` or create an account at `/register` before saving. The API requires a bearer token; the web client keeps it in memory only, so reloading the page signs you out. The builder never invents nodes: if the live catalog has no reaction connector, it explains that a valid automation cannot yet be created.
+The workflow builder reads trigger, reaction, and parameter schemas from `/about.json`, then submits validated workflows to `POST /areas`. Sign in at `/login` or create an account at `/register` before saving. The API requires a bearer token; the web client keeps it in `sessionStorage`, so a reload or an address typed in the same tab keeps you signed in, and closing the tab signs you out. A token the API refuses (expired, or signed with another key) is dropped at the first 401. The builder never invents nodes: if the live catalog has no reaction connector, it explains that a valid automation cannot yet be created.
 
 The header shows sign-in and registration links while signed out. Once signed in, it shows the builder, automations, services, and a sign-out action.
 

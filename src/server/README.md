@@ -34,12 +34,12 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 
 ### Connector credentials
 
-Until the connection store lands, connectors that need an account read a token from the environment
-(or `.env` with Docker). A node uses the user's stored connection first and falls back to these.
+A node uses the account the user connected on the Services page (`/connections/{service}/start`)
+first. Without one, it falls back to a token read from the environment (or `.env` with Docker).
 
 | Variable | Used by | What |
 | --- | --- | --- |
-| `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional: without it the Gmail nodes fail with `no_credentials`. |
+| `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional fallback for users who have not connected Gmail: without either, the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 
 ## Sign in with an identity provider (OpenID Connect)

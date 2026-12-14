@@ -165,7 +165,7 @@
 	"auth_server_error": "Le serveur d’authentification a renvoyé l’erreur {status}.",
 	"auth_unexpected_error": "Une erreur inattendue d’authentification s’est produite.",
 	"auth_register_accepted": "Compte créé. Connectez-vous pour continuer.",
-	"auth_login_accepted": "Connecté en tant que {email}. Le jeton reste en mémoire jusqu’au rechargement de la page.",
+	"auth_login_accepted": "Connecté en tant que {email}. Vous restez connecté dans cet onglet jusqu’à sa fermeture.",
 	"auth_have_account": "Vous avez déjà un compte ?",
 	"auth_need_account": "Nouveau sur AREA ?",
 	"oidc_providers_label": "Se connecter avec un autre compte",

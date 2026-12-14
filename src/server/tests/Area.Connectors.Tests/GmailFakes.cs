@@ -29,7 +29,7 @@ public sealed class FakeGmail : HttpMessageHandler, IHttpClientFactory
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 }
 
-/// <summary>What the engine hands nodes while the connection store is not wired: it always refuses.</summary>
+/// <summary>What the engine hands a node whose user has not connected the service: it always refuses.</summary>
 public sealed class NotConnected : IConnectionAccessor
 {
     public Task<string> GetAccessTokenAsync(CancellationToken ct) =>

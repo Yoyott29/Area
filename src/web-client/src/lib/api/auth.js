@@ -7,8 +7,30 @@ import { validateOAuthAuthorizationUrl } from '#lib/oauth/authorization-url.js';
 // back with this state, so a link carrying someone else's sign-in cannot log this browser in.
 const LOGIN_STATE_KEY = 'area:login-state';
 
-let accessToken = null;
-export const isAuthenticated = writable(false);
+// The access token is kept in sessionStorage: it survives a reload or an address typed in the same tab,
+// stays out of other tabs, and is dropped when the tab closes. Nothing is stored on the server render.
+const ACCESS_TOKEN_KEY = 'area:access-token';
+
+function readStoredToken() {
+	try {
+		return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(ACCESS_TOKEN_KEY);
+	} catch {
+		// Storage can be disabled by the browser: the token then lives in memory only, as before.
+		return null;
+	}
+}
+
+function storeToken(token) {
+	try {
+		if (token) sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+		else sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+	} catch {
+		// Same as above: no storage, memory only.
+	}
+}
+
+let accessToken = readStoredToken();
+export const isAuthenticated = writable(Boolean(accessToken));
 
 export class AuthNetworkError extends Error {
 	constructor(cause) {
@@ -79,6 +101,7 @@ async function acceptToken(result) {
 
 	const user = await getCurrentUser();
 	if (!user.response.ok) return user;
+	storeToken(token);
 	isAuthenticated.set(true);
 	return { ...result, user: user.data };
 }
@@ -144,5 +167,6 @@ export function getAccessToken() {
 
 export function clearAccessToken() {
 	accessToken = null;
+	storeToken(null);
 	isAuthenticated.set(false);
 }

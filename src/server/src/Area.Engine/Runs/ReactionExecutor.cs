@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Area.Abstractions;
 using Area.Core.Registry;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Area.Engine.Runs;
@@ -12,7 +13,7 @@ namespace Area.Engine.Runs;
 /// reaction that fails is recorded as failed and the next ones still run; a later reference to its
 /// output fails as invalid_reference, since it left none.
 /// </summary>
-public sealed class ReactionExecutor(INodeRegistry registry, TimeProvider clock, EngineOptions options, ILogger logger)
+public sealed class ReactionExecutor(INodeRegistry registry, IServiceScopeFactory scopes, TimeProvider clock, EngineOptions options, ILogger logger)
 {
     /// <param name="triggerId">The trigger's node id: {{ trigger_id.key }} reads the event's output.</param>
     public async Task RunAsync(IClaimedRun claimed, string triggerId, ReactionPlan plan, PolledEvent polled, CancellationToken ct)
@@ -109,7 +110,8 @@ public sealed class ReactionExecutor(INodeRegistry registry, TimeProvider clock,
 
             // Exactly the key of the step's run_steps row: one row and one key per (run, node).
             var key = $"{run.RunId}:{reaction.Id}";
-            var context = new ReactionContext(run.UserId, key, input.Value, NoConnection.Instance);
+            var connection = new StoredConnection(scopes, run.UserId, node.ServiceId);
+            var context = new ReactionContext(run.UserId, key, input.Value, connection);
             var output = await node.ExecuteAsync(context, linked.Token);
             return new ReactionStep(reaction.Id, reaction.Type, 1, input, JsonSerializer.SerializeToElement(output), null, startedAt);
         }
