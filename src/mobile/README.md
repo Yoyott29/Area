@@ -7,7 +7,7 @@ Android app of AREA, written with Flutter. It lists the automations of an accoun
 | This file | Install, develop and build the app |
 | [DEMO.md](DEMO.md) | Step-by-step script of the MVP demo |
 | [DOC.md](DOC.md) | Progress of the mobile tasks, what remains, known limits |
-| [Technical choice](../documentation/AREA/src/routes/developer/mobile/+page.svelte) | Why Flutter, compared with the alternatives |
+| [Technical choice](../../documentation/AREA/src/routes/developer/mobile/+page.svelte) | Why Flutter, compared with the alternatives |
 
 ## What the app does
 
@@ -44,10 +44,10 @@ For a phone only, `docker compose --profile mobile build --build-arg TARGET_PLAT
 
 ## Develop
 
-Flutter 3.44.0 and the Android SDK; `flutter doctor` checks the installation. The same version is pinned in `mobile/Dockerfile` and in the CI: change the three together.
+Flutter 3.44.0 and the Android SDK; `flutter doctor` checks the installation. The same version is pinned in `src/mobile/Dockerfile` and in the CI: change the three together.
 
 ```bash
-cd mobile
+cd src/mobile
 flutter pub get        # also generates lib/l10n/app_localizations*.dart
 flutter run            # phone with USB debugging, or an emulator
 ```
@@ -67,13 +67,13 @@ flutter test
 Android only updates an app when the new `.apk` is signed with the same key. Without your own key, local and Docker builds use different debug keys, and the old app must be uninstalled first. To sign both with one key, create it once:
 
 ```bash
-cd mobile/android
+cd src/mobile/android
 PASS=$(openssl rand -hex 16)
 keytool -genkeypair -keystore area-release.jks -alias area -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=AREA"
 printf 'storeFile=area-release.jks\nstorePassword=%s\nkeyAlias=area\nkeyPassword=%s\n' "$PASS" "$PASS" > key.properties
 ```
 
-Never commit the two files (both are git-ignored) and keep a copy of them. The Docker build picks them up from `mobile/android/`.
+Never commit the two files (both are git-ignored) and keep a copy of them. The Docker build picks them up from `src/mobile/android/`.
 
 ## Code
 

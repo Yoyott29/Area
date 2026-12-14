@@ -10,7 +10,7 @@ Issue #35. Evidence that the provider tokens a user links to AREA are never stor
 | `refresh_token_enc` | provider refresh token (nullable) | AES-256-GCM blob |
 | `key_version` | version of the key used | integer, equal to the blob's first byte |
 
-Blob layout, written by `TokenProtector` (`server/src/Area.Infrastructure/TokenProtector.cs`):
+Blob layout, written by `TokenProtector` (`src/server/src/Area.Infrastructure/TokenProtector.cs`):
 
 ```
 [key version: 1 byte][nonce: 12 bytes, random per encryption][ciphertext][GCM tag: 16 bytes]
@@ -52,7 +52,7 @@ Any altered byte, truncated blob, unknown version or blob from another key raise
 
 ## Measured proof
 
-`server/tests/Area.Api.Tests/TokenProtectorTests.cs` (unit) and `TokenEncryptionDatabaseTests.cs`
+`src/server/tests/Area.Api.Tests/TokenProtectorTests.cs` (unit) and `TokenEncryptionDatabaseTests.cs`
 (Integration, real PostgreSQL 19): round trip, two encryptions of one token differ, every single
 flipped byte is refused, truncated or foreign-key blobs are refused, errors name service and user,
 v1 rows read after rotation and rewritten as v2, missing/malformed key stops startup, and the raw

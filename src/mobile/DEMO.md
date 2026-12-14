@@ -38,7 +38,7 @@ Once per account. The session lasts 24 hours, so log in again on the day of the 
 2. From the repository root on the computer, create the workflow:
 
 ```bash
-python3 mobile/create_demo_workflow.py
+python3 src/mobile/create_demo_workflow.py
 ```
 
 The script asks for the email and password of the account, the owner and name of the repository, the Discord webhook URL and the ntfy topic. Secrets are typed hidden and are not written to disk by the script. `Created and enabled:` means it worked.

@@ -12,7 +12,7 @@
 <li><strong>Only if</strong> its title contains <code>urgent</code>,</li>
 <li><strong>Then</strong> post a message on a Discord channel and send a push notification to a phone (ntfy).</li>
 </ol>
-<p>Step-by-step demo scripts: from the browser, <code>src/web-client/DEMO.md</code>; from the Android app, <code>mobile/DEMO.md</code>.</p>
+<p>Step-by-step demo scripts: from the browser, <code>src/web-client/DEMO.md</code>; from the Android app, <code>src/mobile/DEMO.md</code>.</p>
 
 <h2 id="features">What you can do</h2>
 <table>

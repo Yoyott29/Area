@@ -2,7 +2,7 @@
 
 Build and save a GitHub automation in the browser, trigger it with a new urgent issue, then inspect its execution. About 5 minutes once everything is installed.
 
-> **Same backend, different builder capabilities:** web and Android automations are executed by the same server. The Android app does not create workflows; its demo workflow is created by `python3 mobile/create_demo_workflow.py`. The current web builder puts every reaction in the condition's `Then` branch, so this browser-created automation sends both Discord and ntfy only when the issue title contains `urgent`. That is a limitation of the web builder, not different execution behaviour between the clients.
+> **Same backend, different builder capabilities:** web and Android automations are executed by the same server. The Android app does not create workflows; its demo workflow is created by `python3 src/mobile/create_demo_workflow.py`. The current web builder puts every reaction in the condition's `Then` branch, so this browser-created automation sends both Discord and ntfy only when the issue title contains `urgent`. That is a limitation of the web builder, not different execution behaviour between the clients.
 
 ## Before the demo
 

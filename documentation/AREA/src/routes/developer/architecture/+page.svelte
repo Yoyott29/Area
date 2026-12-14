@@ -156,7 +156,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <strong>Otherwise</strong> post a simple “new issue” message on Discord.</p>
 </blockquote>
 <p>That is 1 trigger, 1 condition and 3 reaction nodes (2 on the “then” branch, 1 on the “else” branch). It satisfies the MVP requirement “a trigger, at least two reactions, and one condition”.</p>
-<p>The Defense 2 demo runs the same shape with another condition: the issue <strong>title</strong> contains <code>urgent</code> (<code>&#123;&#123;trigger.title&#125;&#125;</code>, <code>contains</code>, <code>urgent</code>). Its step-by-step script is <code>mobile/DEMO.md</code>.</p>
+<p>The Defense 2 demo runs the same shape with another condition: the issue <strong>title</strong> contains <code>urgent</code> (<code>&#123;&#123;trigger.title&#125;&#125;</code>, <code>contains</code>, <code>urgent</code>). Its step-by-step script is <code>src/mobile/DEMO.md</code>.</p>
 <h3 id="the-story-in-8-steps">The story in 8 steps</h3>
 <ol>
 <li><strong>Connect services (once).</strong> Only the services that act on a user's account need a connection. For Gmail, the user clicks <em>Connect Gmail</em>; the server answers with the URL of Google's OAuth2 consent page (<code>GET /connections/gmail/start</code>); Google redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token (PKCE), <strong>encrypts them</strong> and stores them in <code>user_services</code>. OAuth2 connections are still in progress: the server side exists with Google as the only provider, and the web and mobile clients do not offer the connection yet. The MVP workflow needs no connection: a public GitHub repository is read with the server's token (<code>GITHUB_TOKEN</code>), ntfy needs no account, and the Discord webhook URL is a parameter of the reaction (<code>webhook_url</code>).</li>
@@ -313,7 +313,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
     C5 --&gt; GAPI
     AUTH --&gt; IDP</code>`}</pre>
 <h3 id="net-solution-layout">.NET solution layout</h3>
-<pre class="language-undefined">{@html `<code class="language-undefined">server/
+<pre class="language-undefined">{@html `<code class="language-undefined">src/server/
   Area.sln
   src/
     Area.Abstractions/        &lt;- the connector SDK: INodeType, ITriggerNode, IReactionNode,
@@ -1098,7 +1098,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 >9. Adding a new service, step by step</h2>
 <p>Example: a tiny <strong>ntfy</strong> service (push notifications to a phone, no account needed) with one reaction. This is also the kind of trivial node we can add live during the defense (ENG-EXT criterion).</p>
 <p><strong>1. Create the project</strong> (references <code>Area.Abstractions</code> only):</p>
-<pre class="language-bash">{@html `<code class="language-bash"><span class="token builtin class-name">cd</span> server/src
+<pre class="language-bash">{@html `<code class="language-bash"><span class="token builtin class-name">cd</span> src/server/src
 dotnet new classlib <span class="token parameter variable">-n</span> Area.Connectors.Ntfy
 dotnet <span class="token function">add</span> Area.Connectors.Ntfy reference Area.Abstractions
 dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token function">add</span> Area.Connectors.Ntfy</code>`}</pre>
@@ -1134,7 +1134,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 
     <span class="token keyword">private</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">NtfyResponse</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">string</span></span> Id<span class="token punctuation">)</span><span class="token punctuation">;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
-<p><strong>3. Register it</strong> (<code>AddNtfyConnector.cs</code> in <code>server/src/Area.Connectors.Ntfy/</code>), the only “wiring” file:</p>
+<p><strong>3. Register it</strong> (<code>AddNtfyConnector.cs</code> in <code>src/server/src/Area.Connectors.Ntfy/</code>), the only “wiring” file:</p>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">class</span> <span class="token class-name">NtfyConnector</span>
 <span class="token punctuation">&#123;</span>
     <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token return-type class-name">IServiceCollection</span> <span class="token function">AddNtfyConnector</span><span class="token punctuation">(</span><span class="token keyword">this</span> <span class="token class-name">IServiceCollection</span> services<span class="token punctuation">)</span>

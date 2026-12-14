@@ -18,7 +18,7 @@ Tools (install only what your layer needs):
 | --- | --- |
 | Server | .NET SDK 10, PostgreSQL (through Docker) |
 | Web | Node.js 22, npm |
-| Mobile | Flutter 3.44.0 (the version pinned in `mobile/Dockerfile`), Android SDK / emulator |
+| Mobile | Flutter 3.44.0 (the version pinned in `src/mobile/Dockerfile`), Android SDK / emulator |
 | Everything | Docker and Docker Compose, Git |
 
 Quick check: `dotnet --version`, `node --version`, `flutter --version`, `docker compose version`.
@@ -141,14 +141,14 @@ The web CI runs `npm audit --audit-level=high` against `src/web-client/package-l
 
 ## 7. Adding a service, an action or a reaction
 
-The server is code-first: a connector is a C# project. Each action is a `Trigger<TParams, TOutput>` class and each reaction a `Reaction<TParams, TOutput>` class (contracts in `server/src/Area.Abstractions`). A registry checks them at startup and generates `/about.json` from them, so there is no manual list and the engine never changes. Connectors reference only `Area.Abstractions`: they cannot touch the engine, the database or another connector. `server/src/Area.Connectors.Timer` is the smallest example, `server/src/Area.Connectors.Ntfy` the smallest reaction.
+The server is code-first: a connector is a C# project. Each action is a `Trigger<TParams, TOutput>` class and each reaction a `Reaction<TParams, TOutput>` class (contracts in `src/server/src/Area.Abstractions`). A registry checks them at startup and generates `/about.json` from them, so there is no manual list and the engine never changes. Connectors reference only `Area.Abstractions`: they cannot touch the engine, the database or another connector. `src/server/src/Area.Connectors.Timer` is the smallest example, `src/server/src/Area.Connectors.Ntfy` the smallest reaction.
 
 ### Steps
 
-1. **Create the project** in `server/src/` and declare it:
+1. **Create the project** in `src/server/src/` and declare it:
 
    ```bash
-   cd server
+   cd src/server
    dotnet new classlib -n Area.Connectors.Xxx -o src/Area.Connectors.Xxx
    dotnet add src/Area.Connectors.Xxx reference src/Area.Abstractions
    dotnet add src/Area.Api reference src/Area.Connectors.Xxx
@@ -189,17 +189,17 @@ The server is code-first: a connector is a C# project. Each action is a `Trigger
    }
    ```
 
-   Then add one line to `server/src/Area.Api/Program.cs`: `builder.Services.AddXxxConnector();`
+   Then add one line to `src/server/src/Area.Api/Program.cs`: `builder.Services.AddXxxConnector();`
 
-4. **Add the project to the root `Dockerfile`**: one `COPY server/src/Area.Connectors.Xxx/Area.Connectors.Xxx.csproj server/src/Area.Connectors.Xxx/` line next to the others. Without it the tests pass but `docker compose up --build` fails; the CI compares this list with `server/src`.
+4. **Add the project to the server image** (`src/server/Dockerfile`): one `COPY src/Area.Connectors.Xxx/Area.Connectors.Xxx.csproj src/Area.Connectors.Xxx/` line next to the others (paths are relative to `src/server`, the build context). Without it the tests pass but `docker compose up --build` fails; the CI compares this list with `src/server/src`.
 
-5. **Configuration**: if the connector needs a secret or a server address, read it from configuration, add the variable to `.env.example` (with a comment saying where to get it) and to the `server` environment in `docker-compose.yml`, and document it in the README. For OAuth2, declare a provider under `Area:OAuth:<provider>:*` (see `server/src/Area.Infrastructure/OAuth`).
+5. **Configuration**: if the connector needs a secret or a server address, read it from configuration, add the variable to `.env.example` (with a comment saying where to get it) and to the `server` environment in `docker-compose.yml`, and document it in the README. For OAuth2, declare a provider under `Area:OAuth:<provider>:*` (see `src/server/src/Area.Infrastructure/OAuth`).
 
-6. **Test and check**: unit tests in `server/tests/` (connectors are tested against a fake `HttpMessageHandler`), then `dotnet format`, `dotnet build` and `dotnet test`. Start the stack and check that the service and its nodes appear in `GET /about.json`. The registry stops the server at startup if an id is duplicated or malformed, and `Area.Api.Tests` checks that every node has a description, a parameter schema and outputs.
+6. **Test and check**: unit tests in `src/server/tests/` (connectors are tested against a fake `HttpMessageHandler`), then `dotnet format`, `dotnet build` and `dotnet test`. Start the stack and check that the service and its nodes appear in `GET /about.json`. The registry stops the server at startup if an id is duplicated or malformed, and `Area.Api.Tests` checks that every node has a description, a parameter schema and outputs.
 
-7. **Document and open the PR**: list the node in the connector table of `server/README.md` and on the documentation site (`documentation/AREA/src/routes/`), update `server/openapi/area.json` if an endpoint changed, then open a PR with the `server` label.
+7. **Document and open the PR**: list the node in the connector table of `src/server/README.md` and on the documentation site (`documentation/AREA/src/routes/`), update `src/server/openapi/area.json` if an endpoint changed, then open a PR with the `server` label.
 
-More details (interfaces, parameters, OAuth2, polling): [server/README.md](server/README.md#add-a-connector) and the [architecture page](documentation/AREA/src/routes/developer/architecture/+page.svelte).
+More details (interfaces, parameters, OAuth2, polling): [src/server/README.md](src/server/README.md#add-a-connector) and the [architecture page](documentation/AREA/src/routes/developer/architecture/+page.svelte).
 
 ## 8. Getting help
 

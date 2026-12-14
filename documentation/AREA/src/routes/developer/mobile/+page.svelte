@@ -7,7 +7,7 @@
 <p><strong>Decision: Flutter (Dart).</strong> Runner-up and fallback: Kotlin + Jetpack Compose. Last reviewed: 2026-12-01.</p>
 
 <h2 id="current-state">Current state (14 December 2026)</h2>
-<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: the subject keeps building out of the mobile client. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/README.md" rel="nofollow"><code>mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/DEMO.md" rel="nofollow"><code>mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/mobile/DOC.md" rel="nofollow"><code>mobile/DOC.md</code></a>.</p>
+<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: the subject keeps building out of the mobile client. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/README.md" rel="nofollow"><code>src/mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DEMO.md" rel="nofollow"><code>src/mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DOC.md" rel="nofollow"><code>src/mobile/DOC.md</code></a>.</p>
 <table>
 <thead>
 <tr>
@@ -356,7 +356,7 @@
 </thead>
 <tbody>
 <tr><td>Debug (what the demo Dockerfile ships today)</td><td><code>flutter build apk --debug</code></td><td>504 s</td><td>146 MB</td></tr>
-<tr><td>Release, all architectures, real app (<code>mobile/</code>), built by Docker Compose (task M5)</td><td><code>docker compose --profile mobile build --no-cache client_mobile</code> (Flutter 3.44.0 pinned)</td><td>268 s</td><td>51.3 MB</td></tr>
+<tr><td>Release, all architectures, real app (<code>src/mobile/</code>), built by Docker Compose (task M5)</td><td><code>docker compose --profile mobile build --no-cache client_mobile</code> (Flutter 3.44.0 pinned)</td><td>268 s</td><td>51.3 MB</td></tr>
 <tr><td>Release, arm64 only</td><td><code>flutter build apk --release --analyze-size --target-platform android-arm64</code></td><td>461 s</td><td><strong>16.6 MB</strong></td></tr>
 </tbody>
 </table>

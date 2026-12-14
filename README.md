@@ -173,13 +173,12 @@ docker compose down -v     # also delete the database volume (every account and 
 ## Repository layout
 
 ```text
-server/                    ASP.NET Core API, engine, connectors and their tests
+src/server/                ASP.NET Core API, engine, connectors, their tests and the server Dockerfile
 src/web-client/            SvelteKit web client (JavaScript, French and English)
-mobile/                    Flutter Android app: README.md (develop, build), DEMO.md (demo script), DOC.md (progress)
+src/mobile/                Flutter Android app: README.md (develop, build), DEMO.md (demo script), DOC.md (progress)
 documentation/AREA/        documentation site (cd documentation/AREA && npm ci && npm run dev, needs Node.js 22+)
 documentation/security/    evidence notes of the security features
 explorations/              Plan-milestone experiments (not the product)
-Dockerfile                 server image
 docker-compose.yml         the whole stack
 .env.example               configuration template
 start.sh                   development launcher

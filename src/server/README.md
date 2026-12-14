@@ -1,11 +1,11 @@
 # AREA server
 
-ASP.NET Core (.NET 10) application server. Architecture: [the architecture page of the documentation site](../documentation/AREA/src/routes/developer/architecture/+page.svelte).
+ASP.NET Core (.NET 10) application server. Architecture: [the architecture page of the documentation site](../../documentation/AREA/src/routes/developer/architecture/+page.svelte).
 
 ## Run
 
 ```bash
-cd server
+cd src/server
 dotnet run --project src/Area.Api      # http://localhost:8080
 ```
 
@@ -52,7 +52,7 @@ dotnet format
 The `Integration` tests (the database ones) need Docker:
 `dotnet test --filter Category!=Integration` runs everything else.
 
-`server/openapi/area.json` is generated, never edited by hand: it is the API contract the clients build against, and `OpenApiContractTests` fails (and so does CI) when the app serves something else. After changing a route, refresh it from the repo root with `AREA_UPDATE_OPENAPI=1 dotnet test server/tests/Area.Api.Tests --filter FullyQualifiedName~OpenApiContractTests` and commit the file with the change.
+`src/server/openapi/area.json` is generated, never edited by hand: it is the API contract the clients build against, and `OpenApiContractTests` fails (and so does CI) when the app serves something else. After changing a route, refresh it from the repo root with `AREA_UPDATE_OPENAPI=1 dotnet test src/server/tests/Area.Api.Tests --filter FullyQualifiedName~OpenApiContractTests` and commit the file with the change.
 
 No test needs a database. If you exported `ConnectionStrings__Database` to run the server in another
 terminal, `dotnet test` inherits it and the API tries to migrate that database at startup: run the
@@ -63,8 +63,8 @@ tests with `Database__MigrateAtStartup=false`, or unset the variable first.
 `dotnet tool restore` installs `dotnet ef` (the version is pinned in `dotnet-tools.json`). From the repo root:
 
 ```bash
-dotnet ef migrations add <Name> --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure --output-dir Migrations
-dotnet ef database update      --project server/src/Area.Infrastructure --startup-project server/src/Area.Infrastructure
+dotnet ef migrations add <Name> --project src/server/src/Area.Infrastructure --startup-project src/server/src/Area.Infrastructure --output-dir Migrations
+dotnet ef database update      --project src/server/src/Area.Infrastructure --startup-project src/server/src/Area.Infrastructure
 ```
 
 The server applies migrations before serving its first request. To run it against a database someone
@@ -72,7 +72,7 @@ else migrates - a managed instance, or a stub in a test that only describes a de
 `Database:MigrateAtStartup=false` in appsettings or `Database__MigrateAtStartup=false` in the
 environment. The process then starts against that connection string without touching the schema.
 
-The schema is the one the team validated ([database model page](../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
+The schema is the one the team validated ([database model page](../../documentation/AREA/src/routes/developer/database/+page.svelte), SQL in `explorations/db/schema.sql`). One owner per migration round, migrations reviewed like code: `Area.Api.Tests/DatabaseTests` applies them to a real PostgreSQL and checks the promises the engine is built on - one event starts one run, deleting a user leaves nothing behind, the scheduler finds the AREAs that are due.
 
 Two things bite when you write against this layer, both because ids and defaults come from the
 database rather than from your code:
@@ -180,7 +180,7 @@ Connectors reference only `Area.Abstractions`: they cannot touch the engine, the
 
 ## Add a connector
 
-Full walkthrough: [the architecture page of the documentation site](../documentation/AREA/src/routes/developer/architecture/+page.svelte). In short:
+Full walkthrough: [the architecture page of the documentation site](../../documentation/AREA/src/routes/developer/architecture/+page.svelte). In short:
 
 1. `dotnet new classlib -n Area.Connectors.Xxx` in `src/`, reference `Area.Abstractions`, add it to `Area.sln`.
 2. One class per action (`Trigger<TParams, TOutput>`) or reaction (`Reaction<TParams, TOutput>`). Parameters and outputs are records; DataAnnotations (`[Required]`, `[Range]`, `[RegularExpression]`, `[StringLength]`, `[Description]`) become the JSON Schema in `about.json`. Each validation attribute takes a French `ErrorMessage` (see [Validation errors](#validation-errors)). See `Area.Connectors.Timer` for an example.
