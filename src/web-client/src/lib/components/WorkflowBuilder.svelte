@@ -10,7 +10,6 @@
 		validateNodeParameters
 	} from '#lib/workflows/workflow.js';
 
-	const steps = [m.builder_step_when(), m.builder_step_condition(), m.builder_step_then()];
 	const emptyOperators = new Set(['is_empty', 'is_not_empty']);
 
 	let catalog = $state(null);
@@ -21,11 +20,18 @@
 	let triggerType = $state('');
 	let triggerParams = $state({});
 	let includeCondition = $state(false);
+	const steps = $derived([
+		m.builder_step_when(),
+		m.builder_step_condition(),
+		m.builder_step_then(),
+		...(includeCondition ? [m.builder_step_else()] : [])
+	]);
 	let conditionLeft = $state('');
 	let conditionOperator = $state('contains');
 	let conditionRight = $state('');
 	let conditionRightType = $state('string');
-	let reactions = $state([]);
+	let thenReactions = $state([]);
+	let elseReactions = $state([]);
 	let nextReactionKey = 1;
 	let validationErrors = $state([]);
 	let apiError = $state('');
@@ -55,7 +61,8 @@
 					conditionLeft,
 					conditionOperator,
 					conditionRight,
-					reactions
+					reactions: thenReactions,
+					elseReactions
 				})
 			: null
 	);
@@ -101,12 +108,25 @@
 		triggerParams = updateObjectValue(triggerParams, name, value);
 	}
 
-	function updateReactionParam(key, name, value) {
-		reactions = reactions.map((reaction) =>
+	function getBranchReactions(branch) {
+		return branch === 'else' ? elseReactions : thenReactions;
+	}
+
+	function setBranchReactions(branch, reactions) {
+		if (branch === 'else') {
+			elseReactions = reactions;
+		} else {
+			thenReactions = reactions;
+		}
+	}
+
+	function updateReactionParam(branch, key, name, value) {
+		const reactions = getBranchReactions(branch);
+		setBranchReactions(branch, reactions.map((reaction) =>
 			reaction.key === key
 				? { ...reaction, params: updateObjectValue(reaction.params, name, value) }
 				: reaction
-		);
+		));
 	}
 
 	function updateObjectValue(object, name, value) {
@@ -119,29 +139,33 @@
 		return next;
 	}
 
-	function addReaction() {
-		if (!reactionOptions.length || reactions.length >= 20) return;
-		reactions = [
+	function addReaction(branch) {
+		if (!reactionOptions.length || thenReactions.length + elseReactions.length >= 20) return;
+		const reactions = getBranchReactions(branch);
+		setBranchReactions(branch, [
 			...reactions,
 			{
 				key: nextReactionKey++,
 				type: reactionOptions[0].type,
 				params: defaultNodeParameters(reactionOptions[0])
 			}
-		];
+		]);
 	}
 
-	function removeReaction(key) {
-		reactions = reactions.filter((reaction) => reaction.key !== key);
+	function removeReaction(branch, key) {
+		setBranchReactions(
+			branch,
+			getBranchReactions(branch).filter((reaction) => reaction.key !== key)
+		);
 	}
 
-	function updateReactionType(key, type) {
+	function updateReactionType(branch, key, type) {
 		const node = reactionOptions.find((option) => option.type === type);
-		reactions = reactions.map((reaction) =>
+		setBranchReactions(branch, getBranchReactions(branch).map((reaction) =>
 			reaction.key === key
 				? { ...reaction, type, params: defaultNodeParameters(node) }
 				: reaction
-		);
+		));
 	}
 
 	function validateCurrentStep() {
@@ -165,8 +189,18 @@
 			) {
 				errors.push(m.builder_condition_value_required());
 			}
-		} else if (currentStep === 2) {
-			if (!reactions.length) errors.push(m.builder_reaction_required());
+		} else if (currentStep === 2 || (includeCondition && currentStep === 3)) {
+			const branch = currentStep === 3 ? 'else' : 'then';
+			const reactions = getBranchReactions(branch);
+			if (!includeCondition && !thenReactions.length) {
+				errors.push(m.builder_reaction_required());
+			} else if (
+				includeCondition &&
+				currentStep === 3 &&
+				thenReactions.length + elseReactions.length === 0
+			) {
+				errors.push(m.builder_any_reaction_required());
+			}
 			for (const [index, reaction] of reactions.entries()) {
 				const node = reactionOptions.find((option) => option.type === reaction.type);
 				if (!node) {
@@ -242,6 +276,61 @@
 		return Object.values(validation).flat().filter((message) => typeof message === 'string');
 	}
 </script>
+
+{#snippet reactionEditor(branch, branchReactions)}
+	<div class="reaction-list">
+		{#each branchReactions as reaction, index (reaction.key)}
+			{@const selectedReaction = reactionOptions.find((node) => node.type === reaction.type)}
+			<fieldset class="reaction-card">
+				<legend>{m.builder_reaction_legend({ number: index + 1 })}</legend>
+				<div class="reaction-heading">
+					<div class="form-field">
+						<label for={`reaction-type-${reaction.key}`}>{m.builder_reaction_label()}</label>
+						<select
+							id={`reaction-type-${reaction.key}`}
+							name={`reaction-type-${reaction.key}`}
+							required
+							value={reaction.type}
+							onchange={(event) =>
+								updateReactionType(branch, reaction.key, event.currentTarget.value)}
+						>
+							{#each reactionOptions as node (node.type)}
+								<option value={node.type}>{node.serviceName} — {node.name}</option>
+							{/each}
+						</select>
+					</div>
+					<button
+						class="remove-button"
+						type="button"
+						aria-label={m.builder_remove_reaction({ number: index + 1 })}
+						onclick={() => removeReaction(branch, reaction.key)}
+					>
+						{m.builder_remove_button()}
+					</button>
+				</div>
+				{#if selectedReaction}
+					<p class="node-description">{selectedReaction.description}</p>
+					<NodeParameterFields
+						node={selectedReaction}
+						values={reaction.params}
+						fieldPrefix={`reaction-${reaction.key}`}
+						onchange={(name, value) =>
+							updateReactionParam(branch, reaction.key, name, value)}
+					/>
+				{/if}
+			</fieldset>
+		{/each}
+	</div>
+
+	<button
+		class="secondary-button"
+		type="button"
+		disabled={!reactionOptions.length || thenReactions.length + elseReactions.length >= 20}
+		onclick={() => addReaction(branch)}
+	>
+		{m.builder_add_reaction()}
+	</button>
+{/snippet}
 
 <section class="builder" aria-labelledby="builder-title">
 	<header class="builder-heading">
@@ -444,7 +533,7 @@
 						{/if}
 					{/if}
 				</section>
-			{:else}
+			{:else if currentStep === 2}
 				<section aria-labelledby="then-title">
 					<h2 id="then-title">{m.builder_step_then()}</h2>
 					<p class="step-help">{m.builder_then_description()}</p>
@@ -453,60 +542,18 @@
 						<p class="notice" role="status">{m.builder_no_reactions()}</p>
 					{/if}
 
-					<div class="reaction-list">
-						{#each reactions as reaction, index (reaction.key)}
-							{@const selectedReaction = reactionOptions.find((node) => node.type === reaction.type)}
-							<fieldset class="reaction-card">
-								<legend>{m.builder_reaction_legend({ number: index + 1 })}</legend>
-								<div class="reaction-heading">
-									<div class="form-field">
-										<label for={`reaction-type-${reaction.key}`}>
-											{m.builder_reaction_label()}
-										</label>
-										<select
-											id={`reaction-type-${reaction.key}`}
-											name={`reaction-type-${reaction.key}`}
-											required
-											value={reaction.type}
-											onchange={(event) =>
-												updateReactionType(reaction.key, event.currentTarget.value)}
-										>
-											{#each reactionOptions as node (node.type)}
-												<option value={node.type}>{node.serviceName} — {node.name}</option>
-											{/each}
-										</select>
-									</div>
-									<button
-										class="remove-button"
-										type="button"
-										aria-label={m.builder_remove_reaction({ number: index + 1 })}
-										onclick={() => removeReaction(reaction.key)}
-									>
-										{m.builder_remove_button()}
-									</button>
-								</div>
-								{#if selectedReaction}
-									<p class="node-description">{selectedReaction.description}</p>
-									<NodeParameterFields
-										node={selectedReaction}
-										values={reaction.params}
-										fieldPrefix={`reaction-${reaction.key}`}
-										onchange={(name, value) =>
-											updateReactionParam(reaction.key, name, value)}
-									/>
-								{/if}
-							</fieldset>
-						{/each}
-					</div>
+					{@render reactionEditor('then', thenReactions)}
+				</section>
+			{:else}
+				<section aria-labelledby="else-title">
+					<h2 id="else-title">{m.builder_step_else()}</h2>
+					<p class="step-help">{m.builder_else_description()}</p>
 
-					<button
-						class="secondary-button"
-						type="button"
-						disabled={!reactionOptions.length || reactions.length >= 20}
-						onclick={addReaction}
-					>
-						{m.builder_add_reaction()}
-					</button>
+					{#if reactionOptions.length === 0}
+						<p class="notice" role="status">{m.builder_no_reactions()}</p>
+					{/if}
+
+					{@render reactionEditor('else', elseReactions)}
 				</section>
 			{/if}
 
@@ -644,7 +691,7 @@
 
 	.step-navigation ol {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
 		gap: 0.5rem;
 		margin: 0;
 		padding: 0;

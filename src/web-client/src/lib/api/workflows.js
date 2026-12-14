@@ -174,6 +174,10 @@ export async function updateWorkflowEnabled(id, enabled) {
 	return body;
 }
 
+export async function deleteWorkflow(id) {
+	await request(`/areas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
 export async function listWorkflowRuns(id, signal) {
 	const { body, response } = await request(`/areas/${encodeURIComponent(id)}/runs`, {
 		signal

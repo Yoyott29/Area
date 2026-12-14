@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getAccessToken } from '#lib/api/auth.js';
 	import {
+		deleteWorkflow,
 		listWorkflowRuns,
 		listWorkflows,
 		updateWorkflowEnabled,
@@ -19,6 +20,9 @@
 	let updateBusy = $state({});
 	let updateErrors = $state({});
 	let updateNotices = $state({});
+	let deleteBusy = $state({});
+	let deleteErrors = $state({});
+	let deleteNotice = $state('');
 	let expandedHistory = $state({});
 	let historyByAutomation = $state({});
 	let historyBusy = $state({});
@@ -84,7 +88,7 @@
 
 	async function toggleEnabled(automation) {
 		const { id } = automation;
-		if (updateBusy[id] || !signedIn) return;
+		if (updateBusy[id] || deleteBusy[id] || !signedIn) return;
 
 		updateBusy[id] = true;
 		updateErrors[id] = '';
@@ -103,6 +107,42 @@
 			updateErrors[id] = getErrorMessage(error);
 		} finally {
 			updateBusy[id] = false;
+		}
+	}
+
+	async function deleteAutomation(automation) {
+		const { id, name } = automation;
+		if (
+			deleteBusy[id] ||
+			updateBusy[id] ||
+			!signedIn ||
+			!window.confirm(m.automations_delete_confirm({ name }))
+		) {
+			return;
+		}
+
+		deleteBusy[id] = true;
+		deleteErrors[id] = '';
+		deleteNotice = '';
+
+		try {
+			await deleteWorkflow(id);
+			historyControllers.get(id)?.abort();
+			historyControllers.delete(id);
+			automations = automations.filter((item) => item.id !== id);
+			delete expandedHistory[id];
+			delete historyByAutomation[id];
+			delete historyBusy[id];
+			delete historyErrors[id];
+			delete updateErrors[id];
+			delete updateNotices[id];
+			listState = automations.length ? 'ready' : 'empty';
+			deleteNotice = m.automations_deleted_notice();
+		} catch (error) {
+			console.error(`Unable to delete automation ${id}`, error);
+			deleteErrors[id] = getErrorMessage(error);
+		} finally {
+			delete deleteBusy[id];
 		}
 	}
 
@@ -200,6 +240,10 @@
 			{/if}
 		</div>
 
+		{#if deleteNotice}
+			<p class="success" role="status" aria-live="polite">{deleteNotice}</p>
+		{/if}
+
 		{#if listState === 'loading'}
 			<p role="status" aria-live="polite">{m.automations_loading()}</p>
 		{:else if listState === 'auth_required'}
@@ -240,7 +284,7 @@
 								aria-label={automation.enabled
 									? m.automations_pause_action({ name: automation.name })
 									: m.automations_enable_action({ name: automation.name })}
-								disabled={!signedIn || updateBusy[automation.id]}
+								disabled={!signedIn || updateBusy[automation.id] || deleteBusy[automation.id]}
 								aria-busy={Boolean(updateBusy[automation.id])}
 								onclick={() => toggleEnabled(automation)}
 							>
@@ -258,15 +302,30 @@
 								aria-label={expandedHistory[automation.id]
 									? m.automations_hide_history_action({ name: automation.name })
 									: m.automations_show_history_action({ name: automation.name })}
-								disabled={!signedIn}
+								disabled={!signedIn || deleteBusy[automation.id]}
 								onclick={() => toggleHistory(automation)}
 							>
 								{expandedHistory[automation.id]
 									? m.automations_hide_history()
 									: m.automations_show_history()}
 							</button>
+							<button
+								class="danger-button"
+								type="button"
+								aria-label={m.automations_delete_action({ name: automation.name })}
+								disabled={!signedIn || deleteBusy[automation.id] || updateBusy[automation.id]}
+								aria-busy={Boolean(deleteBusy[automation.id])}
+								onclick={() => deleteAutomation(automation)}
+							>
+								{deleteBusy[automation.id]
+									? m.automations_deleting()
+									: m.automations_delete()}
+							</button>
 						</div>
 
+						{#if deleteErrors[automation.id]}
+							<p class="error" role="alert">{deleteErrors[automation.id]}</p>
+						{/if}
 						{#if updateErrors[automation.id]}
 							<p class="error" role="alert">{updateErrors[automation.id]}</p>
 						{/if}
@@ -524,6 +583,7 @@
 
 	.primary-link,
 	.secondary-button,
+	.danger-button,
 	.text-button {
 		display: inline-flex;
 		align-items: center;
@@ -548,6 +608,13 @@
 		border: 1px solid #53675e;
 		background: #18211d;
 		color: #d8e4de;
+		cursor: pointer;
+	}
+
+	.danger-button {
+		border: 1px solid #a95046;
+		background: #2b1715;
+		color: #ffb1a7;
 		cursor: pointer;
 	}
 
