@@ -18,8 +18,9 @@
 <ol class="mt-3 max-w-[100ch] list-decimal space-y-3 pl-6 leading-7">
   <li>
     <strong>Create an account.</strong> Open <code>http://localhost:8081</code>, choose
-    <em>Create account</em>, then log in. The session lives in the page: reloading it logs you
-    out.
+    <em>Create account</em>, then sign in. The <strong>FR</strong> / <strong>EN</strong> buttons of
+    the header switch the language. The session lives in the page: reloading it signs you out, and
+    <em>Sign out</em> in the header ends it.
   </li>
   <li>
     <strong>Choose a trigger.</strong> In <em>Build an automation</em>, name the automation and
@@ -37,9 +38,15 @@
   </li>
   <li>
     <strong>Follow its runs.</strong> In <em>My automations</em>, pause or resume each automation
-    and open its recent runs to see which steps succeeded or failed, and why.
+    and open its recent runs to see which steps succeeded or failed, and why. The server checks
+    the trigger about once a minute; its first check only records what already exists, so wait a
+    minute after creating the automation before opening a new issue.
   </li>
 </ol>
+
+<p class="mt-3 max-w-[100ch] leading-7">
+  A complete walkthrough with the MVP workflow is in <code>src/web-client/DEMO.md</code>.
+</p>
 
 <h2 class="mt-8 text-xl font-semibold">On the Android app</h2>
 <ol class="mt-3 max-w-[100ch] list-decimal space-y-3 pl-6 leading-7">
