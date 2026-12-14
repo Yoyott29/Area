@@ -425,7 +425,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <td><code>axe-core</code> 4.14.1 via <code>@axe-core/playwright</code> 4.14.1, Lighthouse CI</td>
 <td>2026-11-24</td>
 <td>110 M / 26 M</td>
-<td>Runs on every PR (see <a href="/developer/technical-choices">choix-techniques.md</a>)</td>
+<td>Planned, not in CI yet (<a href="https://github.com/Yoyott29/Area/issues/42" rel="nofollow">#42</a>, <a href="https://github.com/Yoyott29/Area/issues/57" rel="nofollow">#57</a>); see <a href="/developer/technical-choices">choix-techniques.md</a></td>
 </tr>
 <tr>
 <td>Unit and end-to-end tests</td>
