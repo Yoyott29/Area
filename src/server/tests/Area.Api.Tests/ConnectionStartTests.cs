@@ -133,6 +133,28 @@ public sealed class ConnectionStartTests(ApiDatabaseFixture api) : IClassFixture
         })));
     }
 
+    [Fact]
+    public void Two_providers_serving_one_service_stop_the_start_and_name_themselves()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => OAuthProviders.FromConfiguration(Config(new()
+        {
+            ["Area:OAuth:google:ClientId"] = "id",
+            ["Area:OAuth:google:ClientSecret"] = "secret",
+            ["Area:OAuth:google:RedirectUri"] = "http://localhost:8080/connections/callback",
+            ["Area:OAuth:demo:ServiceId"] = "gmail",
+            ["Area:OAuth:demo:ClientId"] = "id",
+            ["Area:OAuth:demo:ClientSecret"] = "secret",
+            ["Area:OAuth:demo:RedirectUri"] = "http://localhost:8080/connections/callback",
+            ["Area:OAuth:demo:AuthorizationEndpoint"] = "http://localhost:8090/authorize",
+            ["Area:OAuth:demo:TokenEndpoint"] = "http://idp:8090/token",
+        })));
+
+        Assert.Contains("google", error.Message);
+        Assert.Contains("demo", error.Message);
+        Assert.Contains("gmail", error.Message);
+        Assert.DoesNotContain("same key", error.Message);
+    }
+
     private static IConfiguration Config(Dictionary<string, string?> values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 }

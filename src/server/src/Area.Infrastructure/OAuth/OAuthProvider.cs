@@ -32,7 +32,17 @@ public sealed class OAuthProviders
 
     public OAuthProviders(IEnumerable<OAuthProvider> providers)
     {
-        _byService = providers.ToDictionary(p => p.ServiceId, StringComparer.Ordinal);
+        _byService = new Dictionary<string, OAuthProvider>(StringComparer.Ordinal);
+        foreach (var provider in providers)
+        {
+            // One service id has one provider: say which two fight over it instead of a raw key error.
+            if (!_byService.TryAdd(provider.ServiceId, provider))
+            {
+                throw new InvalidOperationException(
+                    $"OAuth providers '{_byService[provider.ServiceId].Id}' and '{provider.Id}' both serve "
+                    + $"service '{provider.ServiceId}'; at most one provider may serve a service id.");
+            }
+        }
     }
 
     public IReadOnlyCollection<OAuthProvider> All => _byService.Values;

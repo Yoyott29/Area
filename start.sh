@@ -26,6 +26,16 @@ if [ "$1" = "--docker" ]; then
     || echo "attention : JWT_SECRET vide -> clé de signature tirée au hasard à chaque démarrage, donc tout le monde est déconnecté au redémarrage."
   grep -qE '^GITHUB_TOKEN=[^[:space:]]+' .env \
     || echo "attention : GITHUB_TOKEN vide -> appels GitHub anonymes, 60 par heure pour toute la stack (un workflow au timer d'une minute les consomme)."
+  # Le fournisseur OAuth2 de démo (service idp) est actif par défaut : docker-compose.yml donne une valeur à
+  # chaque variable DEMO_IDP_*, donc un .env écrit avant leur existence démarre aussi. Il sert « gmail », et
+  # un seul fournisseur peut servir un service : avec Google rempli en plus, le serveur refuse de démarrer.
+  if grep -qE '^GOOGLE_OAUTH_CLIENT_ID=[^[:space:]]+' .env; then
+    echo "attention : GOOGLE_OAUTH_CLIENT_ID rempli, mais le fournisseur de démo sert déjà « gmail » : le serveur refusera"
+    echo "de démarrer. Retire les lignes Area__OAuth__demo__ du service server dans docker-compose.yml pour garder Google."
+  else
+    port=$(sed -n 's/^DEMO_IDP_PORT=//p' .env | head -n1)
+    echo "-> Fournisseur OAuth2 de démo sur http://localhost:${port:-8090} (service « gmail »)"
+  fi
   exec docker compose up --build
 fi
 

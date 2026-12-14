@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Area.Api\Area.Api.csproj" />
     <ProjectReference Include="..\..\src\Area.Infrastructure\Area.Infrastructure.csproj" />
+    <!-- The IdP has its own top-level Program, like the API: an alias keeps the two apart (extern alias idp). -->
+    <ProjectReference Include="..\..\src\Area.DemoIdp\Area.DemoIdp.csproj" Aliases="idp" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
