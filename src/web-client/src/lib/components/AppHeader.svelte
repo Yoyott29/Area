@@ -18,6 +18,7 @@
 			{#if $isAuthenticated}
 				<a href="/builder">{m.builder_link()}</a>
 				<a href="/automations">{m.automations_link()}</a>
+				<a href="/services">{m.services_link()}</a>
 				<button class="nav-button" type="button" onclick={signOut}>{m.logout_link()}</button>
 			{:else}
 				<a href="/login">{m.login_link()}</a>
