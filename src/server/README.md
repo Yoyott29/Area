@@ -51,7 +51,7 @@ endpoint. The server sees it as the OAuth provider `demo`, which serves the serv
 
 To walk the flow by hand:
 
-1. Start the stack: `cp .env.example .env && docker compose up --build` (or `bash start.sh --docker`).
+1. Start the stack: `cp .env.example .env && docker compose up --build`.
 2. Register and log in to get a bearer token:
    `curl -s -X POST localhost:8080/auth/register -H 'Content-Type: application/json' -d '{"email":"me@example.com","password":"correct-horse"}'`,
    then the same body on `/auth/login`; the answer carries `accessToken`.

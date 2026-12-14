@@ -181,6 +181,5 @@ documentation/security/    evidence notes of the security features
 explorations/              Plan-milestone experiments (not the product)
 docker-compose.yml         the whole stack
 .env.example               configuration template
-start.sh                   development launcher
 HOWTOCONTRIBUTE.md         commit norm, branches, pull requests, adding a connector
 ```
