@@ -4,6 +4,7 @@ AREA connects services: when an **action** happens in one service (for example a
 
 Epitech project, team of four. **Status: MVP.** The API (accounts, automations, run history), the engine (scheduler, condition, reactions, retries), the web client and the Android app exist; OAuth2 service connections are in progress. The catalogue has 5 services: Timer, GitHub, Discord, ntfy and Gmail.
 
+- [Documentation](#documentation)
 - [Run AREA on a clean machine](#run-area-on-a-clean-machine)
 - [Repository layout](#repository-layout)
 
@@ -183,3 +184,7 @@ docker-compose.yml         the whole stack
 .env.example               configuration template
 HOWTOCONTRIBUTE.md         commit norm, branches, pull requests, adding a connector
 ```
+
+## Documentation
+
+The whole documentation site lives at **[area-documentation.vercel.app](https://area-documentation.vercel.app/)**: the user guide (what AREA does, the catalogue, how to build an automation) and the developer notes (architecture, engine internals, database schema, token encryption and the technical choices behind them). Its sources are in `documentation/AREA/`: `npm ci && npm run dev` in that folder serves it locally, and it is deployed from `main`.
