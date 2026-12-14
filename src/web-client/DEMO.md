@@ -47,7 +47,8 @@ To preview the interface with simulated color-vision deficiencies, choose a mode
 7. Create the automation and confirm the success message.
 
 Before continuing, open **My automations**, refresh the list, and confirm `Web urgent issue demo` is enabled. This verifies that the workflow was saved from the web builder.
-Choose **Edit** beside the automation to reopen the wizard with its saved trigger, condition, and reactions. Change the name or a reaction, continue through the steps, and save to update the existing workflow.
+
+To show editing, choose **Edit** beside the automation. The wizard reopens on **When** with the saved name, trigger, condition, and reactions filled in. Keep the name (the rest of this script looks for it), change a reaction field such as the ntfy title, continue through the steps, and choose **Save changes**. The message `Changes saved for automation …` confirms that the existing automation was updated; its enabled state does not change.
 
 The web client has no manual **Check now** button: the GitHub trigger polls once a minute. Its first poll establishes a baseline and deliberately ignores issues that were already open; a baseline poll with no new issue does not create a run in history. After creating the automation, wait at least one minute before opening a **new** issue titled, for example, `urgent: web demo notification`.
 

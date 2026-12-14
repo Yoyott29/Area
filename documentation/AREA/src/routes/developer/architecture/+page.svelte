@@ -1280,8 +1280,8 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td></td>
-<td><code>PATCH /areas/&#123;id&#125;</code> <code>&#123; "enabled": false &#125;</code></td>
-<td>Enable / disable (mobile)</td>
+<td><code>PATCH /areas/&#123;id&#125;</code> <code>&#123; enabled?, name?, definition? &#125;</code></td>
+<td>Change only the fields sent: enable / disable (mobile, web), rename or replace the workflow (web builder); validated like <code>POST</code>, <code>400</code> when invalid</td>
 </tr>
 <tr>
 <td></td>

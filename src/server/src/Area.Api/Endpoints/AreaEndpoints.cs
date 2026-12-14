@@ -20,7 +20,7 @@ namespace Area.Api.Endpoints;
 public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 
 // Body of PATCH /areas/{id}: update any supplied automation fields; absent fields are left unchanged.
-public sealed record UpdateAreaRequest(bool? Enabled, string? Name = null, JsonElement? Definition = null);
+public sealed record UpdateAreaRequest(bool? Enabled = null, string? Name = null, JsonElement? Definition = null);
 
 // One automation in a list, without its workflow document. LastRunStatus and LastRunAt describe the
 // most recent run, whatever its status; both are null while the automation has no run.
@@ -158,10 +158,9 @@ public static class AreaEndpoints
 
         var errors = validator.Validate(body.Definition);
         var name = body.Name?.Trim() ?? "";
-        if (name.Length == 0 || name.Length > 100)
+        if (CheckName(name) is { } nameError)
         {
-            errors.Add(new ValidationError("name", ValidationCodes.NameLength,
-                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."));
+            errors.Add(nameError);
         }
         if (errors.Count > 0)
         {
@@ -222,10 +221,9 @@ public static class AreaEndpoints
 
         var errors = new List<ValidationError>();
         var name = body.Name?.Trim();
-        if (body.Name is not null && (name is null || name.Length == 0 || name.Length > 100))
+        if (name is not null && CheckName(name) is { } nameError)
         {
-            errors.Add(new ValidationError("name", ValidationCodes.NameLength,
-                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."));
+            errors.Add(nameError);
         }
         if (body.Definition is JsonElement definition)
         {
@@ -363,6 +361,13 @@ public static class AreaEndpoints
 
         return TypedResults.Accepted((string?)null, new RunQueuedResponse(run.Id, run.Status));
     }
+
+    // The rule for a trimmed automation name, shared by POST and PATCH. Null when the name is valid.
+    private static ValidationError? CheckName(string name) =>
+        name.Length is > 0 and <= 100
+            ? null
+            : new ValidationError("name", ValidationCodes.NameLength,
+                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).");
 
     // A new automation has not run yet.
     private static AreaResponse ToResponse(AreaRow area) =>
