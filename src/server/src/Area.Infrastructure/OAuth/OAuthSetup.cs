@@ -17,6 +17,7 @@ public static class OAuthSetup
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(OAuthProviders.FromConfiguration(configuration));
+        services.AddSingleton(LoginProviders.FromConfiguration(configuration));
         // One long-lived client; the connection lifetime keeps it honest about DNS changes.
         services.TryAddSingleton(_ => new OAuthTokenClient(new HttpClient(
             new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
@@ -24,6 +25,7 @@ public static class OAuthSetup
             Timeout = TimeSpan.FromSeconds(15),
         }));
         services.AddScoped<OAuthFlow>();
+        services.AddScoped<LoginFlow>();
         services.AddScoped<ConnectionTokens>();
         return services;
     }

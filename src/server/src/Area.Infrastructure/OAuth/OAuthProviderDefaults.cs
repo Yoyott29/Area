@@ -22,5 +22,17 @@ internal sealed record OAuthProviderDefaults(
         "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send",
         new Dictionary<string, string> { ["access_type"] = "offline", ["prompt"] = "consent" });
 
+    // Signing in with Google (OpenID Connect): who the user is, nothing more. No refresh token is asked
+    // for, and select_account lets someone with two Google accounts pick one.
+    private static readonly OAuthProviderDefaults GoogleLogin = new(
+        null,
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "https://oauth2.googleapis.com/token",
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        "openid email profile",
+        new Dictionary<string, string> { ["prompt"] = "select_account" });
+
     public static OAuthProviderDefaults For(string providerId) => providerId == "google" ? Google : Unknown;
+
+    public static OAuthProviderDefaults ForLogin(string providerId) => providerId == "google" ? GoogleLogin : Unknown;
 }

@@ -62,6 +62,7 @@ app.UseAuthorization();
 app.MapOpenApi("/openapi.json");
 app.MapAboutEndpoints();
 app.MapAuthEndpoints();
+app.MapOidcEndpoints();
 app.MapAreaEndpoints();
 app.MapConnectionEndpoints();
 app.MapAreaHealth();

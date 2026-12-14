@@ -74,6 +74,14 @@ services:
       Area__OAuth__demo__TokenEndpoint: http://idp:8090/token
       Area__OAuth__demo__UserInfoEndpoint: http://idp:8090/userinfo
       Area__OAuth__demo__Scopes: demo.read
+      # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
+      # the browser back to this page of the web client.
+      Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback
+      # "google": on once GOOGLE_OAUTH_CLIENT_ID is filled in .env. The Google client must also list
+      # ${PUBLIC_API_URL}/auth/oidc/callback among its authorized redirect URIs.
+      Area__Login__google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      Area__Login__google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      Area__Login__google__RedirectUri: ${PUBLIC_API_URL:-http://localhost:8080}/auth/oidc/callback
       # Gmail OAuth access token for the gmail.* nodes. Empty: those nodes fail with no_credentials.
       GMAIL_ACCESS_TOKEN: ${GMAIL_ACCESS_TOKEN:-}
     ports:

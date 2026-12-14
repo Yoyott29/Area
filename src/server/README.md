@@ -78,6 +78,26 @@ providers that are not fallbacks and serve the same service id still stop the st
 Two honest limits: the idp keeps every code and token in memory, so a restart forgets them (a stored connection
 then fails to refresh and has to be made again), and there is exactly one demo account.
 
+## Sign in with an identity provider (OpenID Connect)
+
+Besides email and password, a user can sign in with an identity provider. The login page lists the providers
+from `GET /auth/oidc/providers`; with `docker compose up` that is `google`, once `GOOGLE_OAUTH_CLIENT_ID` is set
+in `.env`. With no provider configured, the login page shows the password form only.
+
+1. `GET /auth/oidc/{provider}/start` returns the provider URL (authorization code + PKCE, scope `openid email profile`).
+2. The provider sends the browser to `GET /auth/oidc/callback`. The server reads the identity from the userinfo
+   endpoint (`sub`, `email`, `email_verified`) and signs in the user linked to that identity in `user_identities`.
+   A first sign-in creates a passwordless account, or joins the password account that has the same email when the
+   provider says the email is verified. An unverified email never joins an existing account (`account_exists`).
+3. The callback redirects to the web client (`Area__Web__LoginCallbackUrl`, default
+   `http://localhost:8081/login/callback`) with a one-time code in the URL fragment, never the JWT.
+4. The web client trades that code, with the state it started from, at `POST /auth/oidc/token` for the usual
+   access token. A code works once and lives one minute.
+
+Providers are configured under `Area__Login__{provider}__*`, with the same keys as `Area__OAuth__*`. A provider
+with an empty `ClientId` stays off. To sign in with Google, the Google client must also list
+`http://localhost:8080/auth/oidc/callback` among its authorized redirect URIs.
+
 ## Test and format
 
 ```bash
