@@ -71,6 +71,22 @@
 <p>3 points of margin, three domains (engineering, security, systems), every member owns a part.</p>
 <h2 id="at-the-mvp">At the MVP</h2>
 <p>At least 4 points must show progress. Target: <strong>ENG-EXT, SEC-CRYPTO, SYS-HEALTH, SEC-DEPS (6 points)</strong>. The rest is finished for the final product.</p>
+<h2 id="status">Status on 14/12 (Defense 2)</h2>
+<table>
+<thead>
+<tr><th>Feature</th><th>Pts</th><th>State</th><th>How to see it</th></tr>
+</thead>
+<tbody>
+<tr><td>ENG-EXT</td><td>2</td><td>Shown</td><td>GitHub, Discord, ntfy and Gmail were added as separate connector projects without changing the engine; each appears in <code>GET /about.json</code>. Connectors reference only <code>Area.Abstractions</code>, so the compiler forbids them to touch the engine.</td></tr>
+<tr><td>SEC-CRYPTO</td><td>2</td><td>Shown</td><td>OAuth tokens are encrypted with AES-256-GCM before they reach the database; the key (<code>TOKEN_ENCRYPTION_KEY</code>) lives outside the repository. Evidence note: <code>documentation/security/token-encryption.md</code>.</td></tr>
+<tr><td>SYS-HEALTH</td><td>1</td><td>Shown</td><td><code>GET /health</code> runs a real query on PostgreSQL with a 2-second budget: <code>docker compose stop db</code>, then <code>curl localhost:8080/health</code> answers <code>503</code> with <code>"database":"down"</code>.</td></tr>
+<tr><td>SEC-DEPS</td><td>1</td><td>Shown (web client)</td><td>The CI runs <code>npm audit --audit-level=high</code> on the web client and fails the pull request on a high vulnerability. Server and mobile dependencies are not scanned yet.</td></tr>
+<tr><td>ENG-ADR</td><td>1</td><td>Shown</td><td>The three decision records (connectors, workflow storage, engine) are Accepted.</td></tr>
+<tr><td>ENG-RETRY</td><td>2</td><td>In progress</td><td>Transient trigger failures are retried with growing delays, then the run ends in <code>dead_letter</code>; each event key runs once. Replaying a failed run is not served yet.</td></tr>
+<tr><td>SEC-AUTH</td><td>2</td><td>Not started</td><td>PKCE already protects the OAuth2 connection flow; the login with an external provider, rate limits and the redirect allow list remain.</td></tr>
+</tbody>
+</table>
+<p>Shown at the Defense 2: <strong>7 points out of 11</strong> (ENG-EXT, SEC-CRYPTO, SYS-HEALTH, SEC-DEPS, ENG-ADR), above the third required.</p>
 <h2 id="watch-out">Watch out</h2>
 <ul>
 <li>Each SEC feature needs an evidence note: attack, reproduction, protection, result, limits.</li>

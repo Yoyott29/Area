@@ -41,41 +41,41 @@
 
 <h2 id="arthur-p-back-s">Arthur P (back end, S)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S3</strong>: register and log in; account confirmation moves after the Defense 2 (<a href="https://github.com/Yoyott29/Area/issues/4" rel="nofollow">#4</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S5</strong>: save and validate workflows (<a href="https://github.com/Yoyott29/Area/issues/6" rel="nofollow">#6</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S7</strong>: engine: run the nodes, the condition, run history (<a href="https://github.com/Yoyott29/Area/issues/8" rel="nofollow">#8</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S12</strong>: CORS policy on the server, otherwise the browser blocks the web client's calls (<code>:8081</code>) to the API (<code>:8080</code>) (<a href="https://github.com/Yoyott29/Area/issues/81" rel="nofollow">#81</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F6</strong>: <code>about.json</code> from the registry (<a href="https://github.com/Yoyott29/Area/issues/31" rel="nofollow">#31</a>): taken over from JB, direct follow-up of S4</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>Archi</strong>: validate <a href="/developer/architecture">the architecture</a> and the <a href="/developer/decisions">ADRs</a> as a team, then update the architecture with what is actually coded (<a href="https://github.com/Yoyott29/Area/issues/13" rel="nofollow">#13</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>S3</strong>: register and log in; account confirmation moves after the Defense 2 (<a href="https://github.com/Yoyott29/Area/issues/4" rel="nofollow">#4</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>S5</strong>: save and validate workflows (<a href="https://github.com/Yoyott29/Area/issues/6" rel="nofollow">#6</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>S7</strong>: engine: run the nodes, the condition, run history (<a href="https://github.com/Yoyott29/Area/issues/8" rel="nofollow">#8</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>S12</strong>: CORS policy on the server, otherwise the browser blocks the web client's calls (<code>:8081</code>) to the API (<code>:8080</code>) (<a href="https://github.com/Yoyott29/Area/issues/81" rel="nofollow">#81</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>F6</strong>: <code>about.json</code> from the registry (<a href="https://github.com/Yoyott29/Area/issues/31" rel="nofollow">#31</a>): taken over from JB, direct follow-up of S4</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>Archi</strong>: validate <a href="/developer/architecture">the architecture</a> and the <a href="/developer/decisions">ADRs</a> as a team, then update the architecture with what is actually coded (<a href="https://github.com/Yoyott29/Area/issues/13" rel="nofollow">#13</a>) <em>(ADRs accepted on 10/12, architecture page aligned with the code)</em></li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Plan</strong>: updated roadmap + analysis of the changes since the Defense Plan (<a href="https://github.com/Yoyott29/Area/issues/47" rel="nofollow">#47</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>ENG-EXT</strong>: demonstrable proof: GitHub, Discord and ntfy added without touching the engine</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>ENG-EXT</strong>: demonstrable proof: GitHub, Discord and ntfy added without touching the engine <em>(Gmail was added the same way)</em></li>
 </ul>
 
 <h2 id="jb-flexible-f">JB (flexible, F)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>S2</strong>: validate <a href="/developer/database">the database schema</a> and write the EF Core migrations (<a href="https://github.com/Yoyott29/Area/issues/3" rel="nofollow">#3</a>): Monday, the whole back end depends on it</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F2</strong>: Docker Compose at the repository root (database, server, web, APK build) + <code>.env.example</code> (<a href="https://github.com/Yoyott29/Area/issues/17" rel="nofollow">#17</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F5</strong>: hook runner without duplicate triggers (<a href="https://github.com/Yoyott29/Area/issues/30" rel="nofollow">#30</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F7</strong>: GitHub new-issue trigger and Discord webhook reaction (<a href="https://github.com/Yoyott29/Area/issues/32" rel="nofollow">#32</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>F16</strong>: ntfy connector, push notification reaction (<a href="https://github.com/Yoyott29/Area/issues/84" rel="nofollow">#84</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>S2</strong>: validate <a href="/developer/database">the database schema</a> and write the EF Core migrations (<a href="https://github.com/Yoyott29/Area/issues/3" rel="nofollow">#3</a>): Monday, the whole back end depends on it</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>F2</strong>: Docker Compose at the repository root (database, server, web, APK build) + <code>.env.example</code> (<a href="https://github.com/Yoyott29/Area/issues/17" rel="nofollow">#17</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>F5</strong>: hook runner without duplicate triggers (<a href="https://github.com/Yoyott29/Area/issues/30" rel="nofollow">#30</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>F7</strong>: GitHub new-issue trigger and Discord webhook reaction (<a href="https://github.com/Yoyott29/Area/issues/32" rel="nofollow">#32</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>F16</strong>: ntfy connector, push notification reaction (<a href="https://github.com/Yoyott29/Area/issues/84" rel="nofollow">#84</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled checked> <strong>F9</strong>: <code>/health</code> endpoint that says which dependency is down, SYS-HEALTH (<a href="https://github.com/Yoyott29/Area/issues/18" rel="nofollow">#18</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <em>After the Defense 2</em> <strong>F4</strong>: OAuth2 connection + token storage (<a href="https://github.com/Yoyott29/Area/issues/29" rel="nofollow">#29</a>), with the Google OAuth2 test users</li>
-<li class="task-list-item"><input type="checkbox" disabled> <em>After the Defense 2</em> <strong>F10</strong>: Gmail connector (<a href="https://github.com/Yoyott29/Area/issues/34" rel="nofollow">#34</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <em>Bonus</em> <strong>F11</strong>: start SEC-CRYPTO, tokens encrypted in the database (<a href="https://github.com/Yoyott29/Area/issues/35" rel="nofollow">#35</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <em>After the Defense 2</em> <strong>F4</strong>: OAuth2 connection + token storage (<a href="https://github.com/Yoyott29/Area/issues/29" rel="nofollow">#29</a>), with the Google OAuth2 test users <em>(server side done; the web and mobile screens are still in progress)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <em>After the Defense 2</em> <strong>F10</strong>: Gmail connector (<a href="https://github.com/Yoyott29/Area/issues/34" rel="nofollow">#34</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <em>Bonus</em> <strong>F11</strong>: start SEC-CRYPTO, tokens encrypted in the database (<a href="https://github.com/Yoyott29/Area/issues/35" rel="nofollow">#35</a>) <em>(encrypted with AES-256-GCM, evidence note in documentation/security/token-encryption.md)</em></li>
 </ul>
 
 <h2 id="eliott-web-w">Eliott (web, W)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W1</strong>: Svelte web client skeleton (shared components, FR/EN) (<a href="https://github.com/Yoyott29/Area/issues/19" rel="nofollow">#19</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W2</strong>: register / login screens + API client generated from the OpenAPI document (<a href="https://github.com/Yoyott29/Area/issues/36" rel="nofollow">#36</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W6</strong>: When / Only if / Then builder, at least enough to create the MVP workflow (<a href="https://github.com/Yoyott29/Area/issues/40" rel="nofollow">#40</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W7</strong>: automations list + runs (<a href="https://github.com/Yoyott29/Area/issues/41" rel="nofollow">#41</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>W11</strong>: serve the real client (<code>src/web-client</code>) in Docker Compose instead of the exploration client (<a href="https://github.com/Yoyott29/Area/issues/80" rel="nofollow">#80</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>W5</strong>: services screen (<a href="https://github.com/Yoyott29/Area/issues/39" rel="nofollow">#39</a>): without OAuth2 for the Defense 2, the webhook URL and the ntfy topic can be entered in the builder</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>F1</strong>: CI (build + tests on every PR) (<a href="https://github.com/Yoyott29/Area/issues/16" rel="nofollow">#16</a>): taken over from JB, W4 depends on it</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>W4</strong>: dependency scan that blocks the PR in CI, SEC-DEPS (<a href="https://github.com/Yoyott29/Area/issues/38" rel="nofollow">#38</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>W3</strong>: ADRs, ENG-ADR: the 3 move to Accepted once the architecture is validated (<a href="https://github.com/Yoyott29/Area/issues/37" rel="nofollow">#37</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>W12</strong>: move the 3 ADRs from Proposed to Accepted, to show ENG-ADR (<a href="https://github.com/Yoyott29/Area/issues/82" rel="nofollow">#82</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>W1</strong>: Svelte web client skeleton (shared components, FR/EN) (<a href="https://github.com/Yoyott29/Area/issues/19" rel="nofollow">#19</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>W2</strong>: register / login screens + API client generated from the OpenAPI document (<a href="https://github.com/Yoyott29/Area/issues/36" rel="nofollow">#36</a>) <em>(the API client is a set of small fetch modules, not generated)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>W6</strong>: When / Only if / Then builder, at least enough to create the MVP workflow (<a href="https://github.com/Yoyott29/Area/issues/40" rel="nofollow">#40</a>) <em>(every reaction goes under the condition for now)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>W7</strong>: automations list + runs (<a href="https://github.com/Yoyott29/Area/issues/41" rel="nofollow">#41</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>W11</strong>: serve the real client (<code>src/web-client</code>) in Docker Compose instead of the exploration client (<a href="https://github.com/Yoyott29/Area/issues/80" rel="nofollow">#80</a>)</li>
+<li class="task-list-item"><input type="checkbox" disabled> <strong>W5</strong>: services screen (<a href="https://github.com/Yoyott29/Area/issues/39" rel="nofollow">#39</a>): without OAuth2 for the Defense 2, the webhook URL and the ntfy topic can be entered in the builder <em>(in review: PR #121)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>F1</strong>: CI (build + tests on every PR) (<a href="https://github.com/Yoyott29/Area/issues/16" rel="nofollow">#16</a>): taken over from JB, W4 depends on it</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>W4</strong>: dependency scan that blocks the PR in CI, SEC-DEPS (<a href="https://github.com/Yoyott29/Area/issues/38" rel="nofollow">#38</a>) <em>(npm audit on the web client)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>W3</strong>: ADRs, ENG-ADR: the 3 move to Accepted once the architecture is validated (<a href="https://github.com/Yoyott29/Area/issues/37" rel="nofollow">#37</a>)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>W12</strong>: move the 3 ADRs from Proposed to Accepted, to show ENG-ADR (<a href="https://github.com/Yoyott29/Area/issues/82" rel="nofollow">#82</a>)</li>
 </ul>
 
 <h2 id="arthur-v-mobile-m">Arthur V (mobile, M)</h2>
@@ -91,8 +91,8 @@
 
 <h2 id="everyone">Everyone</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>Clean clone:</strong> by Saturday 13/12, one member clones the repository, follows the README only and runs <code>docker compose up --build</code></li>
-<li class="task-list-item"><input type="checkbox" disabled> 🔴 <strong>Demo:</strong> MVP workflow tested end to end from the web and from mobile</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>Clean clone:</strong> by Saturday 13/12, one member clones the repository, follows the README only and runs <code>docker compose up --build</code> <em>(done on 12/12 and 13/12)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> 🔴 <strong>Demo:</strong> MVP workflow tested end to end from the web and from mobile</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Defense:</strong> prepare the Defense 2, everyone explains their own contribution (<a href="https://github.com/Yoyott29/Area/issues/49" rel="nofollow">#49</a>)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Additional features:</strong> decide the final selection at the 11/12 meeting and update <a href="/developer/additional-features">the features page</a></li>
 <li class="task-list-item"><input type="checkbox" disabled> Every PR adds its tests</li>
@@ -121,8 +121,8 @@
 
 <h2 id="review-filled-in-at-the-1112-meeting">Review (filled in at the 11/12 meeting)</h2>
 <ul>
-<li>Done:</li>
-<li>Carried over to sprint 3:</li>
-<li>Retro (keep / change):</li>
+<li>Done: every 🔴 task of the server, flexible, web and mobile lists. The MVP workflow runs end to end from a clean clone (database, server, web client and <code>.apk</code> from Docker Compose), and is tested from the web and from mobile. Ahead of plan: OAuth2 connections and token encryption on the server (F4, F11) and the Gmail connector (F10).</li>
+<li>Carried over to sprint 3: the plan analysis (#47), the web and mobile OAuth2 screens (W5, M7), the Defense 2 preparation (#49), and merging <code>dev</code> into <code>main</code> so that a default clone gets the stack.</li>
+<li>Retro (keep / change): to fill in as a team.</li>
 </ul>
 </article>

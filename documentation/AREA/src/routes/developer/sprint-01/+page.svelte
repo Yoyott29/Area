@@ -16,7 +16,7 @@
   rel="nofollow"
 >#2</a>)</li>
 <li class="task-list-item"><input type="checkbox" checked disabled> <strong>S4</strong>: interfaces for services, actions and reactions + a registry that generates <code>about.json</code> (<a href="https://github.com/Yoyott29/Area/issues/5" rel="nofollow">#5</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>Archi</strong>: team meeting to validate the <a
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>Archi</strong>: team meeting to validate the <a
   href="/developer/architecture"
 >architecture</a> and the 3 <a href="/developer/decisions">decisions</a> (Proposed → Accepted)</li>
 <li class="task-list-item"><input type="checkbox" checked disabled> <strong>PR #11</strong>: get it reviewed and merge it</li>
@@ -24,24 +24,24 @@
 </ul>
 <h2 id="jb-flexible-f">JB (flexible, F)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> <strong>S2</strong>: validate the <a href="/developer/database">database schema</a> and write the EF Core migrations (<a
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>S2</strong>: validate the <a href="/developer/database">database schema</a> and write the EF Core migrations (<a
   href="https://github.com/Yoyott29/Area/issues/3"
   rel="nofollow"
 >#3</a>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>F1</strong>: CI (automatic build + tests on every PR) and removal of the R-Type leftovers (<code>auto-version.yml</code>, <code>deploy.yml</code>)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>F2</strong>: Docker Compose at the repository root (database, server, web)</li>
-<li class="task-list-item"><input type="checkbox" disabled> <strong>F9</strong>: <code>/health</code> endpoint</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>F1</strong>: CI (automatic build + tests on every PR) and removal of the R-Type leftovers (<code>auto-version.yml</code>, <code>deploy.yml</code>) <em>(done 06/12)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>F2</strong>: Docker Compose at the repository root (database, server, web) <em>(done 07/12)</em></li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>F9</strong>: <code>/health</code> endpoint <em>(done 06/12)</em></li>
 </ul>
 <h2 id="eliott-web-w">Eliott (web, W)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> <strong>W1</strong>: Svelte web client skeleton (shared components, FR/EN)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>W1</strong>: Svelte web client skeleton (shared components, FR/EN) <em>(done 06/12)</em></li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Demo</strong>: test the demo button in a real browser</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>Docs</strong>: review <a href="/developer/frontend">frontend.md</a> ("Team factor" section, static SvelteKit, Paraglide)</li>
 <li class="task-list-item"><input type="checkbox" disabled> <strong>GitHub</strong>: protect the <code>main</code> branch (PR required, 1 review)</li>
 </ul>
 <h2 id="arthur-v-mobile-m">Arthur V (mobile, M)</h2>
 <ul class="contains-task-list">
-<li class="task-list-item"><input type="checkbox" disabled> <strong>M1</strong>: install Flutter, test the demo on a real phone (APK built by Docker + TalkBack)</li>
+<li class="task-list-item"><input type="checkbox" checked disabled> <strong>M1</strong>: install Flutter, test the demo on a real phone (APK built by Docker + TalkBack)</li>
 <li class="task-list-item"><input type="checkbox" checked disabled> <strong>Docs</strong>: record the APK size and build time in <a
   href="/developer/mobile"
 >mobile.md</a></li>
@@ -58,8 +58,8 @@
 </ul>
 <h2 id="review-filled-in-at-the-0412-meeting">Review (filled in at the 04/12 meeting)</h2>
 <ul>
-<li>Done:</li>
-<li>Carried over to sprint 2:</li>
-<li>Retro (keep / change):</li>
+<li>Done: S1 and S4 (server skeleton, OpenAPI, node registry generating <code>about.json</code>), PR #11 merged, M1 and M2 (Flutter installed, release <code>.apk</code> on a real phone with TalkBack, app skeleton), APK size and build time recorded.</li>
+<li>Carried over to sprint 2: S2, F1, F2, F9 and W1, all finished on 06–07/12; the architecture validation (ADRs accepted on 10/12); the "how AREA works" defense part, the demo button test, the front-end page review and the protection of <code>main</code>, still open.</li>
+<li>Retro (keep / change): to fill in as a team.</li>
 </ul>
 </article>
