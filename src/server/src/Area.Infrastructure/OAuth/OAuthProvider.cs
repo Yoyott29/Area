@@ -5,7 +5,6 @@ namespace Area.Infrastructure.OAuth;
 /// <summary>
 /// One OAuth2 provider: where to send the user, where to trade the code, and who we are to it.
 /// ServiceId is the AREA service the grant belongs to (the google provider connects "gmail").
-/// A fallback provider serves its service only while no other provider does (the demo provider).
 /// </summary>
 public sealed record OAuthProvider(
     string Id,
@@ -17,14 +16,13 @@ public sealed record OAuthProvider(
     string ClientSecret,
     string RedirectUri,
     string Scopes,
-    IReadOnlyDictionary<string, string> AuthorizationParameters,
-    bool Fallback = false);
+    IReadOnlyDictionary<string, string> AuthorizationParameters);
 
 /// <summary>
 /// The providers that are configured. Configuration lives under Area:OAuth:{provider}:
 /// ClientId, ClientSecret, RedirectUri (all three needed to switch it on), and optionally
 /// ServiceId, AuthorizationEndpoint, TokenEndpoint, UserInfoEndpoint, Scopes (space separated),
-/// AuthParameters:{name} and Fallback (true: give the service up to any other provider of it). Endpoints are plain settings so a test can aim at a fake server.
+/// and AuthParameters:{name}. Endpoints are plain settings so a test can aim at a fake server.
 /// </summary>
 public sealed class OAuthProviders
 {
@@ -35,16 +33,11 @@ public sealed class OAuthProviders
     public OAuthProviders(IEnumerable<OAuthProvider> providers)
     {
         _byService = new Dictionary<string, OAuthProvider>(StringComparer.Ordinal);
-        // Real providers first, so a fallback only takes a service nobody else serves.
-        foreach (var provider in providers.OrderBy(p => p.Fallback))
+        foreach (var provider in providers)
         {
             // One service id has one provider: say which two fight over it instead of a raw key error.
             if (!_byService.TryAdd(provider.ServiceId, provider))
             {
-                if (provider.Fallback && !_byService[provider.ServiceId].Fallback)
-                {
-                    continue;
-                }
                 throw new InvalidOperationException(
                     $"OAuth providers '{_byService[provider.ServiceId].Id}' and '{provider.Id}' both serve "
                     + $"service '{provider.ServiceId}'; at most one provider may serve a service id.");
@@ -98,8 +91,7 @@ public sealed class OAuthProviders
             Url(id, "RedirectUri", redirect!.Trim()),
             string.Join(' ', (Pick(section["Scopes"], known.Scopes) ?? "")
                 .Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)),
-            parameters,
-            bool.TryParse(section["Fallback"], out var fallback) && fallback);
+            parameters);
     }
 
     private static string? Pick(params string?[] candidates) =>

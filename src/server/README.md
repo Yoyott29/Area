@@ -42,42 +42,6 @@ Until the connection store lands, connectors that need an account read a token f
 | `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional: without it the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 
-## Local OAuth2 provider
-
-`src/Area.DemoIdp` is a small identity provider that runs in the same compose stack (service `idp`, port 8090).
-It makes the authorization code + PKCE flow complete on one machine, with no internet and no third-party
-account: a consent page, a single-use code, a token endpoint that verifies the PKCE verifier, and a userinfo
-endpoint. The server sees it as the OAuth provider `demo`, which serves the service id `gmail`.
-
-To walk the flow by hand:
-
-1. Start the stack: `cp .env.example .env && docker compose up --build`.
-2. Register and log in to get a bearer token:
-   `curl -s -X POST localhost:8080/auth/register -H 'Content-Type: application/json' -d '{"email":"me@example.com","password":"correct-horse"}'`,
-   then the same body on `/auth/login`; the answer carries `accessToken`.
-3. Call `GET /connections/gmail/start` with `Authorization: Bearer <accessToken>`; it answers the authorization URL.
-4. Open that URL in a browser, click `Autoriser`, and read what the callback (`/connections/callback`) answers:
-   the connected account (`demo.user@example.test`), never a token. The tokens are in `user_services`, encrypted.
-
-| Variable (`.env`) | Default | What |
-| --- | --- | --- |
-| `DEMO_IDP_CLIENT_ID` | `area-demo` | Client id, read by both the server and the idp |
-| `DEMO_IDP_CLIENT_SECRET` | `area-demo-secret` | Client secret, read by both (a demo constant, not a secret) |
-| `DEMO_IDP_ACCOUNT_EMAIL` | `demo.user@example.test` | `email` of the demo account, shown as the connected account |
-| `DEMO_IDP_ACCOUNT_NAME` | `Demo User` | `name` of the demo account |
-| `DEMO_IDP_PORT` | `8090` | Port the idp is published on |
-| `DEMO_IDP_PUBLIC_URL` | `http://localhost:8090` | The idp as the browser reaches it (use the host IP on a LAN) |
-
-The redirect address the idp accepts is `PUBLIC_API_URL` plus `/connections/callback`. Inside the container the
-idp reads `DEMO_IDP_CLIENT_ID`, `DEMO_IDP_CLIENT_SECRET`, `DEMO_IDP_REDIRECT_URIS` (comma separated),
-`DEMO_IDP_ACCOUNT_EMAIL` and `DEMO_IDP_ACCOUNT_NAME`; the server reads `Area__OAuth__demo__*`.
-The demo provider is set as a fallback (`Area__OAuth__demo__Fallback: "true"`): to use Google instead, fill the
-three `GOOGLE_OAUTH_` variables in `.env`, and Google serves `gmail` while the demo provider steps aside. Two
-providers that are not fallbacks and serve the same service id still stop the start, naming both.
-
-Two honest limits: the idp keeps every code and token in memory, so a restart forgets them (a stored connection
-then fails to refresh and has to be made again), and there is exactly one demo account.
-
 ## Sign in with an identity provider (OpenID Connect)
 
 Besides email and password, a user can sign in with an identity provider. The login page lists the providers

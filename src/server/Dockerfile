@@ -20,11 +20,6 @@ COPY src/Area.Connectors.Timer/Area.Connectors.Timer.csproj src/Area.Connectors.
 COPY src/Area.Connectors.Ntfy/Area.Connectors.Ntfy.csproj src/Area.Connectors.Ntfy/
 COPY src/Area.Connectors.Gmail/Area.Connectors.Gmail.csproj src/Area.Connectors.Gmail/
 COPY src/Area.Api/Area.Api.csproj src/Area.Api/
-# Area.DemoIdp is not referenced by Area.Api: it is the demo OAuth2 provider the compose "idp" service
-# builds on its own. It is listed here because the CI step "The image definition lists every project"
-# compares this list against src/server/src, and because a stale list is what turns "docker compose up"
-# into NETSDK1004.
-COPY src/Area.DemoIdp/Area.DemoIdp.csproj src/Area.DemoIdp/
 RUN dotnet restore src/Area.Api/Area.Api.csproj
 
 COPY src/ src/

@@ -6,7 +6,7 @@
 <h1 id="token-security">Token security and OAuth2</h1>
 <p>
 Two questions this page answers: what a dump of the database actually reveals, and how a service gets
-connected without depending on the internet. Last reviewed: 2026-12-14.
+connected or a user signs in through a third party. Last reviewed: 2026-12-14.
 </p>
 <h2 id="1-provider-tokens-are-encrypted-at-rest">
 1. Provider tokens are encrypted at rest (SEC-CRYPTO)</h2>
@@ -113,59 +113,29 @@ provider then gets three endpoints from configuration: authorize, token, userinf
 <p>
 Nothing about a token, a code or a client secret is logged or echoed by the endpoints that handle them.
 </p>
-<h2 id="8-a-provider-inside-the-stack">8. A provider inside the stack: the demo IDP</h2>
+<h2 id="8-signing-in-with-google">8. Signing in with Google (OpenID Connect)</h2>
 <p>
-<code>src/server/src/Area.DemoIdp</code> is a real OAuth2 provider that ships in
-<code>docker-compose.yml</code> as the <code>idp</code> service, published on port 8090. It exists so the
-whole flow can be shown, and tested, on one machine: no internet, no Google account, nothing to register.
+The login page offers "Continue with Google" once <code>GOOGLE_OAUTH_CLIENT_ID</code> is set. It is the
+same authorization code flow with PKCE, with the scopes <code>openid email profile</code> and its own
+callback, <code>/auth/oidc/callback</code>. A login state is never accepted by the connection callback, and
+the other way round.
 </p>
-<table>
-<thead>
-<tr>
-<th>Endpoint</th>
-<th>What it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>GET /authorize</code></td>
-<td>Shows the consent page: it lists the requested scopes and the single demo account it signs in as.</td>
-</tr>
-<tr>
-<td><code>POST /authorize/consent</code></td>
-<td>Issues the code. The values stored for that <code>state</code> win over whatever the form posts.</td>
-</tr>
-<tr>
-<td><code>POST /token</code></td>
-<td>Trades code, verifier and client credentials for an access token, and checks the S256 challenge.</td>
-</tr>
-<tr>
-<td><code>GET /userinfo</code></td>
-<td>Names the account the token belongs to.</td>
-</tr>
-<tr>
-<td><code>GET /health</code></td>
-<td>What the container health check reads.</td>
-</tr>
-</tbody>
-</table>
+<ul>
+<li>
+The user is found by the Google <code>sub</code> in <code>user_identities</code>. A first sign-in creates a
+passwordless account, or joins the password account with the same email when Google says the email is
+verified. An unverified email never takes over an existing account.
+</li>
+<li>
+Our JWT never travels in a URL. The callback sends the browser back to the web client with a one-time code
+in the fragment, which no server receives; the web client trades it, with the state it started from, at
+<code>POST /auth/oidc/token</code>. A code works once and lives one minute, so a link carrying someone
+else's sign-in cannot log another browser in.
+</li>
+<li>Google's own tokens are used once, to read who the user is, and are not stored.</li>
+</ul>
 <p>
-The browser opens the address in <code>DEMO_IDP_PUBLIC_URL</code> (port <code>DEMO_IDP_PORT</code>), and
-the server calls the provider as <code>http://idp:8090</code> over the compose network, which is why the
-two addresses differ. <code>DEMO_IDP_CLIENT_ID</code> and <code>DEMO_IDP_CLIENT_SECRET</code> are demo
-constants prefilled in <code>.env.example</code>: they are not secrets. The environment keys of this
-provider are the <code>Area__OAuth__demo__*</code> variables of the server.
-</p>
-<p>
-<b>The demo provider is a fallback.</b> It serves the service id <code>gmail</code> only while Google is
-not configured. Filling the three <code>GOOGLE_OAUTH_*</code> variables hands <code>gmail</code> to
-Google and the demo provider steps aside, with nothing to edit: a service id has exactly one provider, and
-the rule that decides which one is in the code, not in <code>.env</code>.
-</p>
-<p>
-Proof: <code>src/server/tests/Area.DemoIdp.Tests</code> (39 tests on the endpoints, the PKCE check, the
-consent page and the error paths), <code>ConnectionStartTests.cs</code> for the fallback rule,
-<code>DemoIdpFlowTests.cs</code> for the API driving a real provider, and the flow run end to end in a
-browser against the compose stack.
+Proof: <code>src/server/tests/Area.Api.Tests/OidcLoginTests.cs</code> (account creation, linking, the
+refused takeover, single-use codes, the two callbacks kept apart) and <code>LoginProvidersTests.cs</code>.
 </p>
 </article>
