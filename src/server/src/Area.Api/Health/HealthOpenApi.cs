@@ -10,7 +10,8 @@ public static class HealthOpenApi
     public const string Tag = "Health";
     public const string Summary = "Server and per-dependency status.";
     public const string Description =
-        "Reports the server and every dependency. Only GET is served: any other method answers 405.";
+        "Reports the server and every dependency with its own status and duration in milliseconds. "
+        + "The probes run together and the whole answer takes under one second. Only GET is served: any other method answers 405.";
 
     // The contract owns the vocabulary: the implementation reports these values, it does not invent them.
     public const string Healthy = "healthy";
@@ -43,10 +44,20 @@ public static class HealthOpenApi
                 document.Tags.Add(new OpenApiTag { Name = Tag, Description = "Server status." });
             }
 
+            var duration = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Minimum = "0" };
             var dependency = new OpenApiSchema
             {
-                Type = JsonSchemaType.String,
-                Enum = [.. DependencyStatuses.Select(value => (JsonNode)JsonValue.Create(value)!)],
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "status", "durationMs" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [.. DependencyStatuses.Select(value => (JsonNode)JsonValue.Create(value)!)],
+                    },
+                    ["durationMs"] = duration,
+                },
             };
             var dependencies = new OpenApiSchema
             {
@@ -61,7 +72,7 @@ public static class HealthOpenApi
             var schema = new OpenApiSchema
             {
                 Type = JsonSchemaType.Object,
-                Required = new HashSet<string> { "status", "dependencies" },
+                Required = new HashSet<string> { "status", "durationMs", "dependencies" },
                 Properties = new Dictionary<string, IOpenApiSchema>
                 {
                     ["status"] = new OpenApiSchema
@@ -69,6 +80,7 @@ public static class HealthOpenApi
                         Type = JsonSchemaType.String,
                         Enum = [.. StatusNames.Select(value => (JsonNode)JsonValue.Create(value)!)],
                     },
+                    ["durationMs"] = duration,
                     ["dependencies"] = dependencies,
                 },
             };
@@ -90,7 +102,7 @@ public static class HealthOpenApi
                             {
                                 Schema = schema,
                                 Example = JsonNode.Parse(
-                                    """{"status":"healthy","dependencies":{"database":"not_configured","oidc":"not_configured","scheduler":"not_configured"}}"""),
+                                    """{"status":"healthy","durationMs":4,"dependencies":{"database":{"status":"up","durationMs":4},"oidc":{"status":"up","durationMs":0},"scheduler":{"status":"up","durationMs":0}}}"""),
                             },
                         },
                     },
@@ -103,7 +115,7 @@ public static class HealthOpenApi
                             {
                                 Schema = schema,
                                 Example = JsonNode.Parse(
-                                    """{"status":"unhealthy","dependencies":{"database":"down","oidc":"not_configured","scheduler":"not_configured"}}"""),
+                                    """{"status":"unhealthy","durationMs":703,"dependencies":{"database":{"status":"down","durationMs":703},"oidc":{"status":"not_configured","durationMs":0},"scheduler":{"status":"up","durationMs":0}}}"""),
                             },
                         },
                     },

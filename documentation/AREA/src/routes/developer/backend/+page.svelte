@@ -16,7 +16,7 @@
 <li>run <strong>hooks with nobody logged in</strong>: timers, polling and webhooks, without triggering the same event twice;</li>
 <li>run the <strong>workflow engine</strong>: a linear chain of nodes, one optional condition with two branches, at least 4 reactions, data substitution like <code>&#123;&#123; trigger.subject &#125;&#125;</code> that never runs user code; retries without duplicate effects (ENG-RETRY);</li>
 <li>let us <strong>add a connector without touching the engine</strong> (ENG-EXT) and expose the catalogue in <code>about.json</code>;</li>
-<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH; today only the database is probed, <code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>);</li>
+<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH: the database, the identity providers and the hook scheduler, each with its own status and duration);</li>
 <li>run in Docker Compose next to PostgreSQL (<a
   href="/developer/persistence"
 >persistence.md</a>).</li>
