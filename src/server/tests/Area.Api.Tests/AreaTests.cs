@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Area.Api.Endpoints;
+using Area.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Area.Api.Tests;
 
@@ -22,6 +25,8 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
           "else": []
         }
         """).RootElement;
+    private static readonly JsonElement UpdatedWorkflow =
+        JsonDocument.Parse(Workflow.ToString().Replace("\"minutes\": 5", "\"minutes\": 10")).RootElement;
 
     [Fact]
     public async Task A_created_automation_can_be_listed_and_read()
@@ -95,6 +100,110 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
         Assert.False(off.Enabled);
         var on = (await (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(true))).Content.ReadFromJsonAsync<AreaResponse>())!;
         Assert.True(on.Enabled);
+    }
+
+    [Fact]
+    public async Task Patch_can_update_the_name_and_workflow_definition()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/areas/{area.Id}",
+            new UpdateAreaRequest(null, "  Every 10 minutes  ", UpdatedWorkflow));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.Equal("Every 10 minutes", updated.Name);
+        Assert.True(updated.Enabled);
+        Assert.True(JsonElement.DeepEquals(UpdatedWorkflow, updated.Definition));
+    }
+
+    [Fact]
+    public async Task Patch_rejects_an_invalid_workflow_without_changing_the_automation()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+        var invalid = JsonDocument.Parse(Workflow.ToString().Replace(
+            "timer.every_x_minutes",
+            "unknown.trigger")).RootElement;
+
+        var response = await client.PatchAsJsonAsync(
+            $"/areas/{area.Id}",
+            new UpdateAreaRequest(null, "Changed name", invalid));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var read = (await client.GetFromJsonAsync<AreaResponse>($"/areas/{area.Id}"))!;
+        Assert.Equal(area.Name, read.Name);
+        Assert.True(JsonElement.DeepEquals(Workflow, read.Definition));
+    }
+
+    [Fact]
+    public async Task Patch_with_only_a_name_renames_and_keeps_the_workflow()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var response = await client.PatchAsync($"/areas/{area.Id}", JsonContent.Create(new { name = "  Renamed  " }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.Equal("Renamed", updated.Name);
+        Assert.True(updated.Enabled);
+        Assert.True(JsonElement.DeepEquals(Workflow, updated.Definition));
+        var list = (await client.GetFromJsonAsync<AreaSummary[]>("/areas"))!;
+        Assert.Equal("timer.every_x_minutes", Assert.Single(list).TriggerType);
+    }
+
+    [Fact]
+    public async Task Patch_with_a_blank_name_gets_400_and_keeps_the_old_name()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+
+        var response = await client.PatchAsync($"/areas/{area.Id}", JsonContent.Create(new { name = "   " }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!;
+        var codes = ((JsonElement)problem.Extensions["codes"]!).Deserialize<Dictionary<string, string[]>>()!;
+        Assert.Equal(["name_length"], codes["name"]);
+        var read = (await client.GetFromJsonAsync<AreaResponse>($"/areas/{area.Id}"))!;
+        Assert.Equal(area.Name, read.Name);
+    }
+
+    [Fact]
+    public async Task Patch_with_a_new_trigger_reschedules_the_automation_and_keeps_enabled()
+    {
+        var client = await api.LoggedInClientAsync();
+        var area = await CreateAsync(client);
+        // Paused, so the scheduler leaves the row alone, and moved away from the values PATCH must write.
+        (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(false))).EnsureSuccessStatusCode();
+        using (var scope = api.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AreaDb>();
+            await db.Areas.Where(a => a.Id == area.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(a => a.PollIntervalSeconds, 600)
+                .SetProperty(a => a.NextPollAt, DateTimeOffset.UtcNow.AddDays(1)));
+        }
+        var github = JsonDocument.Parse(Workflow.ToString().Replace(
+            "\"type\": \"timer.every_x_minutes\", \"params\": { \"minutes\": 5 }",
+            "\"type\": \"github.new_issue\", \"params\": { \"owner\": \"octocat\", \"repo\": \"hello-world\" }")).RootElement;
+
+        var before = DateTimeOffset.UtcNow;
+        var response = await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(Definition: github));
+        var after = DateTimeOffset.UtcNow;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
+        Assert.False(updated.Enabled);
+        Assert.True(JsonElement.DeepEquals(github, updated.Definition));
+        using (var scope = api.Factory.Services.CreateScope())
+        {
+            var row = await scope.ServiceProvider.GetRequiredService<AreaDb>().Areas.AsNoTracking().SingleAsync(a => a.Id == area.Id);
+            Assert.Equal("github.new_issue", row.TriggerType);
+            Assert.Equal(60, row.PollIntervalSeconds);
+            Assert.InRange(row.NextPollAt, before.AddSeconds(-1), after.AddSeconds(1));
+        }
     }
 
     [Fact]

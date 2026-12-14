@@ -13,7 +13,7 @@ public class ApiContractTests(WebApplicationFactory<Program> factory) : IClassFi
     [InlineData("get", "/areas", "200,401")]
     [InlineData("post", "/areas", "201,400,401")]
     [InlineData("get", "/areas/{id}", "200,401,404")]
-    [InlineData("patch", "/areas/{id}", "200,401,404")]
+    [InlineData("patch", "/areas/{id}", "200,400,401,404")]
     [InlineData("delete", "/areas/{id}", "204,401,404")]
     [InlineData("get", "/areas/{id}/runs", "200,400,401,404")]
     [InlineData("post", "/areas/{id}/runs", "202,401,404")]

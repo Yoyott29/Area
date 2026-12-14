@@ -278,6 +278,13 @@
 						</div>
 
 						<div class="automation-actions">
+							<a
+								class="secondary-button"
+								href={`/builder?edit=${encodeURIComponent(automation.id)}`}
+								aria-label={m.automations_edit_action({ name: automation.name })}
+							>
+								{m.automations_edit()}
+							</a>
 							<button
 								class="secondary-button"
 								type="button"

@@ -1,7 +1,13 @@
 <script>
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createWorkflow, loadWorkflowCatalog, WorkflowApiError } from '#lib/api/workflows.js';
+	import {
+		createWorkflow,
+		getWorkflow,
+		loadWorkflowCatalog,
+		updateWorkflow,
+		WorkflowApiError
+	} from '#lib/api/workflows.js';
 	import NodeParameterFields from './NodeParameterFields.svelte';
 	import {
 		CONDITION_OPERATORS,
@@ -10,6 +16,8 @@
 		validateNodeParameters
 	} from '#lib/workflows/workflow.js';
 
+	let { workflowId = null } = $props();
+	const isEditing = $derived(Boolean(workflowId));
 	const emptyOperators = new Set(['is_empty', 'is_not_empty']);
 
 	let catalog = $state(null);
@@ -76,17 +84,79 @@
 	async function loadCatalog(signal) {
 		catalogStatus = 'loading';
 		catalogError = '';
+		authRequired = false;
 		try {
 			catalog = await loadWorkflowCatalog(signal);
+			if (workflowId) {
+				const workflow = await getWorkflow(workflowId, signal);
+				loadWorkflowIntoBuilder(workflow);
+			} else {
+				const firstTrigger = triggers[0];
+				if (firstTrigger) selectTrigger(firstTrigger.type);
+			}
 			catalogStatus = 'ready';
-			const firstTrigger = triggers[0];
-			if (firstTrigger) selectTrigger(firstTrigger.type);
 		} catch (error) {
 			if (error instanceof Error && error.name === 'AbortError') return;
-			console.error('Unable to load workflow node catalog', error);
+			console.error('Unable to load workflow builder data', error);
 			catalogStatus = 'failed';
+			authRequired = error instanceof WorkflowApiError && error.status === 401;
 			catalogError = getApiErrorMessage(error);
 		}
+	}
+
+	function loadWorkflowIntoBuilder(workflow) {
+		const definition = workflow.definition;
+		const trigger = definition.trigger;
+		if (!trigger || !triggers.some((node) => node.type === trigger.type)) {
+			throw new WorkflowApiError('invalid_response');
+		}
+
+		selectTrigger(trigger.type);
+		name = workflow.name;
+		triggerParams = { ...trigger.params };
+
+		const condition = definition.condition;
+		includeCondition = condition !== undefined;
+		if (includeCondition) {
+			if (!condition.params || typeof condition.params !== 'object') {
+				throw new WorkflowApiError('invalid_response');
+			}
+			conditionLeft = condition.params.left;
+			conditionOperator = condition.params.operator;
+			conditionRight = condition.params.right ?? '';
+			conditionRightType =
+				typeof conditionRight === 'number'
+					? 'number'
+					: typeof conditionRight === 'boolean'
+						? 'boolean'
+						: 'string';
+		}
+
+		function toEditorReactions(reactions) {
+			if (
+				!Array.isArray(reactions) ||
+				reactions.some(
+					(reaction) =>
+						!reaction ||
+						typeof reaction.type !== 'string' ||
+						!reaction.params ||
+						typeof reaction.params !== 'object' ||
+						!reactionOptions.some((node) => node.type === reaction.type)
+				)
+			) {
+				throw new WorkflowApiError('invalid_response');
+			}
+			return reactions.map((reaction) => ({
+				key: nextReactionKey++,
+				type: reaction.type,
+				params: { ...reaction.params }
+			}));
+		}
+
+		thenReactions = toEditorReactions(
+			includeCondition ? definition.then : definition.steps
+		);
+		elseReactions = includeCondition ? toEditorReactions(definition.else) : [];
 	}
 
 	function selectTrigger(type) {
@@ -245,8 +315,12 @@
 		if (!workflowDefinition) return;
 		submitting = true;
 		try {
-			const created = await createWorkflow(name.trim(), workflowDefinition);
-			apiSuccess = m.builder_api_accepted({ id: created.id });
+			const saved = isEditing
+				? await updateWorkflow(workflowId, name.trim(), workflowDefinition)
+				: await createWorkflow(name.trim(), workflowDefinition);
+			apiSuccess = isEditing
+				? m.builder_api_updated({ id: saved.id })
+				: m.builder_api_accepted({ id: saved.id });
 		} catch (error) {
 			console.error('Unable to create workflow', error);
 			authRequired = error instanceof WorkflowApiError && error.status === 401;
@@ -264,6 +338,7 @@
 		if (error.kind === 'invalid_catalog') return m.builder_catalog_invalid();
 		if (error.kind === 'invalid_response') return m.builder_invalid_response();
 		if (error.status === 401) return m.builder_auth_required();
+		if (error.status === 404) return m.builder_edit_not_found();
 		if (error.status === 400) return m.builder_api_validation_failed();
 		if (error.status) return m.builder_server_error({ status: error.status });
 		return m.builder_unexpected_error();
@@ -335,8 +410,10 @@
 <section class="builder" aria-labelledby="builder-title">
 	<header class="builder-heading">
 		<p class="eyebrow">{m.builder_eyebrow()}</p>
-		<h1 id="builder-title">{m.builder_title()}</h1>
-		<p class="intro">{m.builder_description()}</p>
+		<h1 id="builder-title">{isEditing ? m.builder_edit_title() : m.builder_title()}</h1>
+		<p class="intro">
+			{isEditing ? m.builder_edit_description() : m.builder_description()}
+		</p>
 		<p class="backend-note" role="note">{m.builder_backend_notice()}</p>
 	</header>
 
@@ -345,6 +422,9 @@
 	{:else if catalogStatus === 'failed'}
 		<div class="error-summary" role="alert">
 			<p>{catalogError}</p>
+			{#if authRequired}
+				<a href="/login">{m.login_link()}</a>
+			{/if}
 			<button class="secondary-button" type="button" onclick={() => loadCatalog()}>
 				{m.builder_retry()}
 			</button>
@@ -621,6 +701,8 @@
 						{m.builder_submitting()}
 					{:else if currentStep < steps.length - 1}
 						{m.builder_next()}
+					{:else if isEditing}
+						{m.builder_save_changes()}
 					{:else}
 						{m.builder_create()}
 					{/if}
