@@ -22,9 +22,8 @@ internal sealed class GmailHttp(IHttpClientFactory httpFactory, GmailOptions opt
     public string UserUrl => BaseUrl + Uri.EscapeDataString(options.Account) + "/";
 
     /// <summary>
-    /// The stored connection first, then GMAIL_ACCESS_TOKEN. The fallback exists because the
-    /// connection store is not merged yet: until it is, the engine hands every node an accessor
-    /// that answers not_connected, and the environment token is the only way to reach a mailbox.
+    /// The user's stored Gmail connection first, then GMAIL_ACCESS_TOKEN for a user who has not
+    /// connected Gmail, or whose connection can no longer be used.
     /// </summary>
     public async Task<string> ResolveTokenAsync(IConnectionAccessor? connection, CancellationToken ct)
     {
