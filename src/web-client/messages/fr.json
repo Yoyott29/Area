@@ -86,6 +86,8 @@
 	"builder_invalid_json": "Saisissez un JSON valide.",
 	"builder_parameter_required": "Complétez le champ obligatoire {field} de la réaction {number}.",
 	"builder_parameter_invalid": "Vérifiez la valeur saisie pour {field}.",
+	"builder_reference_invalid": "Cette référence est mal écrite : indiquez l’identifiant d’un nœud, un point puis une de ses clés, par exemple trigger.title entre doubles accolades.",
+	"builder_reference_unknown": "Cette référence lit une donnée que ni le déclencheur ni une réaction précédente sur ce chemin ne produit. Choisissez une clé qu’ils publient.",
 	"builder_trigger_parameter_required": "Complétez le champ obligatoire {field} du déclencheur.",
 	"builder_fix_errors": "Corrigez ces éléments avant de continuer",
 	"builder_preview_label": "Aperçu du JSON du workflow",

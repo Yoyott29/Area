@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Area.Abstractions;
+using Area.Core.Catalog;
 using Area.Core.Registry;
 
 namespace Area.Core.Workflows;
@@ -19,6 +20,7 @@ public class WorkflowValidator(INodeRegistry registry)
     {
         var errors = new List<ValidationError>();
         var ids = new List<string>();
+        var scope = new ReferenceScope();
 
         if (definition.ValueKind != JsonValueKind.Object)
         {
@@ -37,7 +39,7 @@ public class WorkflowValidator(INodeRegistry registry)
         // The trigger: one action, its id is always "trigger".
         if (definition.TryGetProperty("trigger", out var trigger))
         {
-            CheckNode(trigger, "definition.trigger", NodeKind.Trigger, ids, errors);
+            CheckNode(trigger, "definition.trigger", NodeKind.Trigger, ids, scope, errors);
             if (trigger.ValueKind == JsonValueKind.Object
                 && trigger.TryGetProperty("id", out var triggerId)
                 && triggerId.ToString() != "trigger")
@@ -53,14 +55,15 @@ public class WorkflowValidator(INodeRegistry registry)
         }
 
         // The reactions that always run.
-        var stepCount = CheckReactionList(definition, "steps", ids, errors);
+        var stepCount = CheckReactionList(definition, "steps", ids, scope, errors);
 
-        // Optional condition, with a "then" and an "else" list.
+        // Optional condition, with a "then" and an "else" list. Only one branch runs, so each one reads
+        // the trigger, the steps and its own earlier reactions, never the other branch.
         if (definition.TryGetProperty("condition", out var condition))
         {
-            CheckCondition(condition, ids, errors);
-            CheckReactionList(definition, "then", ids, errors);
-            CheckReactionList(definition, "else", ids, errors);
+            CheckCondition(condition, ids, scope, errors);
+            CheckReactionList(definition, "then", ids, scope.Branch(), errors);
+            CheckReactionList(definition, "else", ids, scope.Branch(), errors);
         }
         else if (stepCount == 0)
         {
@@ -72,7 +75,8 @@ public class WorkflowValidator(INodeRegistry registry)
     }
 
     // Checks a list of reactions ("steps", "then" or "else") and returns its size.
-    private int CheckReactionList(JsonElement definition, string name, List<string> ids, List<ValidationError> errors)
+    private int CheckReactionList(
+        JsonElement definition, string name, List<string> ids, ReferenceScope scope, List<ValidationError> errors)
     {
         var path = "definition." + name;
         if (!definition.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array)
@@ -85,18 +89,26 @@ public class WorkflowValidator(INodeRegistry registry)
         var count = 0;
         foreach (var reaction in list.EnumerateArray())
         {
-            CheckNode(reaction, $"{path}[{count}]", NodeKind.Reaction, ids, errors);
+            CheckNode(reaction, $"{path}[{count}]", NodeKind.Reaction, ids, scope, errors);
             count++;
         }
         return count;
     }
 
     // Checks one trigger or reaction: { "id": ..., "type": ..., "params": { ... } }.
-    private void CheckNode(JsonElement node, string path, NodeKind kind, List<string> ids, List<ValidationError> errors)
+    // Its references are checked against the nodes before it, then its outputs become readable by the next ones.
+    private void CheckNode(
+        JsonElement node, string path, NodeKind kind, List<string> ids, ReferenceScope scope, List<ValidationError> errors)
     {
         if (!CheckIdAndParams(node, path, ids, errors))
         {
             return;
+        }
+
+        var parameters = node.GetProperty("params");
+        foreach (var parameter in parameters.EnumerateObject())
+        {
+            scope.CheckValue(parameter.Value, $"{path}.params.{parameter.Name}", errors);
         }
 
         var type = node.TryGetProperty("type", out var typeElement) ? typeElement.ToString() : "";
@@ -105,6 +117,7 @@ public class WorkflowValidator(INodeRegistry registry)
         {
             errors.Add(new ValidationError(path + ".type", ValidationCodes.UnknownNodeType,
                 $"Le type de nœud '{type}' n'existe pas : choisissez un type publié dans about.json."));
+            scope.Add(node, null);
             return;
         }
         if (nodeType.Kind != kind)
@@ -112,15 +125,15 @@ public class WorkflowValidator(INodeRegistry registry)
             var expected = kind == NodeKind.Trigger ? "une action" : "une réaction";
             errors.Add(new ValidationError(path + ".type", ValidationCodes.NotAllowed,
                 $"'{type}' n'est pas {expected} : ce type ne peut pas être utilisé à cet endroit."));
+            scope.Add(node, null);
             return;
         }
 
         // Each node checks its own params ([Required], [Range]...).
-        var parameters = node.GetProperty("params");
         foreach (var error in nodeType.Validate(parameters))
         {
-            // A param like "{{ trigger.title }}" only gets its real value when the workflow runs,
-            // so it can't be checked now (the node checks it again at run time).
+            // A param like "{{ trigger.title }}" only gets its real value when the workflow runs, so its
+            // value can't be checked now (the node checks it again at run time); the reference itself was.
             if (parameters.TryGetProperty(error.Path, out var value) && value.ToString().Contains("{{"))
             {
                 continue;
@@ -128,10 +141,12 @@ public class WorkflowValidator(INodeRegistry registry)
             var errorPath = error.Path == "" ? path + ".params" : $"{path}.params.{error.Path}";
             errors.Add(new ValidationError(errorPath, error.Code, error.Message));
         }
+        scope.Add(node, Schemas.Outputs(nodeType.OutputType));
     }
 
     // Checks the condition: { "id": ..., "type": "core.condition", "params": { "left", "operator", "right" } }.
-    private static void CheckCondition(JsonElement condition, List<string> ids, List<ValidationError> errors)
+    private static void CheckCondition(
+        JsonElement condition, List<string> ids, ReferenceScope scope, List<ValidationError> errors)
     {
         var path = "definition.condition";
         if (!CheckIdAndParams(condition, path, ids, errors))
@@ -146,10 +161,16 @@ public class WorkflowValidator(INodeRegistry registry)
         }
 
         var parameters = condition.GetProperty("params");
-        if (!parameters.TryGetProperty("left", out var left) || !left.ToString().StartsWith("{{"))
+        if (!parameters.TryGetProperty("left", out var left)
+            || left.ValueKind != JsonValueKind.String || !ReferenceSyntax.IsSingle(left.GetString()!))
         {
             errors.Add(new ValidationError(path + ".params.left", ValidationCodes.InvalidReference,
                 "Le champ left doit être une référence, par exemple '{{ trigger.title }}'."));
+        }
+        else
+        {
+            // 'right' is a literal: the engine never resolves it.
+            scope.CheckText(left.GetString()!, path + ".params.left", errors);
         }
 
         var op = parameters.TryGetProperty("operator", out var opElement) ? opElement.ToString() : "";

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Area.Abstractions;
+using Area.Core.Workflows;
 
 namespace Area.Engine.Runs;
 
@@ -12,7 +13,7 @@ namespace Area.Engine.Runs;
 /// A string that is exactly one reference takes the referenced value with its JSON type; a reference
 /// inside longer text is replaced by its text. No expressions.
 /// </summary>
-public static partial class References
+public static class References
 {
     /// <param name="outputs">The outputs known so far in this run, by node id.</param>
     public static JsonElement Resolve(JsonElement parameters, IReadOnlyDictionary<string, JsonElement> outputs)
@@ -22,7 +23,7 @@ public static partial class References
     }
 
     /// <summary>True when the whole text is one reference, the form a condition's 'left' must have.</summary>
-    public static bool IsSingle(string text) => Whole(text) is not null;
+    public static bool IsSingle(string text) => ReferenceSyntax.IsSingle(text);
 
     /// <summary>The value of a text that is exactly one reference, with its JSON type.</summary>
     public static JsonElement ResolveSingle(string text, IReadOnlyDictionary<string, JsonElement> outputs) =>
@@ -43,12 +44,12 @@ public static partial class References
             return JsonNode.Parse(Lookup(whole, outputs).GetRawText());
         }
 
-        return JsonValue.Create(Reference().Replace(text, match => AsText(Lookup(match, outputs))));
+        return JsonValue.Create(ReferenceSyntax.Reference().Replace(text, match => AsText(Lookup(match, outputs))));
     }
 
     private static Match? Whole(string text)
     {
-        var match = Reference().Match(text);
+        var match = ReferenceSyntax.Reference().Match(text);
         return match.Success && match.Index == 0 && match.Length == text.Length ? match : null;
     }
 
@@ -94,8 +95,4 @@ public static partial class References
         JsonValueKind.Null => "",
         _ => value.GetRawText(),
     };
-
-    // The 'left' pattern of the schema: a node id, then at least one .key.
-    [GeneratedRegex(@"\{\{\s*(?<node>[a-z][a-z0-9_]*)(?:\.(?<key>[A-Za-z0-9_]+))+\s*\}\}")]
-    private static partial Regex Reference();
 }

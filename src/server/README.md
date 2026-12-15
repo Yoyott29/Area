@@ -167,7 +167,8 @@ The codes live in `ValidationCodes` (`src/Area.Abstractions/Validation.cs`):
 | `out_of_range` | a number, or the length of a text, is outside the allowed range |
 | `bad_format` | the value does not have the expected shape (pattern, object, list, email address) |
 | `not_allowed` | the value is well formed but not accepted here (operator, trigger id, node kind) |
-| `invalid_reference` | the value must be a `{{ reference }}` and is not one |
+| `invalid_reference` | the value must be a `{{ reference }}` and is not one, or a `{{ reference }}` is badly written |
+| `unknown_reference` | a `{{ reference }}` reads a node that does not run before this one on its path, or a key that node does not declare in `about.json` |
 | `duplicate_node_id` | two nodes of the workflow share one id |
 | `unsupported_schema_version` | `schemaVersion` is not one this server reads (only `1`) |
 | `invalid_json` | the JSON cannot be read, or a value has the wrong JSON type |

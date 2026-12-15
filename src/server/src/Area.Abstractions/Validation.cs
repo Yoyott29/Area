@@ -24,8 +24,11 @@ public static class ValidationCodes
     /// <summary>The value is well formed but not one this place accepts.</summary>
     public const string NotAllowed = "not_allowed";
 
-    /// <summary>The value must be a {{ reference }} and is not one.</summary>
+    /// <summary>The value must be a {{ reference }} and is not one, or a {{ reference }} is badly written.</summary>
     public const string InvalidReference = "invalid_reference";
+
+    /// <summary>A {{ reference }} reads a node that does not run before this one, or a key that node does not publish.</summary>
+    public const string UnknownReference = "unknown_reference";
 
     /// <summary>Two nodes of the workflow share one id.</summary>
     public const string DuplicateNodeId = "duplicate_node_id";
@@ -51,8 +54,8 @@ public static class ValidationCodes
     public static readonly string[] All =
     [
         UnknownNodeType, MissingField, EmptyValue, OutOfRange, BadFormat, NotAllowed, InvalidReference,
-        DuplicateNodeId, UnsupportedSchemaVersion, InvalidJson, InvalidParams, NameLength, InvalidLimit,
-        PasswordLength,
+        UnknownReference, DuplicateNodeId, UnsupportedSchemaVersion, InvalidJson, InvalidParams, NameLength,
+        InvalidLimit, PasswordLength,
     ];
 }
 
