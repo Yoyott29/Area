@@ -681,16 +681,26 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 </ul>
 </li>
 </ol>
-<p>Error format: an RFC 9457 problem details body with status <code>400</code>, whose <code>errors</code> member maps each field path to its messages. Answer to a <code>POST /areas</code> whose trigger type is not registered:</p>
+<p>Error format: an RFC 9457 problem details body with status <code>400</code> and three members with the same keys (the path of each faulty field) in the same order. <code>errors</code> holds the French message for the API’s own readers; <code>codes</code> the stable machine code of each message (<code>unknown_node_type</code>, <code>missing_field</code>, <code>out_of_range</code>, …, never translated nor renamed); <code>params</code> the values of each message as text (<code>field</code>, <code>min</code>, <code>max</code>, <code>unit</code>, <code>type</code>, <code>id</code>, <code>value</code>, <code>allowed</code>, <code>supported</code>). Answer to a <code>POST /areas</code> whose trigger type is not registered and whose name is too long:</p>
 <pre class="language-json">{@html `<code class="language-json">HTTP <span class="token number">400</span>
 <span class="token punctuation">&#123;</span>
-  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"..."</span><span class="token punctuation">,</span>
-  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"One or more validation errors occurred."</span><span class="token punctuation">,</span>
+  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"https://tools.ietf.org/html/rfc9110#section-15.5.1"</span><span class="token punctuation">,</span>
+  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"Requête invalide"</span><span class="token punctuation">,</span>
   <span class="token property">"status"</span><span class="token operator">:</span> <span class="token number">400</span><span class="token punctuation">,</span>
   <span class="token property">"errors"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
-    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Unknown node type 'github.issue_opened'."</span><span class="token punctuation">]</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Le type de nœud 'gmail.archive' n'existe pas : choisissez un type publié dans about.json."</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."</span><span class="token punctuation">]</span>
+  <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+  <span class="token property">"codes"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"unknown_node_type"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"name_length"</span><span class="token punctuation">]</span>
+  <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+  <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"gmail.archive"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">&#123;</span> <span class="token property">"min"</span><span class="token operator">:</span> <span class="token string">"1"</span><span class="token punctuation">,</span> <span class="token property">"max"</span><span class="token operator">:</span> <span class="token string">"100"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">]</span>
   <span class="token punctuation">&#125;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
+<p>The clients write the message themselves from the code and its params, in the language the user picked (web: <code>src/lib/api/validation-messages.js</code> and the <code>validation_*</code> messages of <code>messages/en.json</code> and <code>fr.json</code>; mobile: the <code>.arb</code> files). A known code is always shown translated, with a generic sentence when a param it needs is absent; only a code the client does not know falls back to the French text of <code>errors</code>. A new code therefore needs its sentences in both clients, and an old client keeps working because <code>errors</code> and <code>codes</code> did not change shape.</p>
 <p>Versioning: <code>schemaVersion</code> is stored in the document. A future v2 gets a C# migration function <code>v1 -&gt; v2</code> applied when loading; old documents keep working.</p>
 <hr>
 <h2 id="6-data-model">6. Data model</h2>
@@ -1203,7 +1213,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <p>At startup, <code>NodeRegistry</code> fails fast if two nodes share a <code>Type</code>, a <code>Type</code> prefix does not match a registered service, or a params/output record cannot produce a schema. A broken connector stops the server at boot, not at 3 a.m.</p>
 <hr>
 <h2 id="10-api-surface">10. API surface</h2>
-<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), routes at the root with no <code>/api/</code> prefix, validation errors as RFC 9457 problem details (<code>400</code>) whose <code>errors</code> member maps each field path to its messages. A CI test compares the served OpenAPI document with the committed one.</p>
+<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), routes at the root with no <code>/api/</code> prefix, validation errors as RFC 9457 problem details (<code>400</code>) whose <code>errors</code>, <code>codes</code> and <code>params</code> members map each field path to its French messages, their stable codes and their values (format in section 5). A CI test compares the served OpenAPI document with the committed one.</p>
 <table>
 <thead>
 <tr>

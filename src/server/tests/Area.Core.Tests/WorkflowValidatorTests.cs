@@ -186,6 +186,35 @@ public class WorkflowValidatorTests
         Assert.Equal("Le type de nœud 'gmail.archive' n'existe pas : choisissez un type publié dans about.json.", error.Message);
     }
 
+    // The params let a client write the message without the French text; they are part of the contract.
+    [Theory]
+    [InlineData("\"schemaVersion\": 1", "\"schemaVersion\": 2", "definition.schemaVersion", "supported=1")]
+    [InlineData("\"id\": \"trigger\"", "\"id\": \"start\"", "definition.trigger.id", "field=id allowed=trigger")]
+    [InlineData("\"fake.tick\"", "\"github.issue_opened\"", "definition.trigger.type", "type=github.issue_opened")]
+    [InlineData("\"fake.tick\"", "\"fake.echo\"", "definition.trigger.type", "field=type value=fake.echo")]
+    [InlineData("\"every\": 5", "\"every\": 500", "definition.trigger.params.every", "field=every unit=number min=1 max=60")]
+    [InlineData("\"id\": \"loud\"", "\"id\": \"first\"", "definition.then[0].id", "id=first")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"title\"", "definition.condition.params.left", "field=left")]
+    [InlineData("\"right\": \"urgent\"", "\"other\": \"urgent\"", "definition.condition.params.right", "field=right")]
+    [InlineData("\"else\": []", "\"else\": {}", "definition.else", "field=else")]
+    public void An_error_carries_the_params_of_its_message(string oldText, string newText, string errorPath, string parameters)
+    {
+        var errors = Validate(Valid.Replace(oldText, newText));
+
+        var error = Assert.Single(errors, e => e.Path == errorPath);
+        Assert.Equal(parameters, string.Join(" ", error.Params!.Select(p => $"{p.Key}={p.Value}")));
+    }
+
+    [Fact]
+    public void An_unknown_operator_lists_the_accepted_ones()
+    {
+        var errors = Validate(Valid.Replace("\"operator\": \"contains\"", "\"operator\": \"like\""));
+
+        var error = Assert.Single(errors, e => e.Path == "definition.condition.params.operator");
+        Assert.Equal("operator", error.Params![ValidationParams.Field]);
+        Assert.StartsWith("equals, not_equals, contains", error.Params[ValidationParams.Allowed]);
+    }
+
     [Fact]
     public void Every_code_the_validator_gives_is_a_declared_one()
     {

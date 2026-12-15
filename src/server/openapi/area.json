@@ -221,6 +221,19 @@
               "string"
             ]
           },
+          "params": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "description": "Same keys as codes, same order: the values of each message (field, min, max, unit, type, id, value, allowed, supported), as text. A client writes the message from the code and these values, and shows the French text of errors for a code it does not know.",
+            "type": "object"
+          },
           "status": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -870,7 +883,7 @@
               "application/problem+json": {
                 "examples": {
                   "example1": {
-                    "summary": "errors et codes, clé par clé",
+                    "summary": "errors, codes et params, clé par clé",
                     "value": {
                       "codes": {
                         "definition.trigger.type": [
@@ -886,6 +899,19 @@
                         ],
                         "name": [
                           "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."
+                        ]
+                      },
+                      "params": {
+                        "definition.trigger.type": [
+                          {
+                            "type": "gmail.archive"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "max": "100",
+                            "min": "1"
+                          }
                         ]
                       },
                       "status": 400,
@@ -1301,6 +1327,14 @@
                       "errors": {
                         "limit": [
                           "Le paramètre limit doit être un nombre entier, entre 1 et 50."
+                        ]
+                      },
+                      "params": {
+                        "limit": [
+                          {
+                            "max": "50",
+                            "min": "1"
+                          }
                         ]
                       },
                       "status": 400,
@@ -1748,6 +1782,19 @@
                         ],
                         "password": [
                           "Le mot de passe doit contenir entre 8 et 128 caractères."
+                        ]
+                      },
+                      "params": {
+                        "email": [
+                          {
+                            "field": "email"
+                          }
+                        ],
+                        "password": [
+                          {
+                            "max": "128",
+                            "min": "8"
+                          }
                         ]
                       },
                       "status": 400,

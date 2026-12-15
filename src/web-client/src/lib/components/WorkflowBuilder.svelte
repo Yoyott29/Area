@@ -8,6 +8,7 @@
 		updateWorkflow,
 		WorkflowApiError
 	} from '#lib/api/workflows.js';
+	import { describeValidationErrors } from '#lib/api/validation-messages.js';
 	import NodeParameterFields from './NodeParameterFields.svelte';
 	import {
 		CONDITION_OPERATORS,
@@ -385,9 +386,7 @@
 
 	function getApiErrorDetails(error) {
 		if (!(error instanceof WorkflowApiError) || error.status !== 400) return [];
-		const validation = error.body?.errors;
-		if (!validation || typeof validation !== 'object') return [];
-		return Object.values(validation).flat().filter((message) => typeof message === 'string');
+		return describeValidationErrors(error.body, (key, values) => m[key](values));
 	}
 </script>
 

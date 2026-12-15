@@ -207,22 +207,26 @@ public static class OpenApiExamples
 
     public const string InvalidLimitMessage = "Le paramètre limit doit être un nombre entier, entre 1 et 50.";
 
-    /// <summary>The 400 of POST /areas: "errors" and "codes" have the same keys, in the same order.</summary>
+    /// <summary>The 400 of POST /areas: "errors", "codes" and "params" have the same keys, in the same order.</summary>
     public static readonly ValidationError[] CreateAreaErrors =
     [
-        new("definition.trigger.type", ValidationCodes.UnknownNodeType, UnknownNodeTypeMessage),
-        new("name", ValidationCodes.NameLength, NameLengthMessage),
+        new("definition.trigger.type", ValidationCodes.UnknownNodeType, UnknownNodeTypeMessage,
+            ValidationParams.Of((ValidationParams.Type, "gmail.archive"))),
+        new("name", ValidationCodes.NameLength, NameLengthMessage,
+            ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 100))),
     ];
 
     public static readonly ValidationError[] RegisterErrors =
     [
-        new("email", ValidationCodes.BadFormat, BadEmailMessage),
-        new("password", ValidationCodes.PasswordLength, PasswordLengthMessage),
+        new("email", ValidationCodes.BadFormat, BadEmailMessage, ValidationParams.Of((ValidationParams.Field, "email"))),
+        new("password", ValidationCodes.PasswordLength, PasswordLengthMessage,
+            ValidationParams.Of((ValidationParams.Min, 8), (ValidationParams.Max, 128))),
     ];
 
     public static readonly ValidationError[] ListRunsErrors =
     [
-        new("limit", ValidationCodes.InvalidLimit, InvalidLimitMessage),
+        new("limit", ValidationCodes.InvalidLimit, InvalidLimitMessage,
+            ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 50))),
     ];
 
     /// <summary>The body of a 400 for these errors, as ValidationProblems.From writes it.</summary>
@@ -238,7 +242,15 @@ public static class OpenApiExamples
                 KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)e.Message).ToArray())))),
             [ValidationProblems.CodesExtension] = new JsonObject(byPath.Select(g =>
                 KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)e.Code).ToArray())))),
+            [ValidationProblems.ParamsExtension] = new JsonObject(byPath.Select(g =>
+                KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)ParamsNode(e)).ToArray())))),
         };
+    }
+
+    private static JsonObject ParamsNode(ValidationError error)
+    {
+        var values = error.Params ?? new Dictionary<string, string>();
+        return new JsonObject(values.Select(p => KeyValuePair.Create<string, JsonNode?>(p.Key, p.Value)));
     }
 
     /// <summary>Puts the examples into the generated document, found by operation id.</summary>
@@ -257,7 +269,7 @@ public static class OpenApiExamples
                 ("Un déclencheur timer et une réaction ntfy", CreateAreaBody),
                 ("Avec une condition, then et else", CreateAreaWithConditionBody));
             Response(document, "CreateArea", "201", Json, ("L'automatisation créée", AreaAnswer));
-            Response(document, "CreateArea", "400", ProblemJson, ("errors et codes, clé par clé", Problem(CreateAreaErrors)));
+            Response(document, "CreateArea", "400", ProblemJson, ("errors, codes et params, clé par clé", Problem(CreateAreaErrors)));
 
             Request(document, "UpdateArea", ("Désactiver", UpdateAreaBody));
             Response(document, "UpdateArea", "200", Json, ("L'automatisation désactivée", DisabledAreaAnswer));
