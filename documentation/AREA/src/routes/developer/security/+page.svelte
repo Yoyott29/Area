@@ -6,7 +6,7 @@
 <h1 id="token-security">Token security and OAuth2</h1>
 <p>
 Two questions this page answers: what a dump of the database actually reveals, and how a service gets
-connected or a user signs in through a third party. Last reviewed: 2026-12-14.
+connected or a user signs in through a third party. Last reviewed: 2026-12-15.
 </p>
 <h2 id="1-provider-tokens-are-encrypted-at-rest">
 1. Provider tokens are encrypted at rest (SEC-CRYPTO)</h2>
@@ -52,8 +52,9 @@ each other.
 <ul>
 <li>
 <code>TOKEN_ENCRYPTION_KEY</code> in the environment, or <code>Area:TokenEncryption:Key</code> in
-configuration: base64 of 32 bytes, generated with <code>openssl rand -base64 32</code>. It is in neither
-the database nor Git, because <code>.env</code> is ignored.
+configuration: base64 of 32 bytes, generated with <code>openssl rand -base64 32</code>. It is not in the
+database. <code>.env</code> is ignored by Git, but <code>.env.example</code> ships a demo key that is public,
+so a machine others can reach needs its own.
 </li>
 <li>
 With a database configured and the key missing, not base64, or not 32 bytes, the server refuses to start
@@ -64,9 +65,12 @@ stored token unreadable at the next restart.
 </ul>
 <h2 id="3-rotation">3. Rotation</h2>
 <p>
-<code>TokenProtector</code> accepts several keys by version: it always encrypts with the highest and
-decrypts with the version named in the blob, so version 1 rows stay readable once version 2 exists. Today
-the configuration provides one key (version 1); loading several keys from configuration is not wired yet.
+<code>TokenProtector</code> holds several keys by version: it always encrypts with the highest and
+decrypts with the version named in the blob, so version 1 rows stay readable once version 2 exists.
+<code>TOKEN_ENCRYPTION_KEY</code> is version 1, and each entry of <code>Area:TokenEncryption:Keys:&lt;version&gt;</code>
+(<code>Area__TokenEncryption__Keys__&lt;version&gt;</code> in the environment) adds the key of that version,
+from 1 to 255. A row moves to the newest key when it is written again, by a refresh or a reconnection, not
+before.
 </p>
 <h2 id="4-what-is-not-encrypted-on-purpose">4. What is not encrypted, on purpose</h2>
 <ul>
@@ -82,7 +86,8 @@ needs them to decide when to refresh a token or ask for a reconnect, without ope
 <p>
 Our own login sessions are a different table (<code>refresh_tokens</code>) and are not provider
 credentials. A database dump therefore reveals which accounts a user linked, and with which permissions,
-but no credential that can call a provider.
+but no OAuth token. A Discord webhook URL given as the <code>webhook_url</code> parameter of a reaction is a
+credential too, and it is part of the workflow definition, in clear.
 </p>
 <h2 id="5-what-a-corrupted-blob-does">5. What a corrupted blob does</h2>
 <p>
@@ -97,9 +102,12 @@ and the user. A corrupted or empty token is never returned as if it were valid.
 <code>TokenEncryptionDatabaseTests.cs</code> (integration, against real PostgreSQL 19) cover: the round
 trip, two encryptions of one token producing different blobs, every single flipped byte refused, truncated
 and foreign-key blobs refused, errors naming service and user, version 1 rows read after a rotation and
-rewritten as version 2, a missing or malformed key stopping startup, and a raw <code>bytea</code> read with
-plain SQL containing neither token. On a running stack a real row measured 72 bytes: one version byte, the
-12-byte nonce, the ciphertext, the 16-byte tag.
+rewritten as version 2, keys configured by version, a missing or malformed key stopping startup, and a raw
+<code>bytea</code> read with plain SQL containing neither token. On a running stack a real row measured 72
+bytes: one version byte, the 12-byte nonce, the ciphertext, the 16-byte tag.
+<code>TokenLogTests.cs</code> runs a reaction on a real database and checks that no token value is logged.
+What was observed and what is not covered is in the evidence note,
+<a href="https://github.com/Yoyott29/Area/blob/dev/documentation/security/token-encryption-evidence.md">token-encryption-evidence.md</a>.
 </p>
 <h2 id="7-the-oauth2-flow">7. The OAuth2 flow</h2>
 <p>
@@ -111,7 +119,8 @@ provider comes back to an unauthenticated callback and the server still knows wh
 provider then gets three endpoints from configuration: authorize, token, userinfo.
 </p>
 <p>
-Nothing about a token, a code or a client secret is logged or echoed by the endpoints that handle them.
+The log test above covers the reaction path. The connection callback and the login endpoints have no
+equivalent test, so this page does not claim the same for them.
 </p>
 <h2 id="8-signing-in-with-google">8. Signing in with Google (OpenID Connect)</h2>
 <p>
