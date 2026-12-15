@@ -386,6 +386,24 @@ abstract class AppLocalizations {
   /// **'ntfy notification'**
   String get stepNtfy;
 
+  /// No description provided for @stepNewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Gmail: new message'**
+  String get stepNewMessage;
+
+  /// No description provided for @stepSendEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Gmail email'**
+  String get stepSendEmail;
+
+  /// No description provided for @stepCommentIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub comment'**
+  String get stepCommentIssue;
+
   /// No description provided for @checkNow.
   ///
   /// In en, this message translates to:
