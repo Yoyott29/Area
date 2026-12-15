@@ -25,6 +25,11 @@
 <td>07/12 → 11/12</td>
 <td>Everything the Defense 2 (MVP) needs: every part starts, the MVP workflow can be tested on web and mobile</td>
 </tr>
+<tr>
+<td><a href="/developer/sprint-03">Sprint 3</a></td>
+<td>14/12 → 18/12</td>
+<td>After the Defense 2: OAuth2 and Google sign-in on the clients, nodes that use the user's connection, planning artifacts that match what happened</td>
+</tr>
 </tbody>
 </table>
 <h2 id="task-codes">Task codes</h2>
