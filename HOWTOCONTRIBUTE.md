@@ -130,7 +130,7 @@ Who reviews:
 | Layer | Format | Lint / check |
 | --- | --- | --- |
 | Server (C#) | `dotnet format` | `dotnet build -warnaserror`, `dotnet test` |
-| Web (Svelte 5) | `npx prettier --write .` | `npm run lint` (eslint), `npm run check` (svelte-check), `npm test` |
+| Web (Svelte 5) | `npx prettier --write .` | `npm run check` (svelte-check), `npm test` |
 | Mobile (Flutter) | `dart format .` | `flutter analyze`, `flutter test` |
 
 Run them before pushing; CI runs the same checks. On top of those, CI builds the release APK and keeps it as the `area-mobile-apk` artifact of the run. CI does not run an accessibility audit on the web client yet (axe and Lighthouse are planned): the keyboard, focus and contrast checks of section 5 are done by hand until then. Docs and code comments are written in English. Names: PascalCase for C# types, camelCase for TS/Dart members, kebab-case for file and branch names in web and docs.

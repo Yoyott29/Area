@@ -608,7 +608,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td>Arrays are unbounded except a sanity limit of 20 per list (configurable)</td>
 </tr>
 <tr>
-<td><strong>Empty branch is valid</strong> (our decision)</td>
+<td><strong>Empty branch is valid</strong> (<a href="/developer/adr-workflow-storage">decision 02</a>)</td>
 <td><code>then: []</code> or <code>else: []</code> means “do nothing, end the run as succeeded”</td>
 </tr>
 <tr>
@@ -1468,7 +1468,6 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <h2 id="12-open-questions">12. Open questions</h2>
 <ol>
 <li><strong>Discord connection:</strong> paste a webhook URL (simple, one channel per connection) or OAuth2 with the <code>webhook.incoming</code> scope (user picks the channel, counts as OAuth2)? And can a user have several Discord channels / GitHub accounts? Today: one connection per service per user (<code>unique(user_id, service_id)</code>).</li>
-<li><strong>Empty branches:</strong> this doc says valid. Does the builder allow it, or warn?</li>
 <li><strong>Missing value policy:</strong> empty string + warning, and permanent failure only if a required param ends up empty. OK for everyone, including the mobile display of warnings?</li>
 <li><strong>Translations of the catalogue:</strong> client-side keys from node type ids (proposed) or server-side <code>.resx</code> with <code>Accept-Language</code>?</li>
 <li><strong>App sessions:</strong> bearer JWT + refresh token for both clients (proposed), or HttpOnly cookie for the web client (safer against XSS, needs CSRF protection)?</li>
