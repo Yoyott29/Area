@@ -26,7 +26,7 @@ public class SendWebhookMessageTests
         var services = new ServiceCollection();
         services.AddDiscordConnector();
         services.AddHttpClient(DiscordConnector.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
-        return services.BuildServiceProvider().GetServices<INodeType>().OfType<IReactionNode>().Single();
+        return services.BuildServiceProvider().GetServices<INodeType>().OfType<SendWebhookMessageReaction>().Single();
     }
 
     private static Task<System.Text.Json.Nodes.JsonObject> Run(

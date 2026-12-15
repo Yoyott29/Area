@@ -25,6 +25,7 @@ public static class GitHubConnector
             services.AddDeploymentCredential("github");
         }
         services.AddNode<NewIssueTrigger>();
+        services.AddNode<NewPullRequestTrigger>();
         services.AddNode<CommentIssueReaction>();
         return services;
     }

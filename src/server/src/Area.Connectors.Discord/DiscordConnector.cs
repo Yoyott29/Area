@@ -13,6 +13,7 @@ public static class DiscordConnector
         services.AddHttpClient(HttpClientName);
         services.AddService(new ServiceInfo("discord", "Discord", AuthKind.WebhookUrl));
         services.AddNode<SendWebhookMessageReaction>();
+        services.AddNode<SendEmbedMessageReaction>();
         return services;
     }
 }
