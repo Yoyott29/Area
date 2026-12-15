@@ -66,6 +66,28 @@ export function createWorkflowDefinition({
 	return definition;
 }
 
+const PARAMETER_ERROR_PATH = /^definition\.(trigger|condition|steps|then|else)(?:\[(\d+)\])?\.params\.([^.[]+)/;
+
+// Turns a 400 body ({ errors, codes } keyed by path) into the parameter each error belongs to.
+// Reactions saved in "steps" are the builder's "then" list, since steps are only used without a condition.
+export function parameterErrorsFromProblem(body) {
+	const codes = body?.codes;
+	if (!codes || typeof codes !== 'object') return [];
+	return Object.entries(codes).flatMap(([path, pathCodes]) => {
+		const match = PARAMETER_ERROR_PATH.exec(path);
+		if (!match || !Array.isArray(pathCodes)) return [];
+		const [, list, index, field] = match;
+		const messages = body.errors?.[path];
+		return pathCodes.map((code, position) => ({
+			branch: list === 'steps' ? 'then' : list,
+			index: index === undefined ? 0 : Number(index),
+			field,
+			code,
+			message: Array.isArray(messages) ? messages[position] : undefined
+		}));
+	});
+}
+
 export function validateNodeParameters(node, values) {
 	const errors = [];
 	validateValue(values, node?.params, '', errors);

@@ -93,6 +93,17 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
             "definition.condition.params.left", "invalid_reference",
             "Le champ left doit être une référence, par exemple '{{ trigger.title }}'."
         },
+        {
+            "\"content\": \"tick\"", "\"content\": \"tick {{ trigger }}\"",
+            "definition.steps[0].params.content", "invalid_reference",
+            "La référence '{{ trigger }}' est mal écrite : indiquez l'identifiant d'un nœud puis une clé, par exemple '{{ trigger.title }}'."
+        },
+        {
+            "\"content\": \"tick\"", "\"content\": \"tick {{ trigger.cle_inconnue }}\"",
+            "definition.steps[0].params.content", "unknown_reference",
+            "La référence '{{ trigger.cle_inconnue }}' lit 'trigger.cle_inconnue', que le nœud 'trigger' ne produit pas. "
+                + "Références acceptées ici : trigger.fired_at."
+        },
     };
 
     [Theory]

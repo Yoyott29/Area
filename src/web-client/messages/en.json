@@ -86,6 +86,8 @@
 	"builder_invalid_json": "Enter valid JSON.",
 	"builder_parameter_required": "Complete required field {field} in reaction {number}.",
 	"builder_parameter_invalid": "Check the value entered for {field}.",
+	"builder_reference_invalid": "This reference is badly written: give the id of a node, a dot, then one of its keys, for example trigger.title between double braces.",
+	"builder_reference_unknown": "This reference reads data that neither the trigger nor an earlier reaction on this path produces. Pick a key they publish.",
 	"builder_trigger_parameter_required": "Complete required trigger field {field}.",
 	"builder_fix_errors": "Fix these items before continuing",
 	"builder_preview_label": "Preview workflow JSON",

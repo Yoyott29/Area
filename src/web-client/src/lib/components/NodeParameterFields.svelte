@@ -1,10 +1,18 @@
 <script>
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { node, values, fieldPrefix, onchange } = $props();
+	let { node, values, fieldPrefix, onchange, errors = {} } = $props();
 
 	const properties = $derived(Object.entries(node?.params?.properties ?? {}));
 	const required = $derived(new Set(node?.params?.required ?? []));
+
+	function describedBy(fieldId, schema, fieldErrors) {
+		const ids = [
+			schema.description ? `${fieldId}-help` : '',
+			fieldErrors.length ? `${fieldId}-error` : ''
+		].filter(Boolean);
+		return ids.length ? ids.join(' ') : undefined;
+	}
 
 	function parseValue(schema, raw) {
 		if (raw === '') return undefined;
@@ -45,6 +53,7 @@
 		{#each properties as [name, schema] (name)}
 			{@const fieldId = `${fieldPrefix}-${name}`}
 			{@const isRequired = required.has(name)}
+			{@const fieldErrors = errors[name] ?? []}
 			<div class="parameter-field">
 				{#if schema.type === 'boolean'}
 					<label class="checkbox-label" for={fieldId}>
@@ -53,7 +62,8 @@
 							name={fieldId}
 							type="checkbox"
 							checked={values[name] ?? schema.default ?? false}
-							aria-describedby={schema.description ? `${fieldId}-help` : undefined}
+							aria-describedby={describedBy(fieldId, schema, fieldErrors)}
+							aria-invalid={fieldErrors.length ? 'true' : undefined}
 							onchange={(event) => update(name, schema, event)}
 						/>
 						<span>{name}{isRequired ? ` (${m.builder_required()})` : ''}</span>
@@ -68,7 +78,8 @@
 							name={fieldId}
 							required={isRequired}
 							value={values[name] ?? schema.default ?? ''}
-							aria-describedby={schema.description ? `${fieldId}-help` : undefined}
+							aria-describedby={describedBy(fieldId, schema, fieldErrors)}
+							aria-invalid={fieldErrors.length ? 'true' : undefined}
 							onchange={(event) => update(name, schema, event)}
 						>
 							<option value="">{m.builder_select_parameter()}</option>
@@ -84,7 +95,8 @@
 							required={isRequired}
 							placeholder={schema.type === 'array' ? '[]' : '{}'}
 							value={values[name] === undefined ? '' : JSON.stringify(values[name], null, 2)}
-							aria-describedby={schema.description ? `${fieldId}-help` : undefined}
+							aria-describedby={describedBy(fieldId, schema, fieldErrors)}
+							aria-invalid={fieldErrors.length ? 'true' : undefined}
 							oninput={(event) => updateJson(name, event)}
 						></textarea>
 					{:else}
@@ -106,13 +118,17 @@
 							pattern={schema.pattern}
 							required={isRequired}
 							value={values[name] ?? schema.default ?? ''}
-							aria-describedby={schema.description ? `${fieldId}-help` : undefined}
+							aria-describedby={describedBy(fieldId, schema, fieldErrors)}
+							aria-invalid={fieldErrors.length ? 'true' : undefined}
 							oninput={(event) => update(name, schema, event)}
 						/>
 					{/if}
 				{/if}
 				{#if schema.description}
 					<p id={`${fieldId}-help`} class="field-help">{schema.description}</p>
+				{/if}
+				{#if fieldErrors.length}
+					<p id={`${fieldId}-error`} class="field-error">{fieldErrors.join(' ')}</p>
 				{/if}
 			</div>
 		{/each}
@@ -171,6 +187,13 @@
 	textarea:focus-visible {
 		outline: 3px solid #ff8a3d;
 		outline-offset: 3px;
+	}
+
+	.field-error {
+		margin: 0;
+		color: #ffb2a7;
+		font-size: 0.9rem;
+		line-height: 1.5;
 	}
 
 	.field-help,
