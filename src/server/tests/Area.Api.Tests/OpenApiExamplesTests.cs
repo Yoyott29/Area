@@ -46,6 +46,7 @@ public sealed class OpenApiExamplesTests(ApiDatabaseFixture api) : IClassFixture
         Assert.Equal(1, examples["UpdateArea request"]);
         Assert.Equal(1, examples["ListAreas 200"]);
         Assert.Equal(1, examples["ListAreaRuns 200"]);
+        Assert.Equal(1, examples["ListAreaDeadLetters 200"]);
     }
 
     private static void Count(Dictionary<string, int> into, string key, JsonNode? media) =>
@@ -59,6 +60,7 @@ public sealed class OpenApiExamplesTests(ApiDatabaseFixture api) : IClassFixture
     [InlineData(OpenApiExamples.DisabledAreaAnswer, typeof(AreaResponse))]
     [InlineData(OpenApiExamples.AreaListAnswer, typeof(AreaSummary[]))]
     [InlineData(OpenApiExamples.RunListAnswer, typeof(RunResponse[]))]
+    [InlineData(OpenApiExamples.DeadLetterListAnswer, typeof(RunResponse[]))]
     public void An_answer_example_is_what_the_response_type_writes(string example, Type type)
     {
         var written = JsonSerializer.Serialize(JsonSerializer.Deserialize(example, type, Web), type, Web);

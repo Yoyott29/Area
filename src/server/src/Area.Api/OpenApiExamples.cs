@@ -139,7 +139,7 @@ public static class OpenApiExamples
         ]
         """;
 
-    /// <summary>The newest run failed on its reaction; the one before it succeeded. Error fields are null unless a step failed.</summary>
+    /// <summary>The newest run failed on its reaction; the one before it succeeded. Error fields are null unless something failed.</summary>
     public const string RunListAnswer = $$"""
         [
           {
@@ -149,6 +149,7 @@ public static class OpenApiExamples
             "createdAt": "2026-12-13T09:10:00+00:00",
             "nextAttemptAt": null,
             "finishedAt": "2026-12-13T09:10:01+00:00",
+            "errorCode": "notification_rejected",
             "steps": [
               { "nodeId": "trigger", "nodeType": "timer.every_x_minutes", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null },
@@ -163,11 +164,31 @@ public static class OpenApiExamples
             "createdAt": "2026-12-13T09:05:00+00:00",
             "nextAttemptAt": null,
             "finishedAt": "2026-12-13T09:05:01+00:00",
+            "errorCode": null,
             "steps": [
               { "nodeId": "trigger", "nodeType": "timer.every_x_minutes", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null },
               { "nodeId": "notify", "nodeType": "ntfy.send_notification", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null }
+            ]
+          }
+        ]
+        """;
+
+    /// <summary>A poll that failed on its four attempts: the trigger step holds the last error.</summary>
+    public const string DeadLetterListAnswer = """
+        [
+          {
+            "id": "9a3b5c7d-1e2f-4a6b-8c0d-2e4f6a8b0c1d",
+            "status": "dead_letter",
+            "eventKey": "poll:2026-12-13T09:15:00.0000000+00:00",
+            "createdAt": "2026-12-13T09:15:00+00:00",
+            "nextAttemptAt": null,
+            "finishedAt": "2026-12-13T09:16:05+00:00",
+            "errorCode": "transient_error",
+            "steps": [
+              { "nodeId": "trigger", "nodeType": "github.new_issue", "status": "failed", "attempts": 4,
+                "errorCode": "transient_error", "errorMessage": "GitHub is unreachable: Connection refused." }
             ]
           }
         ]
@@ -244,6 +265,7 @@ public static class OpenApiExamples
             Response(document, "ListAreas", "200", Json, ("Une automatisation avec son dernier run, une sans", AreaListAnswer));
             Response(document, "ListAreaRuns", "200", Json, ("Un run en échec, un run réussi", RunListAnswer));
             Response(document, "ListAreaRuns", "400", ProblemJson, ("limit n'est pas un entier", Problem(ListRunsErrors)));
+            Response(document, "ListAreaDeadLetters", "200", Json, ("Un poll en échec après ses quatre tentatives", DeadLetterListAnswer));
             return Task.CompletedTask;
         });
         return options;

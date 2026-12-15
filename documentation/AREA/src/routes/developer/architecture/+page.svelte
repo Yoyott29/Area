@@ -785,7 +785,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 >persistence.md</a>).</li>
 <li><strong>Seen events and runs are created in the same transaction.</strong> Either both exist or neither: no “seen but never run”, no “run twice”.</li>
 <li><strong>Why <code>seen_events</code> separate from <code>runs</code>?</strong> (1) The first poll after activation marks existing issues as seen <strong>without</strong> creating runs (otherwise enabling a workflow on a repo with 30 open issues fires 30 times). (2) We can delete old runs (history retention) without forgetting which events were seen.</li>
-<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. Replay uses the snapshot.</li>
+<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. A replay is the exception: a dead letter never acted on an event, so it takes the workflow as it is when the user replays it, and a cause that was in the workflow can be fixed before.</li>
 <li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>TOKEN_ENCRYPTION_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too, so it lives here, not in the workflow JSON.</li>
 <li><strong>Indexes:</strong> <code>areas (next_poll_at) WHERE enabled</code>, <code>runs (status, next_attempt_at)</code>, <code>runs (area_id, created_at DESC)</code>.</li>
 </ul>
@@ -959,7 +959,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li><strong>Retry policy (configuration, stated before the evaluator provokes a failure):</strong> <code>Engine:Retry:MaxAttempts = 4</code>, <code>BaseDelaySeconds = 5</code>, <code>Factor = 3</code>, jitter ±20% -> waits of about 5 s, 15 s, 45 s. The run goes to <code>waiting_retry</code> with <code>next_attempt_at</code>; the worker thread is free meanwhile (no <code>Thread.Sleep</code>).</li>
 <li><strong>A failed step stops the run.</strong> Earlier successful steps are <strong>not</strong> rolled back (we cannot “unsend” a Discord message); this is documented and visible in the run history.</li>
-<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Listing them and replaying one are <strong>planned, not served yet</strong>: the API has no dead-letter list and no replay route today. The planned replay sets the run back to <code>queued</code>: succeeded steps are skipped, the failed step runs again with the <strong>same</strong> idempotency key. Planned demo: break the Discord webhook URL, watch 4 attempts, fix the URL, replay, the run succeeds and the ntfy step (already done) is not sent twice.</li>
+<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Today a dead letter is a poll that could not be completed: reaction steps are not retried, and a failed reaction ends the run <code>failed</code>. <code>GET /areas/&#123;id&#125;/dead-letters</code> lists them, <code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code> reads one with its failed step and its <code>errorCode</code>, and <code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code> puts <strong>the same run</strong> back to <code>queued</code> (<code>202</code>; <code>409</code> with the code <code>run_not_dead_letter</code> when the run is in any other status, <code>404</code> when it is not one of the user's). The replay removes the steps that did not succeed, so the worker counts a full set of attempts again, and every reaction it reaches gets the idempotency key <code>&#123;runId&#125;:&#123;nodeId&#125;</code> the run always had. The poll goes through <code>seen_events</code> like any other: an event a later run already acted on is not acted on again, and the replay of a scheduled run that finds nothing new is removed, like any scheduled poll with nothing to act on (a manual run stays). Demo: make the trigger's service fail, watch 4 attempts, remove the cause, replay, the reaction runs once.</li>
 <li><strong>Unknown outcome, the honest part.</strong> Few APIs accept an idempotency key (GitHub, Discord webhooks and Gmail do not). So reactions can implement:</li>
 </ul>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">IIdempotentReaction</span>
@@ -981,7 +981,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     running --&gt; waiting_retry: transient error, attempts left
     waiting_retry --&gt; running: next_attempt_at reached
     running --&gt; dead_letter: permanent, unknown outcome, or attempts exhausted
-    dead_letter --&gt; queued: user replays (planned; succeeded steps skipped)
+    dead_letter --&gt; queued: user replays (same run, failed steps removed)
     succeeded --&gt; failed: a reaction step failed (the poll itself worked)
     succeeded --&gt; [*]
     failed --&gt; [*]</code>`}</pre>
@@ -1300,8 +1300,18 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td></td>
-<td>Planned, not served yet</td>
-<td>One run by id with its steps, dead letter store (ENG-RETRY), replay of a dead-lettered run</td>
+<td><code>GET /areas/&#123;id&#125;/dead-letters?limit=20</code></td>
+<td>The runs of one area that ended in <code>dead_letter</code>, newest first (ENG-RETRY)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code></td>
+<td>One run with its steps and the <code>errorCode</code> that ended it</td>
+</tr>
+<tr>
+<td></td>
+<td><code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code></td>
+<td>Queue a dead-lettered run again as the same run (<code>202</code>), <code>409</code> <code>run_not_dead_letter</code> otherwise
 </tr>
 <tr>
 <td>Hooks (final, optional)</td>
