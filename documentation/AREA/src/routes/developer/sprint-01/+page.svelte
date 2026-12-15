@@ -60,6 +60,8 @@
 <ul>
 <li>Done: S1 and S4 (server skeleton, OpenAPI, node registry generating <code>about.json</code>), PR #11 merged, M1 and M2 (Flutter installed, release <code>.apk</code> on a real phone with TalkBack, app skeleton), APK size and build time recorded.</li>
 <li>Carried over to sprint 2: S2, F1, F2, F9 and W1, all finished on 06–07/12; the architecture validation (ADRs accepted on 10/12); the "how AREA works" defense part, the demo button test, the front-end page review and the protection of <code>main</code>, still open.</li>
-<li>Retro (keep / change): to fill in as a team.</li>
+<li>Retro, what went well: the server skeleton, the OpenAPI document and the node registry were merged on 04/12, and the Flutter app was measured on a real phone with TalkBack, so the later sprints started from running code. The whole Docker stack and the CI came out two days after the meeting (06–07/12), through one branch per task.</li>
+<li>Retro, what did not: five tasks (S2, F1, F2, F9, W1) crossed the meeting, and the checklist items that need no code (protect <code>main</code>, enable the hook, review the front-end page) were left open. The deployment workflow took five commits on 04/12 (three titled “added deployment workflow”, two “fixed deployment workflow”). The server skeleton exists twice in the history (<code>24bde04</code> and <code>f0b6f0f</code>, same title) because two members committed it on the same day. The commit norm was set to lowercase types and back to capitalised ones on 01/12 (<code>2c5148c</code>, <code>8a754c6</code>) and some commits of 30/11 and 01/12 do not follow it.</li>
+<li>Retro, what we would change: keep the commit norm as it is and have everyone enable the existing hook; tick the checklist during the week instead of at the meeting; give the tasks that block the others (S2, F2) to the day they are needed, as sprint 2 did with “Monday” for S2.</li>
 </ul>
 </article>
