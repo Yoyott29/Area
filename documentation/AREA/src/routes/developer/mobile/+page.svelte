@@ -7,7 +7,7 @@
 <p><strong>Decision: Flutter (Dart).</strong> Runner-up and fallback: Kotlin + Jetpack Compose. Last reviewed: 2026-12-01.</p>
 
 <h2 id="current-state">Current state (14 December 2026)</h2>
-<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: the subject keeps building out of the mobile client. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/README.md" rel="nofollow"><code>src/mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DEMO.md" rel="nofollow"><code>src/mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DOC.md" rel="nofollow"><code>src/mobile/DOC.md</code></a>.</p>
+<p>The app lists the automations of an account, switches them on or off and shows what they did. Automations are built on the web client: building is kept out of the mobile client by requirement. Details for developers: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/README.md" rel="nofollow"><code>src/mobile/README.md</code></a>; demo script: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DEMO.md" rel="nofollow"><code>src/mobile/DEMO.md</code></a>; task progress: <a href="https://github.com/Yoyott29/Area/blob/dev/src/mobile/DOC.md" rel="nofollow"><code>src/mobile/DOC.md</code></a>.</p>
 <table>
 <thead>
 <tr>
@@ -57,17 +57,17 @@
 <h2
   id="1-scope-what-the-mobile-app-must-do-in-area"
 >1. Scope: what the mobile app must do in AREA</h2>
-<p>The subject gives the mobile client a smaller role than the web client: it <strong>consumes and monitors</strong> workflows; building them is web only. The app must:</p>
+<p>The requirements give the mobile client a smaller role than the web client: it <strong>consumes and monitors</strong> workflows; building them is web only. The app must:</p>
 <ul>
-<li>let the user set the <strong>server address</strong> (subject: “Clients & Server”);</li>
+<li>let the user set the <strong>server address</strong> (requirement “Clients & Server”);</li>
 <li>log in with a password or OpenID Connect, securely: PKCE, tokens in secure storage (SEC-AUTH);</li>
 <li>connect services through OAuth2 (the browser opens the provider page);</li>
 <li>list workflows, <strong>enable / disable</strong> them, and show <strong>executions</strong> (what ran, what failed);</li>
 <li>reach <strong>WCAG 2.1 AA</strong> (checked with TalkBack) and work in <strong>French and English</strong>;</li>
 <li>be produced as an installable <strong><code>.apk</code> by Docker Compose</strong>;</li>
-<li>offer the same services as the web client: the subject counts features “based on the less complete client”.</li>
+<li>offer the same services as the web client: the requirements count features “based on the less complete client”.</li>
 </ul>
-<p>iOS is a bonus in the subject; we do not target it, but a cross-platform tool keeps the door open.</p>
+<p>iOS is a bonus, not a requirement; we do not target it, but a cross-platform tool keeps the door open.</p>
 <h2 id="2-criteria">2. Criteria</h2>
 <p>C1 to C4 come from the first version of this document. C5 to C8 were added after review. C9 is kept low on purpose.</p>
 <table>
