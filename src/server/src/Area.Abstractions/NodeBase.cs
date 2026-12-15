@@ -50,8 +50,10 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
             // System.Text.Json explains in English: keep its path, say it in French.
             var path = e.Path?.TrimStart('$', '.') ?? "";
             return IsNull(parameters, path)
-                ? [new ValidationError(path, ValidationCodes.MissingField, string.Format(ValidationMessages.Required, path))]
-                : [new ValidationError(path, ValidationCodes.InvalidJson, ValidationMessages.WrongJsonType)];
+                ? [new ValidationError(path, ValidationCodes.MissingField, string.Format(ValidationMessages.Required, path),
+                    ValidationParams.Of((ValidationParams.Field, path)))]
+                : [new ValidationError(path, ValidationCodes.InvalidJson, ValidationMessages.WrongJsonType,
+                    path == "" ? null : ValidationParams.Of((ValidationParams.Field, path)))];
         }
         if (bound is null)
         {
@@ -79,12 +81,14 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
             {
                 if (!HasValue(parameters, key))
                 {
-                    errors.Add(new ValidationError(key, ValidationCodes.MissingField, required.FormatErrorMessage(key)));
+                    errors.Add(new ValidationError(key, ValidationCodes.MissingField, required.FormatErrorMessage(key),
+                        ValidationParams.Of((ValidationParams.Field, key))));
                     continue;
                 }
                 if (!required.IsValid(value))
                 {
-                    errors.Add(new ValidationError(key, ValidationCodes.EmptyValue, string.Format(ValidationMessages.Empty, key)));
+                    errors.Add(new ValidationError(key, ValidationCodes.EmptyValue, string.Format(ValidationMessages.Empty, key),
+                        ValidationParams.Of((ValidationParams.Field, key))));
                     continue;
                 }
             }
@@ -93,7 +97,7 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
             {
                 if (!attribute.IsValid(value))
                 {
-                    errors.Add(new ValidationError(key, CodeOf(attribute), attribute.FormatErrorMessage(key)));
+                    errors.Add(new ValidationError(key, CodeOf(attribute), attribute.FormatErrorMessage(key), ParamsOf(attribute, key)));
                 }
             }
         }
@@ -108,6 +112,49 @@ public abstract class NodeBase<TParams, TOutput> : INodeType
         AllowedValuesAttribute or DeniedValuesAttribute => ValidationCodes.NotAllowed,
         _ => ValidationCodes.InvalidParams,
     };
+
+    // The values of the attribute's message: the field, then its bounds or its accepted values.
+    // A bound left at its type's limit, as in Range(1, int.MaxValue), is not a bound for the user.
+    private static IReadOnlyDictionary<string, string> ParamsOf(ValidationAttribute attribute, string key)
+    {
+        var values = new List<(string, object)> { (ValidationParams.Field, key) };
+        switch (attribute)
+        {
+            case RangeAttribute range:
+                values.Add((ValidationParams.Unit, ValidationParams.Number));
+                values.Add((ValidationParams.Min, range.Minimum));
+                if (range.Maximum is not (int.MaxValue or double.MaxValue))
+                {
+                    values.Add((ValidationParams.Max, range.Maximum));
+                }
+                break;
+            case StringLengthAttribute length:
+                values.Add((ValidationParams.Unit, ValidationParams.Characters));
+                if (length.MinimumLength > 0)
+                {
+                    values.Add((ValidationParams.Min, length.MinimumLength));
+                }
+                values.Add((ValidationParams.Max, length.MaximumLength));
+                break;
+            case MinLengthAttribute length:
+                values.Add((ValidationParams.Unit, ValidationParams.Characters));
+                values.Add((ValidationParams.Min, length.Length));
+                break;
+            case MaxLengthAttribute length:
+                values.Add((ValidationParams.Unit, ValidationParams.Characters));
+                values.Add((ValidationParams.Max, length.Length));
+                break;
+            case LengthAttribute length:
+                values.Add((ValidationParams.Unit, ValidationParams.Characters));
+                values.Add((ValidationParams.Min, length.MinimumLength));
+                values.Add((ValidationParams.Max, length.MaximumLength));
+                break;
+            case AllowedValuesAttribute allowed:
+                values.Add((ValidationParams.Allowed, string.Join(", ", allowed.Values)));
+                break;
+        }
+        return ValidationParams.Of([.. values]);
+    }
 
     // Present and not null. Case-insensitive, like the binding (JsonSerializerDefaults.Web).
     private static bool HasValue(JsonElement parameters, string key) =>

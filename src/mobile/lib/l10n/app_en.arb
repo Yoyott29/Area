@@ -55,6 +55,9 @@
   "stepCondition": "Condition",
   "stepDiscord": "Discord message",
   "stepNtfy": "ntfy notification",
+  "stepNewMessage": "Gmail: new message",
+  "stepSendEmail": "Gmail email",
+  "stepCommentIssue": "GitHub comment",
   "@toggleArea": {
     "placeholders": {
       "name": {

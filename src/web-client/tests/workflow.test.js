@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
 	createWorkflowDefinition,
 	defaultNodeParameters,
+	parameterErrorsFromProblem,
 	validateNodeParameters
 } from '../src/lib/workflows/workflow.js';
 
@@ -145,4 +146,56 @@ test('validates nested object and array parameter schemas', () => {
 			{ field: 'labels[0]', rule: 'minLength' }
 		]
 	);
+});
+
+test('places API parameter errors on the node and parameter they name', () => {
+	const body = {
+		errors: {
+			name: ['Le nom est trop long.'],
+			'definition.trigger.params.minutes': ['Le champ minutes doit être un nombre compris entre 1 et 1440.'],
+			'definition.steps[0].params.content': ["La référence '{{ trigger.titre }}' lit 'trigger.titre'."],
+			'definition.else[1].params.tags[0]': ["La référence '{{ trigger }}' est mal écrite."],
+			'definition.condition.params.left': ["La référence '{{ loud.text }}' lit le nœud 'loud'."]
+		},
+		codes: {
+			name: ['name_length'],
+			'definition.trigger.params.minutes': ['out_of_range'],
+			'definition.steps[0].params.content': ['unknown_reference'],
+			'definition.else[1].params.tags[0]': ['invalid_reference'],
+			'definition.condition.params.left': ['unknown_reference']
+		}
+	};
+
+	assert.deepEqual(parameterErrorsFromProblem(body), [
+		{
+			branch: 'trigger',
+			index: 0,
+			field: 'minutes',
+			code: 'out_of_range',
+			message: 'Le champ minutes doit être un nombre compris entre 1 et 1440.'
+		},
+		{
+			branch: 'then',
+			index: 0,
+			field: 'content',
+			code: 'unknown_reference',
+			message: "La référence '{{ trigger.titre }}' lit 'trigger.titre'."
+		},
+		{
+			branch: 'else',
+			index: 1,
+			field: 'tags',
+			code: 'invalid_reference',
+			message: "La référence '{{ trigger }}' est mal écrite."
+		},
+		{
+			branch: 'condition',
+			index: 0,
+			field: 'left',
+			code: 'unknown_reference',
+			message: "La référence '{{ loud.text }}' lit le nœud 'loud'."
+		}
+	]);
+	assert.deepEqual(parameterErrorsFromProblem({ errors: { name: ['x'] } }), []);
+	assert.deepEqual(parameterErrorsFromProblem('Bad Request'), []);
 });

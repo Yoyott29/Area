@@ -122,6 +122,19 @@ public class HookSchedulerTests
     }
 
     [Fact]
+    public async Task The_heartbeat_is_empty_until_a_pass_finishes_then_holds_that_pass_and_its_time()
+    {
+        _store.Add(nextPollAt: Now.AddMinutes(-1));
+        var scheduler = Scheduler();
+        Assert.Null(scheduler.Last);
+
+        var pass = await scheduler.PassAsync(CancellationToken.None);
+
+        Assert.Equal(new SchedulerBeat(Now, pass), scheduler.Last);
+        Assert.Equal(TimeSpan.FromSeconds(5), scheduler.Tick);
+    }
+
+    [Fact]
     public async Task A_full_batch_is_followed_at_once_by_another_pass()
     {
         for (var i = 0; i < 5; i++)

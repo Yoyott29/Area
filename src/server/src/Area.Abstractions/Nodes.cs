@@ -13,9 +13,11 @@ public sealed record ServiceInfo(string Id, string DisplayName, AuthKind Auth);
 /// <summary>
 /// A save-time validation error. Path is the snake_case parameter name ("" for the whole object).
 /// Code is one of <see cref="ValidationCodes"/>: stable, never translated, the part a client reacts to.
-/// Message is the French sentence shown to the user.
+/// Message is the French sentence for the API's own readers. Params holds the values of that sentence
+/// (keys of <see cref="ValidationParams"/>), so that a client can say it again in its own language.
 /// </summary>
-public sealed record ValidationError(string Path, string Code, string Message);
+public sealed record ValidationError(
+    string Path, string Code, string Message, IReadOnlyDictionary<string, string>? Params = null);
 
 /// <summary>Common contract of every action and reaction: description and validation. Engine-agnostic.</summary>
 public interface INodeType

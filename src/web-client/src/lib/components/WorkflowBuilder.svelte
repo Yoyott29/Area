@@ -8,11 +8,13 @@
 		updateWorkflow,
 		WorkflowApiError
 	} from '#lib/api/workflows.js';
+	import { describeValidationErrors } from '#lib/api/validation-messages.js';
 	import NodeParameterFields from './NodeParameterFields.svelte';
 	import {
 		CONDITION_OPERATORS,
 		createWorkflowDefinition,
 		defaultNodeParameters,
+		parameterErrorsFromProblem,
 		validateNodeParameters
 	} from '#lib/workflows/workflow.js';
 
@@ -44,6 +46,7 @@
 	let validationErrors = $state([]);
 	let apiError = $state('');
 	let apiErrorDetails = $state([]);
+	let apiParameterErrors = $state([]);
 	let authRequired = $state(false);
 	let apiSuccess = $state('');
 	let submitting = $state(false);
@@ -58,6 +61,7 @@
 			(service.reactions ?? []).map((node) => ({ ...node, serviceName: service.display_name }))
 		) ?? []
 	);
+	const conditionLeftErrors = $derived(fieldErrors('condition', 0).left ?? []);
 	const conditionOperators = $derived(catalog?.conditions?.operators ?? CONDITION_OPERATORS);
 	const selectedTrigger = $derived(triggers.find((node) => node.type === triggerType));
 	const workflowDefinition = $derived(
@@ -160,6 +164,7 @@
 	}
 
 	function selectTrigger(type) {
+		apiParameterErrors = [];
 		triggerType = type;
 		const trigger = triggers.find((node) => node.type === type);
 		triggerParams = defaultNodeParameters(trigger);
@@ -175,6 +180,7 @@
 	}
 
 	function updateTriggerParam(name, value) {
+		clearParameterErrors('trigger', 0, name);
 		triggerParams = updateObjectValue(triggerParams, name, value);
 	}
 
@@ -192,6 +198,7 @@
 
 	function updateReactionParam(branch, key, name, value) {
 		const reactions = getBranchReactions(branch);
+		clearParameterErrors(branch, reactions.findIndex((reaction) => reaction.key === key), name);
 		setBranchReactions(branch, reactions.map((reaction) =>
 			reaction.key === key
 				? { ...reaction, params: updateObjectValue(reaction.params, name, value) }
@@ -212,6 +219,7 @@
 	function addReaction(branch) {
 		if (!reactionOptions.length || thenReactions.length + elseReactions.length >= 20) return;
 		const reactions = getBranchReactions(branch);
+		clearBranchErrors(branch);
 		setBranchReactions(branch, [
 			...reactions,
 			{
@@ -223,6 +231,7 @@
 	}
 
 	function removeReaction(branch, key) {
+		clearBranchErrors(branch);
 		setBranchReactions(
 			branch,
 			getBranchReactions(branch).filter((reaction) => reaction.key !== key)
@@ -231,11 +240,37 @@
 
 	function updateReactionType(branch, key, type) {
 		const node = reactionOptions.find((option) => option.type === type);
+		clearBranchErrors(branch);
 		setBranchReactions(branch, getBranchReactions(branch).map((reaction) =>
 			reaction.key === key
 				? { ...reaction, type, params: defaultNodeParameters(node) }
 				: reaction
 		));
+	}
+
+	function clearParameterErrors(branch, index, field) {
+		apiParameterErrors = apiParameterErrors.filter(
+			(error) => error.branch !== branch || error.index !== index || error.field !== field
+		);
+	}
+
+	function clearBranchErrors(branch) {
+		apiParameterErrors = apiParameterErrors.filter((error) => error.branch !== branch);
+	}
+
+	function fieldErrors(branch, index) {
+		const errors = {};
+		for (const error of apiParameterErrors) {
+			if (error.branch !== branch || error.index !== index) continue;
+			(errors[error.field] ??= []).push(describeParameterError(error));
+		}
+		return errors;
+	}
+
+	function describeParameterError(error) {
+		if (error.code === 'invalid_reference') return m.builder_reference_invalid();
+		if (error.code === 'unknown_reference') return m.builder_reference_unknown();
+		return error.message ?? m.builder_parameter_invalid({ field: error.field });
 	}
 
 	function validateCurrentStep() {
@@ -314,6 +349,7 @@
 	async function submitWorkflow() {
 		if (!workflowDefinition) return;
 		submitting = true;
+		apiParameterErrors = [];
 		try {
 			const saved = isEditing
 				? await updateWorkflow(workflowId, name.trim(), workflowDefinition)
@@ -326,6 +362,10 @@
 			authRequired = error instanceof WorkflowApiError && error.status === 401;
 			apiError = getApiErrorMessage(error);
 			apiErrorDetails = getApiErrorDetails(error);
+			apiParameterErrors =
+				error instanceof WorkflowApiError && error.status === 400
+					? parameterErrorsFromProblem(error.body)
+					: [];
 		} finally {
 			submitting = false;
 		}
@@ -346,9 +386,7 @@
 
 	function getApiErrorDetails(error) {
 		if (!(error instanceof WorkflowApiError) || error.status !== 400) return [];
-		const validation = error.body?.errors;
-		if (!validation || typeof validation !== 'object') return [];
-		return Object.values(validation).flat().filter((message) => typeof message === 'string');
+		return describeValidationErrors(error.body, (key, values) => m[key](values));
 	}
 </script>
 
@@ -389,6 +427,7 @@
 						node={selectedReaction}
 						values={reaction.params}
 						fieldPrefix={`reaction-${reaction.key}`}
+						errors={fieldErrors(branch, index)}
 						onchange={(name, value) =>
 							updateReactionParam(branch, reaction.key, name, value)}
 					/>
@@ -432,7 +471,7 @@
 	{:else}
 		<nav aria-label={m.builder_steps_label()} class="step-navigation">
 			<ol>
-				{#each steps as label, index}
+				{#each steps as label, index (label)}
 					<li>
 						<button
 							type="button"
@@ -499,6 +538,7 @@
 								node={selectedTrigger}
 								values={triggerParams}
 								fieldPrefix="trigger"
+								errors={fieldErrors('trigger', 0)}
 								onchange={updateTriggerParam}
 							/>
 						{/if}
@@ -521,7 +561,10 @@
 									id="condition-left"
 									name="condition-left"
 									required
+									aria-describedby={conditionLeftErrors.length ? 'condition-left-error' : undefined}
+									aria-invalid={conditionLeftErrors.length ? 'true' : undefined}
 									bind:value={conditionLeft}
+									onchange={() => clearParameterErrors('condition', 0, 'left')}
 								>
 									{#each selectedTrigger.outputs as output (output.key)}
 										<option value={`{{trigger.${output.key}}}`}>
@@ -538,9 +581,15 @@
 									name="condition-left"
 									type="text"
 									required
+									aria-describedby={conditionLeftErrors.length ? 'condition-left-error' : undefined}
+									aria-invalid={conditionLeftErrors.length ? 'true' : undefined}
 									bind:value={conditionLeft}
+									oninput={() => clearParameterErrors('condition', 0, 'left')}
 								/>
 							</div>
+						{/if}
+						{#if conditionLeftErrors.length}
+							<p id="condition-left-error" class="field-error">{conditionLeftErrors.join(' ')}</p>
 						{/if}
 
 						<div class="form-field">
@@ -967,6 +1016,13 @@
 		justify-content: flex-end;
 		gap: 0.75rem;
 		padding-top: 0.25rem;
+	}
+
+	.field-error {
+		margin: 0;
+		color: #ffb2a7;
+		font-size: 0.9rem;
+		line-height: 1.5;
 	}
 
 	.error-summary {

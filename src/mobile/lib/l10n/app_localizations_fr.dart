@@ -165,6 +165,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stepNtfy => 'Notification ntfy';
 
   @override
+  String get stepNewMessage => 'Gmail : nouveau message';
+
+  @override
+  String get stepSendEmail => 'E-mail Gmail';
+
+  @override
+  String get stepCommentIssue => 'Commentaire GitHub';
+
+  @override
   String get checkNow => 'Vérifier maintenant';
 
   @override

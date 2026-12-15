@@ -40,7 +40,7 @@
 <li>No foreign keys inside the graph: integrity of references is enforced by our validator only, so it must be well tested.</li>
 <li>Queries such as “all workflows that use Gmail” need jsonb operators (rare, admin-only).</li>
 <li>A future format change needs a C# migration function per version, applied on load.</li>
-<li>The structured shape does not extend to nested conditions; if the subject’s bounds were lifted we would need a v2 graph format.</li>
+<li>The structured shape does not extend to nested conditions; if these bounds were lifted we would need a v2 graph format.</li>
 </ul>
 <h2
   id="what-the-product-would-look-like-under-the-rejected-options"

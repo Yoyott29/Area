@@ -10,7 +10,7 @@ namespace Area.Api.Health;
 // throws, so /health keeps answering while PostgreSQL is away. Registered under HealthOpenApi.Database.
 public sealed class DatabaseHealthCheck(IConfiguration configuration, IServiceProvider services) : IHealthCheck
 {
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Budget = TimeSpan.FromMilliseconds(700);
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {

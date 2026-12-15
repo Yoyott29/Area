@@ -40,16 +40,20 @@
 </thead>
 <tbody>
 <tr><td>Timer</td><td>Trigger</td><td><code>timer.every_x_minutes</code>: fires every X minutes</td><td><code>minutes</code>* (1 to 1440)</td><td><code>fired_at</code></td></tr>
+<tr><td>Timer</td><td>Trigger</td><td><code>timer.every_day_at</code>: fires once a day at a given time (UTC)</td><td><code>hour</code>* (0 to 23), <code>minute</code> (0 to 59)</td><td><code>fired_at</code></td></tr>
 <tr><td>GitHub</td><td>Trigger</td><td><code>github.new_issue</code>: a new issue is opened on a repository</td><td><code>owner</code>*, <code>repo</code>*</td><td><code>number</code>, <code>title</code>, <code>url</code>, <code>author</code>, <code>labels</code></td></tr>
+<tr><td>GitHub</td><td>Trigger</td><td><code>github.new_pull_request</code>: a new pull request is opened on a repository</td><td><code>owner</code>*, <code>repo</code>*</td><td><code>number</code>, <code>title</code>, <code>url</code>, <code>author</code>, <code>head_branch</code>, <code>base_branch</code>, <code>draft</code></td></tr>
 <tr><td>GitHub</td><td>Reaction</td><td><code>github.comment_issue</code>: comments on an issue</td><td><code>owner</code>*, <code>repo</code>*, <code>issue_number</code>*, <code>body</code>*</td><td><code>url</code></td></tr>
 <tr><td>Discord</td><td>Reaction</td><td><code>discord.send_webhook_message</code>: posts a message in a channel</td><td><code>content</code>*, <code>webhook_url</code></td><td><code>content</code></td></tr>
+<tr><td>Discord</td><td>Reaction</td><td><code>discord.send_embed_message</code>: posts a rich card (title, text, link, colour) in a channel</td><td><code>title</code>*, <code>description</code>, <code>url</code>, <code>color</code> (0 to 16777215), <code>webhook_url</code></td><td><code>title</code></td></tr>
 <tr><td>ntfy</td><td>Reaction</td><td><code>ntfy.send_notification</code>: sends a push notification to the phones subscribed to a topic</td><td><code>topic</code>*, <code>message</code>*, <code>title</code></td><td><code>message_id</code></td></tr>
+<tr><td>ntfy</td><td>Reaction</td><td><code>ntfy.send_priority_notification</code>: sends a push notification with a chosen priority and a link opened on tap</td><td><code>topic</code>*, <code>message</code>*, <code>priority</code>* (1 to 5), <code>title</code>, <code>click</code></td><td><code>message_id</code>, <code>priority</code></td></tr>
 <tr><td>Gmail</td><td>Trigger</td><td><code>gmail.new_message</code>: a new email arrives</td><td><code>query</code>, <code>max_results</code></td><td><code>message_id</code>, <code>thread_id</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>received_at</code>, <code>label_ids</code></td></tr>
 <tr><td>Gmail</td><td>Reaction</td><td><code>gmail.send_email</code>: sends an email</td><td><code>to</code>*, <code>subject</code>*, <code>body</code>*, <code>cc</code>, <code>html</code></td><td><code>message_id</code>, <code>thread_id</code></td></tr>
 </tbody>
 </table>
 <ul>
-<li><strong>GitHub</strong> reads public repositories with the server's token (<code>GITHUB_TOKEN</code> in <code>.env</code>). To comment on issues, that token needs the <em>Issues: Read and write</em> permission on the repository.</li>
+<li><strong>GitHub</strong> uses your own account once you connect it on the <em>Services</em> page (when the server has a GitHub OAuth App configured). Until then it reads public repositories with the server's token (<code>GITHUB_TOKEN</code> in <code>.env</code>), which needs the <em>Issues: Read and write</em> permission on the repository to comment on issues. The <em>Services</em> page says which of the two your automations use.</li>
 <li><strong>Discord</strong> needs the webhook URL of the channel: channel settings, <em>Integrations</em>, <em>Webhooks</em>, <em>New Webhook</em>, <em>Copy Webhook URL</em>.</li>
 <li><strong>ntfy</strong> needs no account: install the ntfy app, subscribe to a topic name nobody can guess, and use the same name in the reaction.</li>
 <li><strong>Gmail</strong> needs a Google account connected through OAuth2, which is still in progress.</li>

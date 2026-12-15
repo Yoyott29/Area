@@ -78,15 +78,107 @@
 </thead>
 <tbody>
 <tr><td>ENG-EXT</td><td>2</td><td>Shown</td><td>GitHub, Discord, ntfy and Gmail were added as separate connector projects without changing the engine; each appears in <code>GET /about.json</code>. Connectors reference only <code>Area.Abstractions</code>, so the compiler forbids them to touch the engine.</td></tr>
-<tr><td>SEC-CRYPTO</td><td>2</td><td>Shown</td><td>OAuth tokens are encrypted with AES-256-GCM before they reach the database; the key (<code>TOKEN_ENCRYPTION_KEY</code>) lives outside the repository. Evidence note: <code>documentation/security/token-encryption.md</code>.</td></tr>
-<tr><td>SYS-HEALTH</td><td>1</td><td>Shown</td><td><code>GET /health</code> runs a real query on PostgreSQL with a 2-second budget: <code>docker compose stop db</code>, then <code>curl localhost:8080/health</code> answers <code>503</code> with <code>"database":"down"</code>.</td></tr>
-<tr><td>SEC-DEPS</td><td>1</td><td>Shown (web client)</td><td>The CI runs <code>npm audit --audit-level=high</code> on the web client and fails the pull request on a high vulnerability. Server and mobile dependencies are not scanned yet.</td></tr>
+<tr><td>SEC-CRYPTO</td><td>2</td><td>Shown</td><td>OAuth tokens are encrypted with AES-256-GCM before they reach the database; the key (<code>TOKEN_ENCRYPTION_KEY</code>) lives outside the repository. Evidence note: <code>documentation/security/token-encryption-evidence.md</code>, next to the description in <code>token-encryption.md</code>.</td></tr>
+<tr><td>SYS-HEALTH</td><td>1</td><td>Shown</td><td><code>GET /health</code> probes the database (a real query), the identity providers (does the token endpoint answer, 0.4-second budget, answer kept 30 seconds) and the hook scheduler (a pass finished in the last three ticks) side by side, each with its own status and duration, and answers in under one second: <code>docker compose stop db</code>, then <code>curl localhost:8080/health</code> answers <code>503</code> with <code>"database":&#123;"status":"down",...&#125;</code>. An unreachable identity provider is <code>degraded</code> and the answer stays <code>200</code>.</td></tr>
+<tr><td>SEC-DEPS</td><td>1</td><td>Shown (web client)</td><td>The CI runs <code>npm audit --audit-level=high</code> on the web client and fails the pull request on a high vulnerability. The server and the mobile app have no scan of their own: the .NET SDK's restore audit fails a server build on a high-severity package, but it is not a configured control. Evidence note: <code>documentation/security/dependency-scan-evidence.md</code>.</td></tr>
 <tr><td>ENG-ADR</td><td>1</td><td>Shown</td><td>The three decision records (connectors, workflow storage, engine) are Accepted.</td></tr>
-<tr><td>ENG-RETRY</td><td>2</td><td>In progress</td><td>Transient trigger failures are retried with growing delays, then the run ends in <code>dead_letter</code>; each event key runs once. Replaying a failed run is not served yet.</td></tr>
+<tr><td>ENG-RETRY</td><td>2</td><td>In progress</td><td>Transient trigger failures are retried with growing delays, then the run ends in <code>dead_letter</code>; each event key runs once. A dead letter is listed, read with its failed step and replayed through the API and the web history, and the replay runs each reaction at most once. Reaction steps are not retried yet: a failed reaction ends the run <code>failed</code>.</td></tr>
 <tr><td>SEC-AUTH</td><td>2</td><td>Not started</td><td>PKCE already protects the OAuth2 connection flow; the login with an external provider, rate limits and the redirect allow list remain.</td></tr>
 </tbody>
 </table>
 <p>Shown at the Defense 2: <strong>7 points out of 11</strong> (ENG-EXT, SEC-CRYPTO, SYS-HEALTH, SEC-DEPS, ENG-ADR), above the third required.</p>
+<h2 id="acceptance-criteria">Acceptance criteria and where to observe them</h2>
+<p>One table per selected feature. The subject is not in this repository, so each criterion is worded from the Goal column above, the architecture page, the decision records and the evidence notes; the subject's own wording wins if they differ. The state is the one observed on this branch and does not change the status above.</p>
+<p>Test names are <code>Class.Method</code> in <code>src/server/tests/</code>. Build once with <code>dotnet build src/server/Area.sln -c Release</code>, then run one test with <code>dotnet test src/server/Area.sln -c Release --no-build --filter "FullyQualifiedName~Class.Method"</code>. The tests marked Docker start a PostgreSQL container, so Docker must be running. Commands starting with <code>grep</code> or <code>npm</code> run from the repository root unless a <code>cd</code> says otherwise.</p>
+<h3 id="criteria-eng-ext">ENG-EXT</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>A common, documented interface covers validation and execution for every node</td><td><code>NodeBaseTests.Valid_parameters_have_no_error</code>, <code>NodeBaseTests.Execute_with_invalid_parameters_is_a_permanent_failure</code>. The contracts are in <code>src/server/src/Area.Abstractions</code>.</td><td>Observed.</td></tr>
+<tr><td>Nodes are registered at startup, with no dynamic loading</td><td><code>NodeRegistryTests.Finds_a_registered_node</code>, <code>NodeRegistryTests.Rejects_two_nodes_with_the_same_type</code>, <code>GitHubRegistrationTests.The_service_the_trigger_and_the_reaction_are_registered</code>, <code>DiscordRegistrationTests.The_service_and_the_reaction_are_registered</code>.</td><td>Observed. No test forbids dynamic loading; the code has none.</td></tr>
+<tr><td>A connector is added without touching the engine</td><td><code>grep -H ProjectReference src/server/src/Area.Connectors.*/*.csproj</code> prints <code>Area.Abstractions</code> and nothing else for Timer, GitHub, Discord, ntfy and Gmail.</td><td>Observed. The compiler is the guard; no test checks what a connector commit touches.</td></tr>
+<tr><td>The node appears in <code>about.json</code>, with no second hand-written catalogue</td><td><code>ApiTests.About_json_lists_the_timer_service</code>, <code>ApiTests.Every_node_has_a_description_a_params_schema_and_outputs</code>. Live: start the server, then <code>curl localhost:8080/about.json</code> lists timer, github, discord, ntfy and gmail.</td><td>Observed.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-eng-retry">ENG-RETRY</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>A transient failure is retried with growing delays</td><td><code>RunWorkerTests.A_retryable_failure_waits_the_backoff_and_the_wait_grows_by_the_configured_factor</code>, <code>RunWorkerTests.A_service_that_names_a_longer_wait_than_our_backoff_is_obeyed</code>.</td><td>Observed for the trigger poll only. A failing reaction is not retried: the run ends <code>failed</code> (<code>RunStatusTests.A_run_whose_reaction_fails_ends_failed_with_the_error_code_of_that_step</code>).</td></tr>
+<tr><td>Retries are bounded, then the run goes to a dead letter store</td><td><code>RunWorkerTests.The_last_attempt_of_a_retryable_failure_goes_to_the_dead_letters</code>, <code>RunWorkerTests.A_permanent_failure_goes_to_the_dead_letters_on_its_first_attempt</code>, <code>RunQueueDatabaseTests.A_dead_lettered_run_is_kept_for_the_history_and_never_taken_again</code> (the last one needs Docker).</td><td>Observed. A dead-lettered run is reported with the status <code>dead_letter</code> (<code>AreaLastRunTests.Every_run_status_is_reported_as_it_is_stored</code>, needs Docker); no screen lists dead letters apart from the history.</td></tr>
+<tr><td>Retries do not need a message broker</td><td><code>grep -n "image:" docker-compose.yml</code> prints one line, <code>postgres:19</code>. PostgreSQL is the queue: <code>RunQueueDatabaseTests.Two_workers_reading_the_same_queue_take_different_runs</code>, <code>RunQueueDatabaseTests.A_run_handed_to_a_worker_that_never_settles_it_is_queued_again_unchanged</code> (Docker).</td><td>Observed.</td></tr>
+<tr><td>The same event never runs twice</td><td><code>DatabaseTests.The_same_event_can_never_be_recorded_twice</code>, <code>RunQueueDatabaseTests.The_same_event_seen_twice_stays_one_row_and_is_new_only_the_first_time</code>, <code>SchedulerDatabaseTests.Two_schedulers_running_at_the_same_time_queue_each_due_area_once</code> (Docker).</td><td>Observed.</td></tr>
+<tr><td>A retry does not run a reaction twice</td><td>Every reaction receives its idempotency key: <code>SendNotificationTests.The_idempotency_key_becomes_the_sequence_id_that_ntfy_accepts</code>.</td><td>Partly. The key is handed over and ntfy uses it. No test covers a retried reaction, because a failing reaction is not retried yet.</td></tr>
+<tr><td>A failed run can be replayed</td><td>Nothing to run: <code>src/server/openapi/area.json</code> has no replay route, only <code>/areas/&#123;id&#125;/runs</code> to list runs and start one.</td><td>Not served yet.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-sec-crypto">SEC-CRYPTO</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>OAuth tokens are stored encrypted, never in clear</td><td><code>TokenProtectorTests.A_token_survives_the_round_trip</code>, <code>TokenProtectorTests.The_same_token_never_gives_the_same_blob</code>, <code>TokenEncryptionDatabaseTests.The_token_columns_hold_ciphertext_only</code>, <code>ConnectionCallbackTests.A_good_callback_stores_the_account_with_encrypted_tokens</code> (the last two need Docker; <code>TokenEncryptionDatabaseTests</code> reads the raw column).</td><td>Observed.</td></tr>
+<tr><td>A tampered or foreign blob is refused</td><td><code>TokenProtectorTests.Every_flipped_byte_is_refused</code>, <code>TokenProtectorTests.A_truncated_blob_or_one_from_another_key_is_refused</code>.</td><td>Observed.</td></tr>
+<tr><td>The key is outside the repository and the database, and the server refuses to start without it</td><td><code>TokenProtectorTests.A_missing_or_malformed_key_says_what_to_fix</code>, <code>TokenProtectorTests.The_server_does_not_start_with_a_database_and_no_key</code>. The key is <code>TOKEN_ENCRYPTION_KEY</code> in <code>.env</code>, which Git ignores.</td><td>Observed, with one limit: <code>.env.example</code> ships a demo key that is published in Git. On a machine others can reach, replace it with <code>openssl rand -base64 32</code>.</td></tr>
+<tr><td>An evidence note: attack, reproduction, protection, result, limits</td><td>Open <code>documentation/security/token-encryption.md</code>.</td><td>Partly. It covers the protection, the limits and the measured proof; it does not describe the attack it answers.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-sys-health">SYS-HEALTH</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/health</code> reports the state of each dependency</td><td><code>HealthTests.Health_is_healthy_and_reports_every_dependency_as_not_configured</code>, <code>HealthDatabaseTests.Health_is_healthy_and_reports_the_database_as_up_when_it_answers</code> (the second needs Docker). Live: <code>curl localhost:8080/health</code> answers <code>200</code> and lists <code>database</code>, <code>oidc</code> and <code>scheduler</code>.</td><td>Observed for the database. <code>oidc</code> and <code>scheduler</code> always report <code>not_configured</code>.</td></tr>
+<tr><td>When a dependency is down, <code>/health</code> says which one and answers <code>503</code></td><td><code>HealthTests.Health_answers_service_unavailable_and_reports_the_database_as_down_when_it_cannot_be_reached</code>, <code>HealthTests.Health_answers_service_unavailable_when_a_dependency_is_down</code>. The live reproduction, with <code>docker compose stop db</code>, is in the status table above.</td><td>Observed. The database probe gives up after 2 seconds (<code>src/server/src/Area.Api/Health/DatabaseHealthCheck.cs</code>); no test makes it hang.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-sec-auth">SEC-AUTH</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>The login uses PKCE</td><td><code>OidcLoginTests.Start_asks_for_openid_with_pkce_and_comes_back_to_the_login_callback</code>, <code>ConnectionStartTests.Start_builds_the_provider_url_with_a_pkce_s256_challenge</code> (both need Docker). Screen: the login page of the web client shows a &#8220;Continue with Google&#8221; button once <code>GOOGLE_OAUTH_CLIENT_ID</code> is set.</td><td>Observed on the server by tests, for the login and for the service connection. The screen was not opened for this page.</td></tr>
+<tr><td>A replayed or unsolicited callback is refused</td><td><code>OidcLoginTests.A_replayed_state_is_refused</code>, <code>ConnectionCallbackTests.A_state_works_once_and_a_replay_is_refused</code>, <code>ConnectionCallbackTests.An_unknown_state_is_refused_and_the_provider_is_never_called</code> (Docker).</td><td>Observed.</td></tr>
+<tr><td>Login attempts are rate limited</td><td>Nothing to run.</td><td>Not done: the server has no rate limiter.</td></tr>
+<tr><td>Redirects follow an allow list</td><td><code>LoginProvidersTests.A_provider_needs_the_web_page_to_come_back_to</code>.</td><td>Partly. The browser returns to one configured address (<code>Area:Web:LoginCallbackUrl</code>); there is no list of several, and no test of a refused redirect.</td></tr>
+<tr><td>The same login is available on mobile</td><td>Nothing to run: the mobile login screen takes an email and a password only (<code>src/mobile/DOC.md</code>, &#8220;Next sprints&#8221;).</td><td>Not done.</td></tr>
+<tr><td>An evidence note: attack, reproduction, protection, result, limits</td><td>Nothing to open yet.</td><td>Not written.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-sec-deps">SEC-DEPS</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>A vulnerable dependency fails the CI job</td><td>Pull request, Checks, job <code>web</code>, step &#8220;Audit dependencies&#8221; (<code>.github/workflows/ci.yml</code>). Locally: <code>cd src/web-client &amp;&amp; npm audit --audit-level=high</code> prints <code>found 0 vulnerabilities</code> today.</td><td>Observed for the web client. Whether a failing job blocks the merge depends on the branch protection of the repository, which this page does not show.</td></tr>
+<tr><td>The server and mobile dependencies are covered too</td><td>Nothing to run: the <code>server</code> and <code>mobile</code> jobs of <code>.github/workflows/ci.yml</code> have no audit step.</td><td>Not done.</td></tr>
+</tbody>
+</table>
+
+<h3 id="criteria-eng-adr">ENG-ADR</h3>
+<table>
+<thead>
+<tr><th>Criterion</th><th>Where to observe it</th><th>State</th></tr>
+</thead>
+<tbody>
+<tr><td>Three records exist, one of them on the workflow engine</td><td>Open <a href="/developer/decisions">Decision records</a>, or run <code>grep -H "Status:" documentation/AREA/src/routes/developer/adr-*/+page.svelte</code>: three files, the engine one included.</td><td>Observed.</td></tr>
+<tr><td>Each record has a status and a date</td><td><code>grep -H "Status:\|Date:" documentation/AREA/src/routes/developer/adr-*/+page.svelte</code> prints six lines: Accepted, 2026-12-01.</td><td>Observed.</td></tr>
+<tr><td>Each says why it deserved a record, which real alternatives were compared, the accepted consequences, and what the product would look like under the rejected options</td><td><code>grep -c 'id="why-this-decision-matters"\|id="considered-options"\|id="consequences"\|id="what-the-product' documentation/AREA/src/routes/developer/adr-*/+page.svelte</code> prints <code>4</code> for each of the three files.</td><td>Observed: the four sections exist. The command does not judge their content.</td></tr>
+</tbody>
+</table>
 <h2 id="watch-out">Watch out</h2>
 <ul>
 <li>Each SEC feature needs an evidence note: attack, reproduction, protection, result, limits.</li>

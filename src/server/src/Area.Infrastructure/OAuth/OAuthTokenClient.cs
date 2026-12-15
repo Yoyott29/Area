@@ -14,7 +14,11 @@ public sealed record OAuthTokens(string AccessToken, string? RefreshToken, TimeS
 /// </summary>
 public sealed partial class OAuthTokenClient(HttpClient http)
 {
-    private static readonly string[] AccountFields = ["email", "login", "preferred_username", "sub"];
+    // GitHub's userinfo carries both a login and, when public, an email: the login is the account name there.
+    private static readonly string[] AccountFields = ["login", "email", "preferred_username", "sub"];
+
+    // GitHub names its invalid_grant after the grant that failed.
+    private static readonly string[] InvalidGrantErrors = ["invalid_grant", "bad_verification_code", "bad_refresh_token"];
 
     public Task<OAuthTokens> ExchangeCodeAsync(
         OAuthProvider provider, string code, string codeVerifier, string redirectUri, CancellationToken ct) =>
@@ -32,6 +36,23 @@ public sealed partial class OAuthTokenClient(HttpClient http)
             ["grant_type"] = "refresh_token",
             ["refresh_token"] = refreshToken,
         }, ct);
+
+    /// <summary>Whether the endpoint answers at all. Any answer under 500 counts, a 400 or a 405 included:
+    /// the question is whether the provider can be reached, not whether it would accept a grant. A call that
+    /// outlives <paramref name="ct"/> throws, so the caller decides how long it waits.</summary>
+    public async Task<bool> IsReachableAsync(string endpoint, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, endpoint);
+        try
+        {
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            return (int)response.StatusCode < 500;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The account label the UI shows (email, login), or null when the provider has no userinfo endpoint
     /// or no known field in it.</summary>
@@ -101,6 +122,8 @@ public sealed partial class OAuthTokenClient(HttpClient http)
     private async Task<JsonElement> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        // The GitHub API refuses a request without a User-Agent.
+        request.Headers.UserAgent.ParseAdd("area-server");
         HttpResponseMessage response;
         try
         {
@@ -127,7 +150,7 @@ public sealed partial class OAuthTokenClient(HttpClient http)
             // Some providers report errors with a 200, so the body is checked on every status.
             if (body is { ValueKind: JsonValueKind.Object } json && Text(json, "error") is { } error)
             {
-                throw error == "invalid_grant"
+                throw InvalidGrantErrors.Contains(error)
                     ? new OAuthInvalidGrantException()
                     : new OAuthRejectedException(Code(error));
             }

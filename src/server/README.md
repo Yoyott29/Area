@@ -36,9 +36,12 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 
 A node uses the account the user connected on the Services page (`/connections/{service}/start`)
 first. Without one, it falls back to a token read from the environment (or `.env` with Docker).
+`GET /connections` tells the logged-in user, for each OAuth2 service, whether it is connected and which credential
+its nodes use: `user_grant`, `deployment_token` or `none`.
 
 | Variable | Used by | What |
 | --- | --- | --- |
+| `GITHUB_TOKEN` | `github.*` | Deployment token for users who have not connected GitHub. A user's grant (`GITHUB_OAUTH_*` in `.env`, provider `Area__OAuth__github__*`) always wins; a grant that must be reconnected stops the step instead of switching to this token. Empty: those calls are anonymous, 60 per hour for the whole stack. |
 | `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional fallback for users who have not connected Gmail: without either, the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 
@@ -167,7 +170,8 @@ The codes live in `ValidationCodes` (`src/Area.Abstractions/Validation.cs`):
 | `out_of_range` | a number, or the length of a text, is outside the allowed range |
 | `bad_format` | the value does not have the expected shape (pattern, object, list, email address) |
 | `not_allowed` | the value is well formed but not accepted here (operator, trigger id, node kind) |
-| `invalid_reference` | the value must be a `{{ reference }}` and is not one |
+| `invalid_reference` | the value must be a `{{ reference }}` and is not one, or a `{{ reference }}` is badly written |
+| `unknown_reference` | a `{{ reference }}` reads a node that does not run before this one on its path, or a key that node does not declare in `about.json` |
 | `duplicate_node_id` | two nodes of the workflow share one id |
 | `unsupported_schema_version` | `schemaVersion` is not one this server reads (only `1`) |
 | `invalid_json` | the JSON cannot be read, or a value has the wrong JSON type |
@@ -188,10 +192,10 @@ fails if an attribute of a registered node has no `ErrorMessage` or if a message
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Engine` | The run worker, the scheduler and the reaction pipeline: `HookScheduler`, `RunWorker`, `RunQueue`, `RetryPolicy` |
-| `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
-| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` (trigger), `github.comment_issue` (reaction) |
-| `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message` |
-| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification` (server set by `NTFY_SERVER`) |
+| `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes`, `timer.every_day_at` |
+| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue`, `github.new_pull_request` (triggers), `github.comment_issue` (reaction) |
+| `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message`, `discord.send_embed_message` |
+| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification`, `ntfy.send_priority_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |

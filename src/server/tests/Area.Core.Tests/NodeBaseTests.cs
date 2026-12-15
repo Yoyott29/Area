@@ -44,6 +44,30 @@ public class NodeBaseTests
         Assert.Equal("Le champ every doit être un nombre compris entre 1 et 60.", error.Message);
     }
 
+    // The values a client needs to write each message again in its own language.
+    [Theory]
+    [InlineData("""{ }""", "missing_field", "field=text")]
+    [InlineData("""{ "text": "   " }""", "empty_value", "field=text")]
+    [InlineData("""{ "text": "a text far longer than twenty" }""", "out_of_range", "field=text unit=characters max=20")]
+    [InlineData("""{ "text": "hi", "tag": "NOT LOWER" }""", "bad_format", "field=tag")]
+    [InlineData("""{ "text": 42 }""", "invalid_json", "field=text")]
+    [InlineData("""null""", "invalid_params", "")]
+    public void Each_error_carries_the_params_of_its_message(string json, string code, string parameters)
+    {
+        var error = Assert.Single(new EchoReaction().Validate(Json(json)));
+
+        Assert.Equal(code, error.Code);
+        Assert.Equal(parameters, Flat(error.Params));
+    }
+
+    [Fact]
+    public void A_range_error_carries_its_bounds_as_params()
+    {
+        var error = Assert.Single(new TickTrigger().Validate(Json("""{ "every": 90 }""")));
+
+        Assert.Equal("field=every unit=number min=1 max=60", Flat(error.Params));
+    }
+
     [Fact]
     public void A_wrong_json_type_is_an_invalid_json_error_in_french_with_its_path()
     {
@@ -73,4 +97,7 @@ public class NodeBaseTests
         Assert.Equal("invalid_params", e.Code);
         Assert.Equal("text : Le champ text est obligatoire.", e.Message);
     }
+
+    private static string Flat(IReadOnlyDictionary<string, string>? parameters) =>
+        string.Join(" ", (parameters ?? new Dictionary<string, string>()).Select(p => $"{p.Key}={p.Value}"));
 }

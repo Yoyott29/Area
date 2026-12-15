@@ -185,9 +185,12 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
                 .SetProperty(a => a.PollIntervalSeconds, 600)
                 .SetProperty(a => a.NextPollAt, DateTimeOffset.UtcNow.AddDays(1)));
         }
-        var github = JsonDocument.Parse(Workflow.ToString().Replace(
-            "\"type\": \"timer.every_x_minutes\", \"params\": { \"minutes\": 5 }",
-            "\"type\": \"github.new_issue\", \"params\": { \"owner\": \"octocat\", \"repo\": \"hello-world\" }")).RootElement;
+        // The condition reads a key of the new trigger: fired_at is only published by the timer.
+        var github = JsonDocument.Parse(Workflow.ToString()
+            .Replace(
+                "\"type\": \"timer.every_x_minutes\", \"params\": { \"minutes\": 5 }",
+                "\"type\": \"github.new_issue\", \"params\": { \"owner\": \"octocat\", \"repo\": \"hello-world\" }")
+            .Replace("{{ trigger.fired_at }}", "{{ trigger.title }}")).RootElement;
 
         var before = DateTimeOffset.UtcNow;
         var response = await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(Definition: github));

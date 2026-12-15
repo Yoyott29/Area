@@ -6,11 +6,19 @@ namespace Area.Api.Health;
 
 public static class HealthEndpoints
 {
+    // The probes run side by side, so this is also the longest /health waits: one second is the
+    // promise, and a probe that does not answer by then is reported down instead of holding the rest.
+    private static readonly TimeSpan Ceiling = TimeSpan.FromMilliseconds(800);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static IServiceCollection AddAreaHealth(this IServiceCollection services)
     {
-        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(HealthOpenApi.Database);
+        services.AddSingleton<OidcHealthCheck>();
+        services.AddHealthChecks()
+            .AddCheck<DatabaseHealthCheck>(HealthOpenApi.Database, timeout: Ceiling)
+            .AddCheck<OidcHealthCheck>(HealthOpenApi.Oidc, HealthStatus.Degraded, timeout: Ceiling)
+            .AddCheck<SchedulerHealthCheck>(HealthOpenApi.Scheduler, timeout: Ceiling);
         return services;
     }
 
@@ -28,9 +36,14 @@ public static class HealthEndpoints
     {
         // The body lists exactly the dependencies the document names. A probe registered under
         // another name is caught by a test, it never disappears from the answer unnoticed.
-        var dependencies = HealthOpenApi.DependencyNames.ToDictionary(name => name, name => DependencyStatus(report, name));
-        return http.Response.WriteAsJsonAsync(new HealthDocument(ReportStatus(report.Status), dependencies), Json);
+        var dependencies = HealthOpenApi.DependencyNames.ToDictionary(name => name, name => Dependency(report, name));
+        return http.Response.WriteAsJsonAsync(new HealthDocument(ReportStatus(report.Status), Milliseconds(report.TotalDuration), dependencies), Json);
     }
+
+    private static DependencyDocument Dependency(HealthReport report, string name) =>
+        new(DependencyStatus(report, name), report.Entries.TryGetValue(name, out var entry) ? Milliseconds(entry.Duration) : 0);
+
+    private static long Milliseconds(TimeSpan duration) => (long)Math.Round(duration.TotalMilliseconds);
 
     // A healthy probe may name its own state (not_configured, pending). Any other state wins
     // over the description, so a probe cannot write itself healthy-looking while reporting down.
@@ -56,5 +69,7 @@ public static class HealthEndpoints
         _ => HealthOpenApi.Unhealthy,
     };
 
-    private sealed record HealthDocument(string Status, Dictionary<string, string> Dependencies);
+    private sealed record DependencyDocument(string Status, long DurationMs);
+
+    private sealed record HealthDocument(string Status, long DurationMs, Dictionary<string, DependencyDocument> Dependencies);
 }

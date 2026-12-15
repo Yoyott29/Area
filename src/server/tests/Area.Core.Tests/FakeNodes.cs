@@ -27,7 +27,9 @@ public sealed record TickParams(
     [property: Required(ErrorMessage = ValidationMessages.Required),
         Range(1, 60, ErrorMessage = ValidationMessages.Range)] int Every);
 
-public sealed record TickOutput(string Title);
+public sealed record TickOutput(string Title, TickSource Source);
+
+public sealed record TickSource(string Name);
 
 public sealed class TickTrigger : Trigger<TickParams, TickOutput>
 {

@@ -4,9 +4,11 @@
 	import { getAccessToken } from '#lib/api/auth.js';
 	import {
 		ConnectionsApiError,
+		loadConnectionStatuses,
 		loadServiceCatalog,
 		startOAuthConnection
 	} from '#lib/api/connections.js';
+	import { describeConnection } from '#lib/oauth/connection-status.js';
 	import AppHeader from '#lib/components/AppHeader.svelte';
 
 	let catalogState = $state('loading');
@@ -17,13 +19,51 @@
 	let connectErrors = $state({});
 	let startedServices = $state({});
 	let authorizationLinks = $state({});
+	let connections = $state({});
+	let connectionsState = $state('idle');
 	let catalogRequest;
+	let connectionsRequest;
 
 	onMount(() => {
 		signedIn = Boolean(getAccessToken());
 		loadCatalog();
-		return () => catalogRequest?.abort();
+		loadConnections();
+		return () => {
+			catalogRequest?.abort();
+			connectionsRequest?.abort();
+		};
 	});
+
+	// The consent page opens in another tab: coming back to this one is when a new connection shows up.
+	function loadConnections() {
+		if (!signedIn) return;
+		connectionsRequest?.abort();
+		const controller = new AbortController();
+		connectionsRequest = controller;
+		connectionsState = 'loading';
+
+		loadConnectionStatuses(controller.signal)
+			.then((result) => {
+				connections = result;
+				connectionsState = 'ready';
+			})
+			.catch((error) => {
+				if (controller.signal.aborted) return;
+				console.error('Unable to load the connection statuses', error);
+				if (error instanceof ConnectionsApiError && error.status === 401) signedIn = false;
+				connectionsState = 'failed';
+			});
+	}
+
+	function connectionMessage(connection) {
+		const kind = describeConnection(connection);
+		if (kind === 'user_grant') {
+			return m.services_status_user_grant({ account: connection.account ?? '' });
+		}
+		if (kind === 'needs_reconnect') return m.services_status_needs_reconnect();
+		if (kind === 'deployment_token') return m.services_status_deployment_token();
+		return m.services_status_not_connected();
+	}
 
 	function loadCatalog() {
 		catalogRequest?.abort();
@@ -115,6 +155,8 @@
 	<title>{m.services_title()} — AREA</title>
 </svelte:head>
 
+<svelte:window onfocus={loadConnections} />
+
 <AppHeader />
 
 <main>
@@ -173,12 +215,25 @@
 						</p>
 
 						{#if service.auth === 'oauth2'}
-							<p class="status-unknown" role="status">{m.services_status_unknown()}</p>
+							{#if connections[service.name]}
+								<p class="connection-status" role="status">
+									{connectionMessage(connections[service.name])}
+								</p>
+							{:else if connectionsState === 'loading'}
+								<p class="connection-status" role="status">{m.services_status_loading()}</p>
+							{:else if connectionsState === 'failed'}
+								<p class="connection-status" role="status">{m.services_status_unknown()}</p>
+							{/if}
+							{#if connections[service.name]?.connectable === false}
+								<p class="muted">{m.services_not_connectable()}</p>
+							{/if}
 							<button
 								class="connect-button"
 								type="button"
 								aria-label={m.services_connect_action({ service: service.display_name })}
-								disabled={!signedIn || connectingService === service.name}
+								disabled={!signedIn ||
+									connectingService === service.name ||
+									connections[service.name]?.connectable === false}
 								aria-busy={connectingService === service.name}
 								onclick={() => connect(service)}
 							>
@@ -317,7 +372,7 @@
 
 	.service-id,
 	.service-counts,
-	.status-unknown,
+	.connection-status,
 	.muted {
 		margin: 0;
 		color: #aab9b1;
@@ -338,7 +393,7 @@
 		font-size: 0.75rem;
 	}
 
-	.status-unknown {
+	.connection-status {
 		padding: 0.65rem 0.75rem;
 		border-radius: 0.4rem;
 		background: #18211d;

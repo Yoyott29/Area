@@ -13,8 +13,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Area.Api.Tests;
 
 /// <summary>
-/// The 400 bodies of the API: French messages under "errors", stable codes under "codes", the same keys
-/// in both. Needs Docker (the routes need a logged-in user, so a real database).
+/// The 400 bodies of the API: French messages under "errors", stable codes under "codes", the values of
+/// each message under "params", the same keys in all three. Needs Docker (the routes need a logged-in user, so a real database).
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabaseFixture>
@@ -92,6 +92,17 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
             "\"steps\": [], \"condition\": { \"id\": \"c\", \"type\": \"core.condition\", \"params\": { \"left\": \"title\", \"operator\": \"is_empty\" } }, \"then\": [], \"else\": []",
             "definition.condition.params.left", "invalid_reference",
             "Le champ left doit être une référence, par exemple '{{ trigger.title }}'."
+        },
+        {
+            "\"content\": \"tick\"", "\"content\": \"tick {{ trigger }}\"",
+            "definition.steps[0].params.content", "invalid_reference",
+            "La référence '{{ trigger }}' est mal écrite : indiquez l'identifiant d'un nœud puis une clé, par exemple '{{ trigger.title }}'."
+        },
+        {
+            "\"content\": \"tick\"", "\"content\": \"tick {{ trigger.cle_inconnue }}\"",
+            "definition.steps[0].params.content", "unknown_reference",
+            "La référence '{{ trigger.cle_inconnue }}' lit 'trigger.cle_inconnue', que le nœud 'trigger' ne produit pas. "
+                + "Références acceptées ici : trigger.fired_at."
         },
     };
 
@@ -174,6 +185,33 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
         Assert.Equal(["bad_format"], Strings(body["codes"]!["email"]));
         Assert.Equal(["password_length"], Strings(body["codes"]!["password"]));
         Assert.Equal("Le mot de passe doit contenir entre 8 et 128 caractères.", Assert.Single(Strings(body["errors"]!["password"])));
+        Assert.Equal("email", (string?)body["params"]!["email"]![0]!["field"]);
+        Assert.Equal(("8", "128"), ((string?)body["params"]!["password"]![0]!["min"], (string?)body["params"]!["password"]![0]!["max"]));
+    }
+
+    // What the clients write their own sentence from: the code and these values, never the French text.
+    [Fact]
+    public async Task A_node_parameter_error_carries_the_field_and_the_bounds()
+    {
+        var client = await api.LoggedInClientAsync();
+
+        var body = await PostAreaAsync(client, "Valid name", ValidWorkflow.Replace("\"minutes\": 5", "\"minutes\": 5000"));
+
+        var parameters = Assert.Single(body["params"]!["definition.trigger.params.minutes"]!.AsArray())!.AsObject();
+        Assert.Equal(["field", "unit", "min", "max"], parameters.Select(p => p.Key));
+        Assert.Equal(["minutes", "number", "1", "1440"], parameters.Select(p => (string)p.Value!));
+    }
+
+    [Fact]
+    public async Task A_body_that_is_not_json_has_no_field_param()
+    {
+        var client = await api.LoggedInClientAsync();
+
+        var response = await client.PostAsync("/areas", new StringContent("{", Encoding.UTF8, "application/json"));
+
+        var body = await ProblemAsync(response);
+        var path = Assert.Single(Keys(body["params"]));
+        Assert.Empty(Assert.Single(body["params"]![path]!.AsArray())!.AsObject());
     }
 
     // The shape the web client already reads: "errors" is still path -> [messages], untouched, and
@@ -193,20 +231,27 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
         Assert.Equal("Requête invalide", (string?)body["title"]);
         var errors = Assert.IsType<JsonObject>(body["errors"]);
         var codes = Assert.IsType<JsonObject>(body["codes"]);
+        var parameters = Assert.IsType<JsonObject>(body["params"]);
         Assert.Equal(
             ["definition.schemaVersion", "definition.trigger.params.minutes", "definition.steps[0].id", "name"],
             Keys(errors));
         Assert.Equal(Keys(errors), Keys(codes));
+        Assert.Equal(Keys(errors), Keys(parameters));
         foreach (var (key, messages) in errors)
         {
             Assert.All(Assert.IsType<JsonArray>(messages), m => Assert.Equal(JsonValueKind.String, m!.GetValueKind()));
             Assert.Equal(Strings(messages).Length, Strings(codes[key]).Length);
             Assert.All(Strings(codes[key]), c => Assert.Contains(c, ValidationCodes.All));
+            Assert.Equal(Strings(messages).Length, Assert.IsType<JsonArray>(parameters[key]).Count);
+            Assert.All(parameters[key]!.AsArray(), p => Assert.IsType<JsonObject>(p));
         }
         Assert.Equal(["unsupported_schema_version"], Strings(codes["definition.schemaVersion"]));
         Assert.Equal(["out_of_range"], Strings(codes["definition.trigger.params.minutes"]));
         Assert.Equal(["duplicate_node_id"], Strings(codes["definition.steps[0].id"]));
         Assert.Equal(["name_length"], Strings(codes["name"]));
+        Assert.Equal("1", (string?)parameters["definition.schemaVersion"]![0]!["supported"]);
+        Assert.Equal("trigger", (string?)parameters["definition.steps[0].id"]![0]!["id"]);
+        Assert.Equal("100", (string?)parameters["name"]![0]!["max"]);
     }
 
     // Every message a 400 can carry, gathered from the requests above plus, for each parameter of each
@@ -256,7 +301,7 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
         });
     }
 
-    // The committed contract describes the new extension next to the unchanged "errors".
+    // The committed contract describes the extensions next to the unchanged "errors".
     [Fact]
     public async Task The_published_400_schema_describes_errors_unchanged_and_codes()
     {
@@ -271,6 +316,11 @@ public sealed class ValidationMessagesTests(ApiDatabaseFixture api) : IClassFixt
         Assert.Equal("object", (string?)codes["type"]);
         Assert.Equal("array", (string?)codes["additionalProperties"]!["type"]);
         Assert.Equal("string", (string?)codes["additionalProperties"]!["items"]!["type"]);
+        var parameters = schema["params"]!;
+        Assert.Equal("object", (string?)parameters["type"]);
+        Assert.Equal("array", (string?)parameters["additionalProperties"]!["type"]);
+        Assert.Equal("object", (string?)parameters["additionalProperties"]!["items"]!["type"]);
+        Assert.Equal("string", (string?)parameters["additionalProperties"]!["items"]!["additionalProperties"]!["type"]);
     }
 
     private static async Task<JsonObject> PostAreaAsync(HttpClient client, string name, string workflow)

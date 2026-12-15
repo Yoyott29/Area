@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Area.Infrastructure.Entities;
@@ -16,6 +17,9 @@ public sealed class TokenProtector
     public const string KeyConfigKey = "Area:TokenEncryption:Key";
 
     public const string KeyEnvironmentVariable = "TOKEN_ENCRYPTION_KEY";
+
+    /// <summary>Configuration section holding the keys by version, for a rotation.</summary>
+    public const string KeysConfigSection = "Area:TokenEncryption:Keys";
 
     private const int KeySize = 32;
     private const int NonceSize = 12;
@@ -45,22 +49,56 @@ public sealed class TokenProtector
 
     public byte CurrentVersion { get; }
 
-    /// <summary>Builds the protector from configuration, failing with a message that says what to set.</summary>
+    /// <summary>
+    /// Builds the protector from configuration, failing with a message that says what to set. The key in
+    /// <see cref="KeyEnvironmentVariable"/> / <see cref="KeyConfigKey"/> is version 1; each entry under
+    /// <see cref="KeysConfigSection"/> is named by its version (Area:TokenEncryption:Keys:2, or
+    /// Area__TokenEncryption__Keys__2 in the environment). The highest version signs new tokens, all of
+    /// them open the old ones.
+    /// </summary>
     public static TokenProtector FromConfiguration(IConfiguration configuration)
     {
+        var keys = new Dictionary<byte, byte[]>();
+
         // The web host loads environment variables into configuration, so both names arrive here.
-        var encoded = configuration[KeyConfigKey];
-        if (string.IsNullOrWhiteSpace(encoded))
+        var single = configuration[KeyConfigKey];
+        if (string.IsNullOrWhiteSpace(single))
         {
-            encoded = configuration[KeyEnvironmentVariable];
+            single = configuration[KeyEnvironmentVariable];
         }
-        if (string.IsNullOrWhiteSpace(encoded))
+        if (!string.IsNullOrWhiteSpace(single))
+        {
+            keys[1] = ParseKey(single, KeyEnvironmentVariable);
+        }
+
+        foreach (var entry in configuration.GetSection(KeysConfigSection).GetChildren())
+        {
+            if (string.IsNullOrWhiteSpace(entry.Value))
+            {
+                continue;
+            }
+            var name = $"{KeysConfigSection}:{entry.Key}";
+            if (!byte.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version == 0)
+            {
+                throw new InvalidOperationException($"{name} must be named by a key version from 1 to 255.");
+            }
+            if (!keys.TryAdd(version, ParseKey(entry.Value, name)))
+            {
+                throw new InvalidOperationException($"Token key version {version} is defined twice, see {name}.");
+            }
+        }
+
+        if (keys.Count == 0)
         {
             throw new InvalidOperationException(
                 $"{KeyEnvironmentVariable} is not set. OAuth tokens cannot be stored without it. "
                 + "Generate one with: openssl rand -base64 32");
         }
+        return new TokenProtector(keys);
+    }
 
+    private static byte[] ParseKey(string encoded, string name)
+    {
         byte[] key;
         try
         {
@@ -68,14 +106,13 @@ public sealed class TokenProtector
         }
         catch (FormatException)
         {
-            throw new InvalidOperationException($"{KeyEnvironmentVariable} is not valid base64.");
+            throw new InvalidOperationException($"{name} is not valid base64.");
         }
         if (key.Length != KeySize)
         {
-            throw new InvalidOperationException(
-                $"{KeyEnvironmentVariable} must decode to 32 bytes, got {key.Length}.");
+            throw new InvalidOperationException($"{name} must decode to 32 bytes, got {key.Length}.");
         }
-        return new TokenProtector(new Dictionary<byte, byte[]> { [1] = key });
+        return key;
     }
 
     public byte[] Encrypt(string plaintext)

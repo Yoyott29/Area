@@ -46,9 +46,9 @@ services:
       Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081}
       # Signs the login tokens (JWT). Empty: random key, a restart logs everyone out.
       Jwt__Secret: ${JWT_SECRET:-}
-      # Token the server sends to the GitHub API (github.new_issue polls every minute). Read under
-      # the flat name GITHUB_TOKEN, like .env.example documents it. Empty: unauthenticated, capped at
-      # 60 requests per hour.
+      # Token the server sends to the GitHub API for a user who has not connected GitHub (github.new_issue
+      # polls every minute). Read under the flat name GITHUB_TOKEN, like .env.example documents it.
+      # Empty: unauthenticated, capped at 60 requests per hour.
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       # ntfy server used by the ntfy.send_notification reaction.
       NTFY_SERVER: ${NTFY_SERVER:-https://ntfy.sh}
@@ -58,6 +58,10 @@ services:
       Area__OAuth__google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
       Area__OAuth__google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       Area__OAuth__google__RedirectUri: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+      # OAuth2 provider "github" (per-user GitHub connection). Empty = off: GitHub runs on GITHUB_TOKEN.
+      Area__OAuth__github__ClientId: ${GITHUB_OAUTH_CLIENT_ID:-}
+      Area__OAuth__github__ClientSecret: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      Area__OAuth__github__RedirectUri: ${GITHUB_OAUTH_REDIRECT_URI:-}
       # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
       # the browser back to this page of the web client.
       Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback

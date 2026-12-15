@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Area.Abstractions;
@@ -38,7 +37,8 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
 
     protected override async Task<PollResult> PollAsync(NewIssueParams parameters, TriggerContext ctx, CancellationToken ct)
     {
-        var issues = await FetchOpenIssuesAsync(parameters, ct);
+        var credential = await GitHubCredential.ResolveAsync(ctx.Connection, options, ct);
+        var issues = await FetchOpenIssuesAsync(parameters, credential, ct);
 
         // The cursor is the highest issue id seen. Issue ids only grow, so "id above the cursor" means
         // "opened since the last poll", and a restart does not replay old issues.
@@ -66,24 +66,22 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
     private static NewIssueOutput ToOutput(GitHubIssue issue) =>
         new(issue.Number, issue.Title, issue.HtmlUrl, issue.User.Login, issue.Labels.Select(l => l.Name).ToList());
 
-    private async Task<List<GitHubIssue>> FetchOpenIssuesAsync(NewIssueParams p, CancellationToken ct)
+    private async Task<List<GitHubIssue>> FetchOpenIssuesAsync(
+        NewIssueParams p, GitHubCredential credential, CancellationToken ct)
     {
         var url = $"https://api.github.com/repos/{Uri.EscapeDataString(p.Owner)}/{Uri.EscapeDataString(p.Repo)}"
             + "/issues?state=open&per_page=20&sort=created&direction=desc";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.UserAgent.ParseAdd("area-server");
-        if (options.Token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
-        }
+        credential.Authorize(request);
 
         try
         {
             using var response = await httpClients.CreateClient(GitHubConnector.HttpClientName).SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                throw Failure(response, p);
+                throw Failure(response, p, credential);
             }
 
             var all = await response.Content.ReadFromJsonAsync<List<GitHubIssue>>(GitHubJson.Options, ct) ?? [];
@@ -104,8 +102,14 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
         }
     }
 
-    private static Exception Failure(HttpResponseMessage response, NewIssueParams p)
+    private static Exception Failure(HttpResponseMessage response, NewIssueParams p, GitHubCredential credential)
     {
+        // The deployment token is shared and a 401 on it has passed before; a user's grant refused is revoked.
+        if (response.StatusCode == HttpStatusCode.Unauthorized && credential.Source == GitHubCredentialSource.UserGrant)
+        {
+            return credential.Unauthorized();
+        }
+
         var status = (int)response.StatusCode;
         var rateLimited = response.StatusCode == HttpStatusCode.TooManyRequests
             || response.Headers.RetryAfter is not null

@@ -43,7 +43,7 @@ public sealed class AreaRow
 
 /// <summary>
 /// An event an AREA has already handled. The primary key is the deduplication: the
-/// same event key can never start a second run (the subject forbids it).
+/// same event key can never start a second run.
 /// </summary>
 public sealed class SeenEvent
 {

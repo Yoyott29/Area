@@ -12,10 +12,10 @@
 <ul>
 <li>register, confirm the account and log in (password or OpenID Connect);</li>
 <li>connect third-party services through OAuth2 (redirect flows started by the server);</li>
-<li>build a workflow in the <strong>builder</strong>: one trigger, an optional condition, one or more reactions, with data references like <code>&#123;&#123; trigger.subject &#125;&#125;</code> (subject: “Workflows”, “Data between nodes”);</li>
+<li>build a workflow in the <strong>builder</strong>: one trigger, an optional condition, one or more reactions, with data references like <code>&#123;&#123; trigger.subject &#125;&#125;</code> (requirements “Workflows”, “Data between nodes”);</li>
 <li>list automations, enable or disable them, show execution history;</li>
 <li>read the service catalogue from the server (<code>about.json</code>) instead of hard-coding it;</li>
-<li>meet <strong>WCAG 2.1 AA</strong>, with an audit report (subject: “Clients & Server”);</li>
+<li>meet <strong>WCAG 2.1 AA</strong>, with an audit report (requirement “Clients & Server”);</li>
 <li>work in <strong>two languages</strong> (French and English) on the whole main flow;</li>
 <li>call the server only through the <strong>OpenAPI</strong> contract.</li>
 </ul>
@@ -63,7 +63,7 @@
 <td>C5</td>
 <td><strong>Maintainability / handover</strong></td>
 <td>15 %</td>
-<td>The subject says the product “can be handed to someone else”. Typing, conventions, readable code, good docs, size of the hiring pool.</td>
+<td>The requirement is that the product “can be handed to someone else”. Typing, conventions, readable code, good docs, size of the hiring pool.</td>
 </tr>
 <tr>
 <td>C6</td>
@@ -91,14 +91,14 @@
 </tr>
 </tbody>
 </table>
-<p><strong>How weights were chosen:</strong> criteria that are graded or mandatory in the subject (accessibility, handover) get the most weight. Criteria that do not separate the options (OpenAPI generation) or that barely affect our product (raw speed) get 5 %. Team factor is 10 %, not more, so that a good technical choice can still beat a familiar one.</p>
+<p><strong>How weights were chosen:</strong> criteria that are graded or mandatory (accessibility, handover) get the most weight. Criteria that do not separate the options (OpenAPI generation) or that barely affect our product (raw speed) get 5 %. Team factor is 10 %, not more, so that a good technical choice can still beat a familiar one.</p>
 <h2 id="3-options-considered">3. Options considered</h2>
 <ul>
 <li><strong>Svelte 5 + Vite.</strong> A compiler: components are <code>.svelte</code> files close to plain HTML, CSS and JS. Reactivity uses a few “runes” (<code>$state</code>, <code>$derived</code>, <code>$effect</code>, <code>$props</code>). The compiler emits accessibility warnings at build time.</li>
 <li><strong>React 19 + Vite.</strong> The most used UI library. Components in JSX, state with hooks. Huge ecosystem, including the best headless accessible components (React Aria). No built-in conventions: routing, forms and data loading are separate choices.</li>
 <li><strong>Vue 3 + Vite.</strong> Single-file components with HTML-like templates, official router and state library. Gentle learning curve, solid docs, medium ecosystem.</li>
 </ul>
-<p>Not kept: Angular (heavier, more concepts for a 3-week MVP; 33.8 kB gzip in the benchmark below vs 9.7 kB for Svelte), and full-stack frameworks used with server code (Next.js, Nuxt, SvelteKit with server routes), which the subject discourages.</p>
+<p>Not kept: Angular (heavier, more concepts for a 3-week MVP; 33.8 kB gzip in the benchmark below vs 9.7 kB for Svelte), and full-stack frameworks used with server code (Next.js, Nuxt, SvelteKit with server routes), which the requirements discourage.</p>
 <h2 id="4-comparison">4. Comparison</h2>
 <p>Scores from 1 (poor) to 5 (excellent). The weighted total is out of 5.</p>
 <table>
@@ -159,7 +159,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Reading the result.</strong> Svelte wins on the two things the subject grades most (accessibility, readability) and on team experience. React wins on libraries. If we remove the team factor completely, Svelte still leads (4.22 vs 4.17 for React and Vue), so the choice does not rest only on familiarity.</p>
+<p><strong>Reading the result.</strong> Svelte wins on the two things that are graded most (accessibility, readability) and on team experience. React wins on libraries. If we remove the team factor completely, Svelte still leads (4.22 vs 4.17 for React and Vue), so the choice does not rest only on familiarity.</p>
 <h2 id="5-benchmarks">5. Benchmarks</h2>
 <h3
   id="51-cited-js-framework-benchmark-krausest-chrome-158-run"
@@ -425,7 +425,7 @@ Method: <code>npx create-vite@9.4.0 &lt;name&gt; --template &lt;svelte-ts|react-
 <td><code>axe-core</code> 4.14.1 via <code>@axe-core/playwright</code> 4.14.1, Lighthouse CI</td>
 <td>2026-11-24</td>
 <td>110 M / 26 M</td>
-<td>Runs on every PR (see <a href="/developer/technical-choices">choix-techniques.md</a>)</td>
+<td>Planned, not in CI yet (<a href="https://github.com/Yoyott29/Area/issues/42" rel="nofollow">#42</a>, <a href="https://github.com/Yoyott29/Area/issues/57" rel="nofollow">#57</a>); see <a href="/developer/technical-choices">choix-techniques.md</a></td>
 </tr>
 <tr>
 <td>Unit and end-to-end tests</td>
