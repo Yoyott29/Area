@@ -7,6 +7,7 @@
 		deleteWorkflow,
 		listWorkflowRuns,
 		listWorkflows,
+		replayWorkflowRun,
 		updateWorkflowEnabled,
 		WorkflowApiError
 	} from '#lib/api/workflows.js';
@@ -27,6 +28,9 @@
 	let historyByAutomation = $state({});
 	let historyBusy = $state({});
 	let historyErrors = $state({});
+	let replayBusy = $state({});
+	let replayErrors = $state({});
+	let replayNotices = $state({});
 
 	let listController;
 	// Only aborted, never rendered, so it does not need to be reactive
@@ -183,6 +187,28 @@
 		}
 	}
 
+	async function replayRun(automation, run) {
+		if (replayBusy[run.id] || !signedIn) return;
+
+		replayBusy[run.id] = true;
+		replayErrors[run.id] = '';
+		replayNotices[automation.id] = '';
+
+		try {
+			await replayWorkflowRun(automation.id, run.id);
+			replayNotices[automation.id] = m.automations_replayed_notice();
+			await loadHistory(automation, true);
+		} catch (error) {
+			console.error(`Unable to replay run ${run.id}`, error);
+			replayErrors[run.id] =
+				error instanceof WorkflowApiError && error.status === 409
+					? m.automations_replay_conflict()
+					: getErrorMessage(error);
+		} finally {
+			delete replayBusy[run.id];
+		}
+	}
+
 	function getRunStatusLabel(status) {
 		switch (status.toLowerCase()) {
 			case 'queued':
@@ -194,8 +220,9 @@
 			case 'succeeded':
 				return m.automations_run_succeeded();
 			case 'failed':
-			case 'dead_letter':
 				return m.automations_run_failed();
+			case 'dead_letter':
+				return m.automations_run_dead_letter();
 			case 'unknown':
 				return m.automations_run_uncertain();
 			default:
@@ -364,6 +391,12 @@
 								{/if}
 							</div>
 
+							{#if replayNotices[automation.id]}
+								<p class="success" role="status" aria-live="polite">
+									{replayNotices[automation.id]}
+								</p>
+							{/if}
+
 							{#if historyBusy[automation.id]}
 								<p role="status" aria-live="polite">{m.automations_history_loading()}</p>
 							{:else if historyErrors[automation.id]}
@@ -385,7 +418,8 @@
 											<div class="run-heading">
 												<span
 													class="run-status"
-													class:failed={displayedStatus === 'failed'}
+													class:failed={displayedStatus === 'failed' ||
+														displayedStatus === 'dead_letter'}
 													class:successful={displayedStatus === 'succeeded'}
 												>
 													{getRunStatusLabel(displayedStatus)}
@@ -400,6 +434,35 @@
 												{m.automations_event_label()}
 												<code>{run.eventKey}</code>
 											</p>
+											{#if displayedStatus === 'dead_letter'}
+												<div class="dead-letter">
+													{#if run.errorCode}
+														<p class="step-error">
+															{m.automations_dead_letter_reason({ code: run.errorCode })}
+														</p>
+													{/if}
+													<button
+														class="secondary-button"
+														type="button"
+														aria-label={m.automations_replay_action({
+															date: formatDate(run.createdAt)
+														})}
+														disabled={!signedIn ||
+															replayBusy[run.id] ||
+															historyBusy[automation.id] ||
+															deleteBusy[automation.id]}
+														aria-busy={Boolean(replayBusy[run.id])}
+														onclick={() => replayRun(automation, run)}
+													>
+														{replayBusy[run.id]
+															? m.automations_replaying()
+															: m.automations_replay()}
+													</button>
+													{#if replayErrors[run.id]}
+														<p class="error" role="alert">{replayErrors[run.id]}</p>
+													{/if}
+												</div>
+											{/if}
 											{#if run.steps.length}
 												<h5>{m.automations_steps_heading()}</h5>
 												<ul class="step-list">
@@ -735,6 +798,17 @@
 	.step-error {
 		margin: 0.5rem 0 0;
 		overflow-wrap: anywhere;
+	}
+
+	.dead-letter {
+		display: grid;
+		justify-items: start;
+		gap: 0.75rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.dead-letter .step-error {
+		margin: 0;
 	}
 
 	@media (max-width: 36rem) {

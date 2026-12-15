@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Area.Abstractions;
 using Area.Api.Endpoints;
+using Area.Core.Registry;
+using Area.Engine;
 using Area.Engine.Runs;
 using Area.Engine.Scheduling;
 using Area.Infrastructure;
@@ -12,14 +15,28 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Area.Api.Tests;
 
-/// <summary>The run history of an automation and the manual run, against a real database. Needs Docker.</summary>
+/// <summary>
+/// The run history of an automation, the manual run and the replay of a dead letter, against a real
+/// database. Needs Docker.
+/// </summary>
 [Trait("Category", "Integration")]
 public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabaseFixture>
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+
+    internal static readonly JsonElement NotifyingWorkflow = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "trigger": { "id": "trigger", "type": "timer.every_x_minutes", "params": { "minutes": 5 } },
+          "steps": [ { "id": "notify", "type": "ntfy.send_notification",
+                       "params": { "topic": "area-replay", "message": "tick" } } ]
+        }
+        """).RootElement;
 
     private static readonly JsonElement Workflow = JsonDocument.Parse("""
         {
@@ -33,25 +50,31 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         }
         """).RootElement;
 
+    private WebApplicationFactory<Program> Host => WithoutEngine(api.Factory);
+
     // The worker and the scheduler would take the runs these tests look at, so they stay off.
-    private WebApplicationFactory<Program> Host => api.Factory.WithWebHostBuilder(host =>
-        host.ConfigureTestServices(services =>
-        {
-            foreach (var loop in services.Where(d =>
-                         d.ImplementationType == typeof(HookScheduler) || d.ImplementationType == typeof(RunWorker)).ToList())
+    internal static WebApplicationFactory<Program> WithoutEngine(WebApplicationFactory<Program> factory) =>
+        factory.WithWebHostBuilder(host =>
+            host.ConfigureTestServices(services =>
             {
-                services.Remove(loop);
-            }
-        }));
+                foreach (var loop in services.Where(d =>
+                             d.ImplementationType == typeof(HookScheduler) || d.ImplementationType == typeof(RunWorker)).ToList())
+                {
+                    services.Remove(loop);
+                }
+            }));
 
     [Fact]
-    public async Task Without_a_token_both_run_routes_answer_401()
+    public async Task Without_a_token_every_run_route_answers_401()
     {
         var client = Host.CreateClient();
         var id = Guid.NewGuid();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/areas/{id}/runs")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/areas/{id}/runs", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/areas/{id}/dead-letters")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/areas/{id}/runs/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/areas/{id}/runs/{id}/replay", null)).StatusCode);
     }
 
     [Fact]
@@ -146,7 +169,7 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         var body = JsonNode.Parse(await client.GetStringAsync($"/areas/{area.Id}/runs"))!.AsArray();
 
         var run = body.Single()!.AsObject();
-        Assert.Equal(["createdAt", "eventKey", "finishedAt", "id", "nextAttemptAt", "status", "steps"],
+        Assert.Equal(["createdAt", "errorCode", "eventKey", "finishedAt", "id", "nextAttemptAt", "status", "steps"],
             run.Select(pair => pair.Key).Order(StringComparer.Ordinal));
         Assert.Equal(["attempts", "errorCode", "errorMessage", "nodeId", "nodeType", "status"],
             run["steps"]!.AsArray()[0]!.AsObject().Select(pair => pair.Key).Order(StringComparer.Ordinal));
@@ -206,6 +229,97 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         Assert.Equal("trigger", Assert.Single(run.Steps).NodeId);
     }
 
+    [Fact]
+    public async Task A_dead_letter_is_listed_apart_and_read_alone_with_its_failed_step_and_error()
+    {
+        using var host = Host;
+        var client = await LoggedInAsync(host);
+        var area = await CreateAreaAsync(client);
+        await SeedFinishedRunAsync(host, area.Id, Start);
+        var dead = await SeedDeadLetterAsync(host, area.Id, Start.AddMinutes(1));
+
+        var listed = Assert.Single((await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/dead-letters"))!);
+        var read = (await client.GetFromJsonAsync<RunResponse>($"/areas/{area.Id}/runs/{dead}"))!;
+
+        foreach (var run in new[] { listed, read })
+        {
+            Assert.Equal((dead, "dead_letter", "transient_error"), (run.Id, run.Status, run.ErrorCode));
+            var step = Assert.Single(run.Steps);
+            Assert.Equal(("trigger", "failed", 4, "transient_error"), (step.NodeId, step.Status, step.Attempts, step.ErrorCode));
+            Assert.Equal("The service answered 503.", step.ErrorMessage);
+        }
+
+        // The full history still holds both runs, each with its own error code.
+        var runs = (await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/runs"))!;
+        Assert.Equal([("dead_letter", "transient_error"), ("succeeded", null)], runs.Select(r => (r.Status, r.ErrorCode)));
+    }
+
+    [Fact]
+    public async Task An_unknown_run_or_one_of_another_automation_or_user_gets_404_and_is_not_replayed()
+    {
+        using var host = Host;
+        var owner = await LoggedInAsync(host);
+        var area = await CreateAreaAsync(owner);
+        var otherArea = await CreateAreaAsync(owner);
+        var dead = await SeedDeadLetterAsync(host, area.Id, Start);
+        var other = await LoggedInAsync(host);
+
+        foreach (var (client, path) in new[]
+                 {
+                     (owner, $"/areas/{area.Id}/runs/{Guid.NewGuid()}"),
+                     (owner, $"/areas/{otherArea.Id}/runs/{dead}"),
+                     (other, $"/areas/{area.Id}/runs/{dead}"),
+                 })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"{path}/replay", null)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/areas/{area.Id}/dead-letters")).StatusCode);
+
+        var run = (await owner.GetFromJsonAsync<RunResponse>($"/areas/{area.Id}/runs/{dead}"))!;
+        Assert.Equal("dead_letter", run.Status);
+    }
+
+    [Fact]
+    public async Task Replaying_a_run_that_is_not_a_dead_letter_gets_409_and_leaves_it_as_it_was()
+    {
+        using var host = Host;
+        var client = await LoggedInAsync(host);
+        var area = await CreateAreaAsync(client);
+        var finished = await SeedFinishedRunAsync(host, area.Id, Start);
+
+        var response = await client.PostAsync($"/areas/{area.Id}/runs/{finished}/replay", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+        Assert.Equal(AreaEndpoints.RunNotDeadLetter, ((JsonElement)problem.Extensions["code"]!).GetString());
+        Assert.Equal("succeeded", ((JsonElement)problem.Extensions["runStatus"]!).GetString());
+        Assert.StartsWith("Seule une exécution en dead_letter", problem.Detail);
+
+        var run = (await client.GetFromJsonAsync<RunResponse>($"/areas/{area.Id}/runs/{finished}"))!;
+        Assert.Equal(("succeeded", 2), (run.Status, run.Steps.Length));
+        Assert.Empty((await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/dead-letters"))!);
+    }
+
+    [Fact]
+    public async Task A_replay_takes_the_workflow_as_it_is_now_since_the_cause_may_have_been_in_it()
+    {
+        using var host = Host;
+        var client = await LoggedInAsync(host);
+        var area = await CreateAreaAsync(client);
+        var dead = await SeedDeadLetterAsync(host, area.Id, Start);
+        (await client.PatchAsJsonAsync($"/areas/{area.Id}", new UpdateAreaRequest(Definition: NotifyingWorkflow))).EnsureSuccessStatusCode();
+
+        (await client.PostAsync($"/areas/{area.Id}/runs/{dead}/replay", null)).EnsureSuccessStatusCode();
+
+        using var scope = host.Services.CreateScope();
+        var row = await scope.ServiceProvider.GetRequiredService<AreaDb>().Runs.SingleAsync(r => r.Id == dead);
+        Assert.True(JsonElement.DeepEquals(NotifyingWorkflow, row.DefinitionSnapshot));
+        Assert.Equal("queued", row.Status);
+        Assert.NotNull(row.NextAttemptAt);
+    }
+
     [Theory]
     [InlineData("abc")]
     [InlineData("1.5")]
@@ -226,7 +340,7 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         Assert.Equal(["invalid_limit"], codes["limit"]);
     }
 
-    private static async Task<HttpClient> LoggedInAsync(WebApplicationFactory<Program> host)
+    internal static async Task<HttpClient> LoggedInAsync(WebApplicationFactory<Program> host)
     {
         var email = ApiDatabaseFixture.NewEmail();
         var client = host.CreateClient();
@@ -238,9 +352,9 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
         return client;
     }
 
-    private static async Task<AreaResponse> CreateAreaAsync(HttpClient client)
+    internal static async Task<AreaResponse> CreateAreaAsync(HttpClient client, JsonElement? definition = null)
     {
-        var response = await client.PostAsJsonAsync("/areas", new CreateAreaRequest("Every 5 minutes", Workflow));
+        var response = await client.PostAsJsonAsync("/areas", new CreateAreaRequest("Every 5 minutes", definition ?? Workflow));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<AreaResponse>())!;
     }
@@ -322,5 +436,181 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
             });
         await db.SaveChangesAsync();
         return run.Id;
+    }
+
+    // What the worker leaves behind for a poll that failed on all four attempts.
+    private static async Task<Guid> SeedDeadLetterAsync(WebApplicationFactory<Program> host, Guid areaId, DateTimeOffset createdAt)
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AreaDb>();
+        var run = new Run
+        {
+            AreaId = areaId,
+            EventKey = PollRun.EventKey(createdAt),
+            DefinitionSnapshot = Workflow,
+            TriggerOutput = PollRun.NoOutput,
+            Status = "dead_letter",
+            ErrorCode = "transient_error",
+            CreatedAt = createdAt,
+            FinishedAt = createdAt.AddMinutes(1),
+        };
+        db.Runs.Add(run);
+        await db.SaveChangesAsync();
+
+        db.RunSteps.Add(new RunStep
+        {
+            RunId = run.Id,
+            NodeId = "trigger",
+            NodeType = "timer.every_x_minutes",
+            Status = "failed",
+            Attempts = 4,
+            IdempotencyKey = $"{run.Id}:trigger",
+            ErrorCode = "transient_error",
+            ErrorMessage = "The service answered 503.",
+            StartedAt = createdAt,
+        });
+        await db.SaveChangesAsync();
+        return run.Id;
+    }
+}
+
+/// <summary>
+/// A dead letter replayed through the API and executed by the real worker, on a database of its own: the
+/// worker takes any due run, so runs other tests leave queued would be taken along. Needs Docker.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class RunReplayTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabaseFixture>
+{
+    [Fact]
+    public async Task A_dead_letter_replayed_after_its_cause_is_gone_runs_its_reaction_exactly_once()
+    {
+        using var host = RunHistoryTests.WithoutEngine(api.Factory);
+        var client = await RunHistoryTests.LoggedInAsync(host);
+        var area = await RunHistoryTests.CreateAreaAsync(client, RunHistoryTests.NotifyingWorkflow);
+        var trigger = new BreakableTrigger();
+        var notify = new CountingReaction();
+        var clock = new TestClock(DateTimeOffset.UtcNow.AddMinutes(1));
+        var worker = new RunWorker(
+            host.Services.GetRequiredService<IServiceScopeFactory>(),
+            new TestRegistry(trigger, notify),
+            clock,
+            host.Services.GetRequiredService<IOptions<EngineOptions>>(),
+            NullLogger<RunWorker>.Instance);
+
+        // Every attempt fails: the run waits, is retried, and ends in dead_letter after the fourth.
+        var queued = (await (await client.PostAsync($"/areas/{area.Id}/runs", null)).Content.ReadFromJsonAsync<RunQueuedResponse>())!;
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            Assert.True(await worker.PassAsync(CancellationToken.None));
+            clock.Advance(TimeSpan.FromMinutes(2));
+        }
+        Assert.False(await worker.PassAsync(CancellationToken.None));
+
+        var dead = Assert.Single((await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/dead-letters"))!);
+        Assert.Equal((queued.Id, "transient_error"), (dead.Id, dead.ErrorCode));
+        Assert.Equal(("trigger", 4), (dead.Steps.Single().NodeId, dead.Steps.Single().Attempts));
+        Assert.Equal(4, trigger.Polls);
+        Assert.Empty(notify.Calls);
+
+        trigger.Broken = false;
+        var replay = await client.PostAsync($"/areas/{area.Id}/runs/{queued.Id}/replay", null);
+
+        Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
+        Assert.Equal(new RunQueuedResponse(queued.Id, "queued"), await replay.Content.ReadFromJsonAsync<RunQueuedResponse>());
+        var requeued = (await client.GetFromJsonAsync<RunResponse>($"/areas/{area.Id}/runs/{queued.Id}"))!;
+        Assert.Equal(("queued", (string?)null, (DateTimeOffset?)null), (requeued.Status, requeued.ErrorCode, requeued.FinishedAt));
+        Assert.Empty(requeued.Steps);
+
+        Assert.True(await worker.PassAsync(CancellationToken.None));
+
+        // The same run, so the reaction got the key it would have had the first time.
+        var call = Assert.Single(notify.Calls);
+        Assert.Equal($"{queued.Id}:notify", call.IdempotencyKey);
+        var replayed = (await client.GetFromJsonAsync<RunResponse>($"/areas/{area.Id}/runs/{queued.Id}"))!;
+        Assert.Equal(("succeeded", (string?)null), (replayed.Status, replayed.ErrorCode));
+        // Sorted: the test clock stands still, so both steps share one started_at.
+        Assert.Equal([("notify", "succeeded", 1), ("trigger", "succeeded", 1)],
+            replayed.Steps.Select(s => (s.NodeId, s.Status, s.Attempts)).Order());
+        Assert.Empty((await client.GetFromJsonAsync<RunResponse[]>($"/areas/{area.Id}/dead-letters"))!);
+
+        // Neither a second replay nor a later poll that reports the same event runs it again.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/areas/{area.Id}/runs/{queued.Id}/replay", null)).StatusCode);
+        (await client.PostAsync($"/areas/{area.Id}/runs", null)).EnsureSuccessStatusCode();
+        Assert.True(await worker.PassAsync(CancellationToken.None));
+        Assert.False(await worker.PassAsync(CancellationToken.None));
+        Assert.Single(notify.Calls);
+    }
+
+    // Stands in for timer.every_x_minutes: fails like an unreachable service until the test repairs it,
+    // then reports the same event on every poll.
+    private sealed class BreakableTrigger : ITriggerNode
+    {
+        public bool Broken { get; set; } = true;
+
+        public int Polls { get; private set; }
+
+        public string Type => "timer.every_x_minutes";
+
+        public string ServiceId => "timer";
+
+        public NodeKind Kind => NodeKind.Trigger;
+
+        public string Description => "A trigger the test breaks and repairs.";
+
+        public Type ParametersType => typeof(JsonElement);
+
+        public Type OutputType => typeof(JsonElement);
+
+        public TimeSpan DefaultPollInterval => TimeSpan.FromMinutes(5);
+
+        public IReadOnlyList<ValidationError> Validate(JsonElement parameters) => [];
+
+        public Task<PollResult> PollAsync(TriggerContext ctx, CancellationToken ct)
+        {
+            Polls++;
+            if (Broken)
+            {
+                throw new TransientNodeException("The service answered 503.");
+            }
+            return Task.FromResult(new PollResult([new TriggerEvent("tick-1", new { fired_at = "2026-12-07T10:00:00Z" })], null));
+        }
+    }
+
+    // Stands in for ntfy.send_notification and keeps every context it ran with.
+    private sealed class CountingReaction : IReactionNode
+    {
+        public List<ReactionContext> Calls { get; } = [];
+
+        public string Type => "ntfy.send_notification";
+
+        public string ServiceId => "ntfy";
+
+        public NodeKind Kind => NodeKind.Reaction;
+
+        public string Description => "A reaction the test counts.";
+
+        public Type ParametersType => typeof(JsonElement);
+
+        public Type OutputType => typeof(JsonElement);
+
+        public IReadOnlyList<ValidationError> Validate(JsonElement parameters) => [];
+
+        public Task<JsonObject> ExecuteAsync(ReactionContext ctx, CancellationToken ct)
+        {
+            Calls.Add(ctx);
+            return Task.FromResult(new JsonObject { ["message_id"] = "m-1" });
+        }
+    }
+
+    private sealed class TestRegistry(params INodeType[] nodes) : INodeRegistry
+    {
+        public IReadOnlyList<ServiceInfo> Services => [];
+
+        public IReadOnlyList<INodeType> Nodes => nodes;
+
+        public INodeType? Find(string type) => nodes.FirstOrDefault(node => node.Type == type);
+
+        public IEnumerable<INodeType> NodesOf(string serviceId, NodeKind kind) =>
+            nodes.Where(node => node.ServiceId == serviceId && node.Kind == kind);
     }
 }

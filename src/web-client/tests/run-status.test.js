@@ -22,13 +22,13 @@ test('preserves the run status when no step failed', () => {
 	);
 });
 
-test('shows a run that failed for good as failed', () => {
+test('keeps a run that exhausted its attempts as dead_letter, apart from a failed one', () => {
 	assert.equal(
 		getDisplayedRunStatus({
 			status: 'dead_letter',
 			steps: [{ status: 'failed' }]
 		}),
-		'failed'
+		'dead_letter'
 	);
 });
 
