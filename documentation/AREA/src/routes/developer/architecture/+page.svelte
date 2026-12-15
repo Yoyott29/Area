@@ -872,6 +872,16 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td><code>issue:&lt;github issue id&gt;</code> (pull requests filtered out)</td>
 </tr>
 <tr>
+<td><code>timer.every_day_at</code></td>
+<td>unix time of the last occurrence (the first poll stores it and fires nothing)</td>
+<td>unix time of the occurrence</td>
+</tr>
+<tr>
+<td><code>github.new_pull_request</code></td>
+<td>highest pull request id seen (the first poll stores it and fires nothing)</td>
+<td>the GitHub pull request id</td>
+</tr>
+<tr>
 <td><code>gmail.new_message</code></td>
 <td><code>&#123; newest receive time, ids seen at that time &#125;</code></td>
 <td>the Gmail message id</td>

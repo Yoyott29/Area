@@ -34,12 +34,15 @@ internal static class NtfyTestKit
     public static SendNotificationReaction Reaction(FakeHandler handler, string server = "https://ntfy.test/") =>
         new(new HttpClient(handler) { BaseAddress = new Uri(server) });
 
+    public static SendPriorityNotificationReaction PriorityReaction(FakeHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://ntfy.test/") });
+
     public static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
 
     public static string Parameters(string topic, string message, string? title = null) =>
         JsonSerializer.Serialize(new Dictionary<string, string?> { ["topic"] = topic, ["title"] = title, ["message"] = message });
 
     public static Task<JsonObject> Run(
-        SendNotificationReaction reaction, string parameters, string key = "run1:node1", CancellationToken ct = default) =>
+        IReactionNode reaction, string parameters, string key = "run1:node1", CancellationToken ct = default) =>
         reaction.ExecuteAsync(new ReactionContext(Guid.NewGuid(), key, Json(parameters), null!), ct);
 }

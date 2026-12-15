@@ -192,10 +192,10 @@ fails if an attribute of a registered node has no `ErrorMessage` or if a message
 | `src/Area.Core` | `NodeRegistry` (startup checks), `AboutCatalog` (about.json and JSON Schemas) |
 | `src/Area.Infrastructure` | EF Core `AreaDb`, the entities, the migrations, the startup migration step |
 | `src/Area.Engine` | The run worker, the scheduler and the reaction pipeline: `HookScheduler`, `RunWorker`, `RunQueue`, `RetryPolicy` |
-| `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes` |
-| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue` (trigger), `github.comment_issue` (reaction) |
-| `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message` |
-| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification` (server set by `NTFY_SERVER`) |
+| `src/Area.Connectors.Timer` | Example connector: `timer.every_x_minutes`, `timer.every_day_at` |
+| `src/Area.Connectors.GitHub` | GitHub connector (OAuth2): `github.new_issue`, `github.new_pull_request` (triggers), `github.comment_issue` (reaction) |
+| `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message`, `discord.send_embed_message` |
+| `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification`, `ntfy.send_priority_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |

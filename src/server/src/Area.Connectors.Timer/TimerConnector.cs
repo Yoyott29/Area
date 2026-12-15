@@ -11,6 +11,7 @@ public static class TimerConnector
         services.TryAddSingleton(TimeProvider.System);
         services.AddService(new ServiceInfo("timer", "Timer", AuthKind.None));
         services.AddNode<EveryXMinutesTrigger>();
+        services.AddNode<EveryDayAtTrigger>();
         return services;
     }
 }
