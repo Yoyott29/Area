@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Area.Abstractions;
 using Area.Api.Auth;
+using Area.Core.Registry;
 using Area.Infrastructure.OAuth;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +15,22 @@ public sealed record AuthorizationStartResponse(string AuthorizationUrl, DateTim
 public sealed record ConnectionResponse(
     string ServiceId, string ExternalAccount, string? Scopes, DateTimeOffset? ExpiresAt, string Status);
 
+// One item of GET /connections. Status: connected, needs_reconnect or not_connected. Credential: the token the
+// service's nodes run on for this user, user_grant, deployment_token or none.
+public sealed record ConnectionStatusResponse(
+    string ServiceId, bool Connectable, string Status, string? ExternalAccount, string Credential);
+
 public static class ConnectionEndpoints
 {
     public static IEndpointRouteBuilder MapConnectionEndpoints(this IEndpointRouteBuilder app)
     {
         var connections = app.MapGroup("/connections").WithTags("Connections");
+
+        connections.MapGet("/", List)
+            .RequireAuthorization()
+            .WithName("ListConnections")
+            .WithSummary("Connection status of every OAuth2 service, and which credential its nodes use.")
+            .Produces(StatusCodes.Status401Unauthorized);
 
         // The bearer token travels in a header, which a browser navigation cannot set. So start
         // answers 200 with the URL (the client opens it) instead of a 302 the client could not follow.
@@ -39,6 +52,24 @@ public static class ConnectionEndpoints
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         return app;
+    }
+
+    private static async Task<Results<Ok<List<ConnectionStatusResponse>>, UnauthorizedHttpResult>> List(
+        ClaimsPrincipal user,
+        [FromServices] INodeRegistry registry,
+        [FromServices] ConnectionStatuses statuses,
+        CancellationToken ct)
+    {
+        if (user.UserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+        var oauthServices = registry.Services.Where(s => s.Auth == AuthKind.OAuth2).Select(s => s.Id);
+        var listed = await statuses.ListAsync(userId, oauthServices, ct);
+        return TypedResults.Ok(listed
+            .Select(s => new ConnectionStatusResponse(
+                s.ServiceId, s.Connectable, s.Status, s.ExternalAccount, s.Credential))
+            .ToList());
     }
 
     private static async Task<Results<Ok<AuthorizationStartResponse>, ProblemHttpResult, UnauthorizedHttpResult>> Start(

@@ -36,9 +36,12 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 
 A node uses the account the user connected on the Services page (`/connections/{service}/start`)
 first. Without one, it falls back to a token read from the environment (or `.env` with Docker).
+`GET /connections` tells the logged-in user, for each OAuth2 service, whether it is connected and which credential
+its nodes use: `user_grant`, `deployment_token` or `none`.
 
 | Variable | Used by | What |
 | --- | --- | --- |
+| `GITHUB_TOKEN` | `github.*` | Deployment token for users who have not connected GitHub. A user's grant (`GITHUB_OAUTH_*` in `.env`, provider `Area__OAuth__github__*`) always wins; a grant that must be reconnected stops the step instead of switching to this token. Empty: those calls are anonymous, 60 per hour for the whole stack. |
 | `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional fallback for users who have not connected Gmail: without either, the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 

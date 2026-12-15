@@ -2,6 +2,7 @@ import { PUBLIC_API_URL } from '$app/env/public';
 import { clearAccessToken, getAccessToken } from './auth.js';
 import { readResponseBody } from './response-body.js';
 import { validateOAuthAuthorizationUrl } from '#lib/oauth/authorization-url.js';
+import { parseConnectionStatuses } from '#lib/oauth/connection-status.js';
 
 export class ConnectionsApiError extends Error {
 	constructor(kind, { cause, status, body } = {}) {
@@ -77,6 +78,19 @@ export async function loadServiceCatalog(signal) {
 	}
 
 	return body.server.services;
+}
+
+export async function loadConnectionStatuses(signal) {
+	const { body, response } = await request('/connections', { signal, authenticated: true });
+
+	try {
+		return parseConnectionStatuses(body);
+	} catch (error) {
+		throw new ConnectionsApiError('invalid_response', {
+			cause: error,
+			status: response.status
+		});
+	}
 }
 
 export async function startOAuthConnection(serviceId) {

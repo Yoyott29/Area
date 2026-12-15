@@ -7,7 +7,8 @@ using Area.Infrastructure.OAuth;
 namespace Area.Api.Tests;
 
 /// <summary>One call the app made to the fake provider.</summary>
-public sealed record FakeCall(string Path, IReadOnlyDictionary<string, string> Form, string? Authorization);
+public sealed record FakeCall(
+    string Path, IReadOnlyDictionary<string, string> Form, string? Authorization, string? UserAgent = null);
 
 /// <summary>
 /// Stands in for the provider's token and userinfo endpoints: an HttpMessageHandler, so there is no
@@ -70,7 +71,9 @@ public sealed class FakeOAuthServer : HttpMessageHandler
                 form[key] = parsed[key]!;
             }
         }
-        var call = new FakeCall(request.RequestUri!.AbsolutePath, form, request.Headers.Authorization?.ToString());
+        var call = new FakeCall(
+            request.RequestUri!.AbsolutePath, form, request.Headers.Authorization?.ToString(),
+            request.Headers.UserAgent.ToString());
         lock (_calls)
         {
             _calls.Add(call);

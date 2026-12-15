@@ -49,7 +49,7 @@
 </tbody>
 </table>
 <ul>
-<li><strong>GitHub</strong> reads public repositories with the server's token (<code>GITHUB_TOKEN</code> in <code>.env</code>). To comment on issues, that token needs the <em>Issues: Read and write</em> permission on the repository.</li>
+<li><strong>GitHub</strong> uses your own account once you connect it on the <em>Services</em> page (when the server has a GitHub OAuth App configured). Until then it reads public repositories with the server's token (<code>GITHUB_TOKEN</code> in <code>.env</code>), which needs the <em>Issues: Read and write</em> permission on the repository to comment on issues. The <em>Services</em> page says which of the two your automations use.</li>
 <li><strong>Discord</strong> needs the webhook URL of the channel: channel settings, <em>Integrations</em>, <em>Webhooks</em>, <em>New Webhook</em>, <em>Copy Webhook URL</em>.</li>
 <li><strong>ntfy</strong> needs no account: install the ntfy app, subscribe to a topic name nobody can guess, and use the same name in the reaction.</li>
 <li><strong>Gmail</strong> needs a Google account connected through OAuth2, which is still in progress.</li>

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Area.Abstractions;
@@ -47,10 +46,8 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
         };
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.UserAgent.ParseAdd("area-server");
-        if (options.Token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
-        }
+        var credential = await GitHubCredential.ResolveAsync(ctx.Connection, options, ct);
+        credential.Authorize(request);
 
         // GitHub has no idempotency header on this endpoint: when the engine retries a step whose first attempt
         // reached GitHub but lost the answer, the comment appears twice. The key is therefore never sent;
@@ -60,7 +57,7 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
             using var response = await httpClients.CreateClient(GitHubConnector.HttpClientName).SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                throw await FailureAsync(response, parameters, ctx.IdempotencyKey, ct);
+                throw await FailureAsync(response, parameters, credential, ctx.IdempotencyKey, ct);
             }
 
             var comment = await response.Content.ReadFromJsonAsync<GitHubComment>(GitHubJson.Options, ct);
@@ -88,7 +85,7 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
     }
 
     private static async Task<Exception> FailureAsync(
-        HttpResponseMessage response, CommentIssueParams p, string step, CancellationToken ct)
+        HttpResponseMessage response, CommentIssueParams p, GitHubCredential credential, string step, CancellationToken ct)
     {
         var status = (int)response.StatusCode;
         var retryAfter = response.Headers.RetryAfter?.Delta;
@@ -109,8 +106,7 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
         return response.StatusCode switch
         {
             // A rejected token stays rejected until the user reconnects, so retrying cannot help.
-            HttpStatusCode.Unauthorized =>
-                new PermanentNodeException("github_unauthorized", "GitHub rejected the token."),
+            HttpStatusCode.Unauthorized => credential.Unauthorized(),
 
             // The token is valid but may not comment here (no write access to a private repository, issues locked or disabled).
             HttpStatusCode.Forbidden =>

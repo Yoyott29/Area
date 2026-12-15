@@ -117,6 +117,24 @@ public sealed class ConnectionStartTests(ApiDatabaseFixture api) : IClassFixture
     }
 
     [Fact]
+    public void GitHub_is_known_without_any_url_in_the_configuration()
+    {
+        var providers = OAuthProviders.FromConfiguration(Config(new()
+        {
+            ["Area:OAuth:github:ClientId"] = "id",
+            ["Area:OAuth:github:ClientSecret"] = "secret",
+            ["Area:OAuth:github:RedirectUri"] = "http://localhost:8080/connections/callback",
+        }));
+
+        var github = Assert.IsType<OAuthProvider>(providers.ForService("github"));
+        Assert.Equal("https://github.com/login/oauth/authorize", github.AuthorizationEndpoint);
+        Assert.Equal("https://github.com/login/oauth/access_token", github.TokenEndpoint);
+        Assert.Equal("https://api.github.com/user", github.UserInfoEndpoint);
+        Assert.Equal("public_repo", github.Scopes);
+        Assert.Null(providers.ForService("gmail"));
+    }
+
+    [Fact]
     public void A_provider_with_no_credentials_stays_off_and_a_half_filled_one_stops_the_start()
     {
         var off = OAuthProviders.FromConfiguration(Config(new()
