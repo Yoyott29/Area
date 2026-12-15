@@ -8,6 +8,7 @@
 		loginWithPassword,
 		registerWithPassword
 	} from '#lib/api/auth.js';
+	import { describeValidationErrors } from '#lib/api/validation-messages.js';
 	import ProviderLogin from './ProviderLogin.svelte';
 
 	let { mode } = $props();
@@ -37,7 +38,8 @@
 				} else if (status === 409) {
 					errorMessage = m.auth_email_exists();
 				} else if (status === 400) {
-					errorMessage = m.auth_invalid_input();
+					const details = describeValidationErrors(result.error, (key, values) => m[key](values));
+					errorMessage = details.length ? details.join(' ') : m.auth_invalid_input();
 				} else if (!result.response) {
 					errorMessage = m.auth_network_error();
 				} else {

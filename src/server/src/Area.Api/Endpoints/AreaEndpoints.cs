@@ -317,7 +317,8 @@ public static class AreaEndpoints
             if (!int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var requested))
             {
                 return ValidationProblems.From("limit", ValidationCodes.InvalidLimit,
-                    $"Le paramètre limit doit être un nombre entier, entre 1 et {MaxRunLimit}.");
+                    $"Le paramètre limit doit être un nombre entier, entre 1 et {MaxRunLimit}.",
+                    ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, MaxRunLimit)));
             }
             take = Math.Clamp(requested, 1, MaxRunLimit);
         }
@@ -462,7 +463,8 @@ public static class AreaEndpoints
         name.Length is > 0 and <= 100
             ? null
             : new ValidationError("name", ValidationCodes.NameLength,
-                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).");
+                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).",
+                ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 100)));
 
     // A new automation has not run yet.
     private static AreaResponse ToResponse(AreaRow area) =>

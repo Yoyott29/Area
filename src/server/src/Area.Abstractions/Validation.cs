@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Area.Abstractions;
 
 /// <summary>
@@ -57,6 +59,48 @@ public static class ValidationCodes
         UnknownReference, DuplicateNodeId, UnsupportedSchemaVersion, InvalidJson, InvalidParams, NameLength,
         InvalidLimit, PasswordLength,
     ];
+}
+
+/// <summary>
+/// The keys of <see cref="ValidationError.Params"/>: the values a client needs to write the sentence of a
+/// code in its own language. Like the codes, a key is never renamed; a client ignores the keys it does not know.
+/// </summary>
+public static class ValidationParams
+{
+    /// <summary>The name of the field at fault, as the request spells it ("minutes", "steps", "password").</summary>
+    public const string Field = "field";
+
+    /// <summary>The smallest accepted number or length.</summary>
+    public const string Min = "min";
+
+    /// <summary>The largest accepted number or length.</summary>
+    public const string Max = "max";
+
+    /// <summary>What <see cref="Min"/> and <see cref="Max"/> count: <see cref="Number"/> or <see cref="Characters"/>.</summary>
+    public const string Unit = "unit";
+
+    /// <summary>A node type, as written in the request.</summary>
+    public const string Type = "type";
+
+    /// <summary>A node id, as written in the request.</summary>
+    public const string Id = "id";
+
+    /// <summary>The refused value, as written in the request.</summary>
+    public const string Value = "value";
+
+    /// <summary>The accepted values, separated by ", ".</summary>
+    public const string Allowed = "allowed";
+
+    /// <summary>The schema version this server reads.</summary>
+    public const string Supported = "supported";
+
+    public const string Number = "number";
+
+    public const string Characters = "characters";
+
+    /// <summary>Builds the params of an error; numbers are written with the invariant culture.</summary>
+    public static IReadOnlyDictionary<string, string> Of(params (string Key, object Value)[] values) =>
+        values.ToDictionary(v => v.Key, v => Convert.ToString(v.Value, CultureInfo.InvariantCulture)!);
 }
 
 /// <summary>

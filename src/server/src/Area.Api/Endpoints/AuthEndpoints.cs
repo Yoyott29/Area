@@ -66,12 +66,14 @@ public static class AuthEndpoints
         if (email.Length is 0 or > 254 || !email.Contains('@'))
         {
             errors.Add(new ValidationError("email", ValidationCodes.BadFormat,
-                "Saisissez une adresse e-mail, par exemple alice@example.com."));
+                "Saisissez une adresse e-mail, par exemple alice@example.com.",
+                ValidationParams.Of((ValidationParams.Field, "email"))));
         }
         if (body.Password is null || body.Password.Length < MinPasswordLength || body.Password.Length > MaxPasswordLength)
         {
             errors.Add(new ValidationError("password", ValidationCodes.PasswordLength,
-                $"Le mot de passe doit contenir entre {MinPasswordLength} et {MaxPasswordLength} caractères."));
+                $"Le mot de passe doit contenir entre {MinPasswordLength} et {MaxPasswordLength} caractères.",
+                ValidationParams.Of((ValidationParams.Min, MinPasswordLength), (ValidationParams.Max, MaxPasswordLength))));
         }
         if (errors.Count > 0)
         {
