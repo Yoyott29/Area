@@ -33,6 +33,23 @@ public sealed partial class OAuthTokenClient(HttpClient http)
             ["refresh_token"] = refreshToken,
         }, ct);
 
+    /// <summary>Whether the endpoint answers at all. Any answer under 500 counts, a 400 or a 405 included:
+    /// the question is whether the provider can be reached, not whether it would accept a grant. A call that
+    /// outlives <paramref name="ct"/> throws, so the caller decides how long it waits.</summary>
+    public async Task<bool> IsReachableAsync(string endpoint, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, endpoint);
+        try
+        {
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            return (int)response.StatusCode < 500;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The account label the UI shows (email, login), or null when the provider has no userinfo endpoint
     /// or no known field in it.</summary>
     public async Task<string?> GetAccountAsync(OAuthProvider provider, string accessToken, CancellationToken ct)

@@ -1694,7 +1694,7 @@
     },
     "/health": {
       "get": {
-        "description": "Reports the server and every dependency. Only GET is served: any other method answers 405.",
+        "description": "Reports the server and every dependency with its own status and duration in milliseconds. The probes run together and the whole answer takes under one second. Only GET is served: any other method answers 405.",
         "operationId": "GetHealth",
         "responses": {
           "200": {
@@ -1702,10 +1702,20 @@
               "application/json": {
                 "example": {
                   "dependencies": {
-                    "database": "not_configured",
-                    "oidc": "not_configured",
-                    "scheduler": "not_configured"
+                    "database": {
+                      "durationMs": 4,
+                      "status": "up"
+                    },
+                    "oidc": {
+                      "durationMs": 0,
+                      "status": "up"
+                    },
+                    "scheduler": {
+                      "durationMs": 0,
+                      "status": "up"
+                    }
                   },
+                  "durationMs": 4,
                   "status": "healthy"
                 },
                 "schema": {
@@ -1714,34 +1724,76 @@
                       "additionalProperties": false,
                       "properties": {
                         "database": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "oidc": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "scheduler": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -1750,6 +1802,11 @@
                         "scheduler"
                       ],
                       "type": "object"
+                    },
+                    "durationMs": {
+                      "format": "int64",
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "status": {
                       "enum": [
@@ -1762,6 +1819,7 @@
                   },
                   "required": [
                     "status",
+                    "durationMs",
                     "dependencies"
                   ],
                   "type": "object"
@@ -1775,10 +1833,20 @@
               "application/json": {
                 "example": {
                   "dependencies": {
-                    "database": "down",
-                    "oidc": "not_configured",
-                    "scheduler": "not_configured"
+                    "database": {
+                      "durationMs": 703,
+                      "status": "down"
+                    },
+                    "oidc": {
+                      "durationMs": 0,
+                      "status": "not_configured"
+                    },
+                    "scheduler": {
+                      "durationMs": 0,
+                      "status": "up"
+                    }
                   },
+                  "durationMs": 703,
                   "status": "unhealthy"
                 },
                 "schema": {
@@ -1787,34 +1855,76 @@
                       "additionalProperties": false,
                       "properties": {
                         "database": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "oidc": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "scheduler": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -1823,6 +1933,11 @@
                         "scheduler"
                       ],
                       "type": "object"
+                    },
+                    "durationMs": {
+                      "format": "int64",
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "status": {
                       "enum": [
@@ -1835,6 +1950,7 @@
                   },
                   "required": [
                     "status",
+                    "durationMs",
                     "dependencies"
                   ],
                   "type": "object"

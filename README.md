@@ -143,7 +143,7 @@ The first build downloads the base images and takes several minutes; the Android
 ### 5. Check that it works
 
 ```bash
-curl localhost:8080/health       # {"status":"healthy","dependencies":{"database":"up",...}}
+curl localhost:8080/health       # {"status":"healthy","durationMs":4,"dependencies":{"database":{"status":"up","durationMs":3},...}}
 curl localhost:8080/about.json   # the services, actions and reactions
 ```
 

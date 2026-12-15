@@ -1216,7 +1216,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td>Infra</td>
 <td><code>GET /health</code></td>
-<td>Server and per-dependency status (SYS-HEALTH). Only the <code>database</code> probe is registered; <code>oidc</code> and <code>scheduler</code> are listed but always report <code>not_configured</code>, even while the scheduler is polling</td>
+<td>Server and per-dependency status (SYS-HEALTH). One probe per dependency (<code>database</code>, <code>oidc</code>, <code>scheduler</code>), run together, each reported as <code>status</code> and <code>durationMs</code>; the whole answer takes under one second</td>
 </tr>
 <tr>
 <td></td>
@@ -1425,7 +1425,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <h3 id="what-we-show-live-about-7-minutes">What we show live (about 7 minutes)</h3>
 <ol>
 <li><code>docker compose up --build</code> from a clean clone (or already running + <code>docker compose ps</code> showing db healthy).</li>
-<li><code>curl localhost:8080/health</code> -> database up (<code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>: only the database is probed). <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
+<li><code>curl localhost:8080/health</code> -> <code>database</code>, <code>oidc</code> and <code>scheduler</code> each with a status and a duration (<code>oidc</code> reports <code>not_configured</code> until an OAuth provider is set). <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
 <li>Web client (<code>localhost:8081</code>): register, log in, <strong>Services</strong>: GitHub connected (OAuth2), Discord webhook saved.</li>
 <li><strong>Builder</strong>: create “Bug triage” with the wizard (When / Only if / Then / Otherwise). Show a rejected save: reference <code>&#123;&#123;trigger.titel&#125;&#125;</code> -> error under the field.</li>
 <li>On GitHub, open an issue <strong>with</strong> label <code>bug</code> -> within ~60 s: Discord alert + ntfy notification on the lead’s phone. Open one <strong>without</strong> the label -> Discord “new issue” only.</li>

@@ -8,6 +8,19 @@ namespace Area.Engine.Scheduling;
 /// <summary>What one scheduler pass did.</summary>
 public sealed record SchedulerPass(int Due, int Enqueued, int Skipped, int Failed);
 
+/// <summary>The last pass that finished, and when.</summary>
+public sealed record SchedulerBeat(DateTimeOffset At, SchedulerPass Pass);
+
+/// <summary>What /health reads to tell that the scheduler is alive and keeping up.</summary>
+public interface ISchedulerHeartbeat
+{
+    /// <summary>Null until the first pass has finished.</summary>
+    SchedulerBeat? Last { get; }
+
+    /// <summary>How long the scheduler waits between two passes, so a reader knows how late is late.</summary>
+    TimeSpan Tick { get; }
+}
+
 /// <summary>
 /// Finds the areas whose poll time has come and queues one poll run for each. It never polls a
 /// trigger itself: the run worker does, so a slow third-party API cannot hold up the other areas.
@@ -17,13 +30,19 @@ public sealed class HookScheduler(
     IServiceScopeFactory scopes,
     TimeProvider clock,
     IOptions<EngineOptions> options,
-    ILogger<HookScheduler> logger) : BackgroundService
+    ILogger<HookScheduler> logger) : BackgroundService, ISchedulerHeartbeat
 {
+    private volatile SchedulerBeat? _last;
+
+    public SchedulerBeat? Last => _last;
+
+    public TimeSpan Tick => TimeSpan.FromSeconds(options.Value.SchedulerTickSeconds);
+
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         EngineLoop.RunAsync(
             nameof(HookScheduler),
             async ct => MoreWaiting(await PassAsync(ct)),
-            TimeSpan.FromSeconds(options.Value.SchedulerTickSeconds),
+            Tick,
             clock,
             logger,
             stoppingToken);
@@ -72,7 +91,9 @@ public sealed class HookScheduler(
                 due.Count);
         }
 
-        return new SchedulerPass(due.Count, enqueued, skipped, failed);
+        var pass = new SchedulerPass(due.Count, enqueued, skipped, failed);
+        _last = new SchedulerBeat(clock.GetUtcNow(), pass);
+        return pass;
     }
 
     // A full batch means more areas may be waiting. Without a single success, going again at
