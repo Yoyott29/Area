@@ -32,6 +32,8 @@ internal static class Host
 
     internal static string List(params string[] issues) => "[" + string.Join(",", issues) + "]";
 
-    internal static Task<PollResult> Poll(NewIssueTrigger trigger, JsonElement? cursor = null, string parameters = """{ "owner": "octo", "repo": "demo" }""") =>
-        trigger.PollAsync(new TriggerContext(Guid.NewGuid(), Guid.NewGuid(), JsonDocument.Parse(parameters).RootElement, cursor, null!), CancellationToken.None);
+    internal static Task<PollResult> Poll(
+        NewIssueTrigger trigger, JsonElement? cursor = null, string parameters = """{ "owner": "octo", "repo": "demo" }""",
+        IConnectionAccessor? connection = null) =>
+        trigger.PollAsync(new TriggerContext(Guid.NewGuid(), Guid.NewGuid(), JsonDocument.Parse(parameters).RootElement, cursor, connection!), CancellationToken.None);
 }

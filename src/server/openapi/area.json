@@ -173,6 +173,36 @@
         ],
         "type": "object"
       },
+      "ConnectionStatusResponse": {
+        "properties": {
+          "connectable": {
+            "type": "boolean"
+          },
+          "credential": {
+            "type": "string"
+          },
+          "externalAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceId",
+          "connectable",
+          "status",
+          "externalAccount",
+          "credential"
+        ],
+        "type": "object"
+      },
       "CreateAreaRequest": {
         "properties": {
           "definition": {
@@ -1817,6 +1847,38 @@
         "summary": "Create an account with an email and a password.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "ListConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionStatusResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Connection status of every OAuth2 service, and which credential its nodes use.",
+        "tags": [
+          "Connections"
         ]
       }
     },

@@ -22,6 +22,10 @@ public static class GmailConnector
         services.AddHttpClient(HttpClientName);
 
         services.AddService(new ServiceInfo("gmail", "Gmail", AuthKind.OAuth2));
+        if (!string.IsNullOrEmpty(token))
+        {
+            services.AddDeploymentCredential("gmail");
+        }
         services.AddNode<NewMessageTrigger>();
         services.AddNode<SendEmailReaction>();
         return services;

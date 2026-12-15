@@ -14,7 +14,11 @@ public sealed record OAuthTokens(string AccessToken, string? RefreshToken, TimeS
 /// </summary>
 public sealed partial class OAuthTokenClient(HttpClient http)
 {
-    private static readonly string[] AccountFields = ["email", "login", "preferred_username", "sub"];
+    // GitHub's userinfo carries both a login and, when public, an email: the login is the account name there.
+    private static readonly string[] AccountFields = ["login", "email", "preferred_username", "sub"];
+
+    // GitHub names its invalid_grant after the grant that failed.
+    private static readonly string[] InvalidGrantErrors = ["invalid_grant", "bad_verification_code", "bad_refresh_token"];
 
     public Task<OAuthTokens> ExchangeCodeAsync(
         OAuthProvider provider, string code, string codeVerifier, string redirectUri, CancellationToken ct) =>
@@ -118,6 +122,8 @@ public sealed partial class OAuthTokenClient(HttpClient http)
     private async Task<JsonElement> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        // The GitHub API refuses a request without a User-Agent.
+        request.Headers.UserAgent.ParseAdd("area-server");
         HttpResponseMessage response;
         try
         {
@@ -144,7 +150,7 @@ public sealed partial class OAuthTokenClient(HttpClient http)
             // Some providers report errors with a 200, so the body is checked on every status.
             if (body is { ValueKind: JsonValueKind.Object } json && Text(json, "error") is { } error)
             {
-                throw error == "invalid_grant"
+                throw InvalidGrantErrors.Contains(error)
                     ? new OAuthInvalidGrantException()
                     : new OAuthRejectedException(Code(error));
             }
