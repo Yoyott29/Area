@@ -26,7 +26,8 @@ public sealed class EveryXMinutesTrigger(TimeProvider clock) : Trigger<EveryXMin
         var slotStart = clock.GetUtcNow().ToUnixTimeSeconds() / period * period;
         var firedAt = DateTimeOffset.FromUnixTimeSeconds(slotStart).ToString("O", CultureInfo.InvariantCulture);
 
-        var tick = Event(slotStart.ToString(CultureInfo.InvariantCulture), new EveryXMinutesOutput(firedAt));
+        var key = ctx.Manual ? "manual:" + clock.GetUtcNow().UtcTicks : slotStart.ToString(CultureInfo.InvariantCulture);
+        var tick = Event(key, new EveryXMinutesOutput(firedAt));
         return Task.FromResult(new PollResult([tick], NextCursor: null));
     }
 }

@@ -1,0 +1,23 @@
+{
+	"nav_home": "AREA home",
+	"nav_primary_label": "Main navigation",
+	"nav_dashboard": "Dashboard",
+	"nav_workflows": "Workflows",
+	"nav_editor": "Canvas editor",
+	"nav_services": "Services",
+	"nav_logs": "Logs",
+	"nav_settings": "Settings",
+	"nav_new_workflow": "New workflow",
+	"nav_collapse": "Collapse sidebar",
+	"nav_expand": "Expand sidebar",
+	"nav_open_menu": "Open navigation",
+	"nav_close_menu": "Close navigation",
+	"nav_user_menu": "Account menu",
+	"nav_sign_out": "Sign out",
+	"nav_signed_out": "You are signed out.",
+	"nav_signed_in_as": "Signed in as {email}",
+	"nav_breadcrumb": "Breadcrumb",
+	"nav_sign_in": "Sign in",
+	"nav_get_started": "Get started",
+	"nav_open_app": "Open the app"
+}

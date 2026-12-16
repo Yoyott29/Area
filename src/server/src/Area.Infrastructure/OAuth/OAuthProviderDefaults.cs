@@ -19,7 +19,9 @@ internal sealed record OAuthProviderDefaults(
         "https://accounts.google.com/o/oauth2/v2/auth",
         "https://oauth2.googleapis.com/token",
         "https://openidconnect.googleapis.com/v1/userinfo",
-        "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send",
+        "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send "
+        + "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/spreadsheets "
+        + "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/tasks",
         new Dictionary<string, string> { ["access_type"] = "offline", ["prompt"] = "consent" });
 
     // Signing in with Google (OpenID Connect): who the user is, nothing more. No refresh token is asked

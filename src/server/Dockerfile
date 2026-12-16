@@ -19,6 +19,12 @@ COPY src/Area.Connectors.Discord/Area.Connectors.Discord.csproj src/Area.Connect
 COPY src/Area.Connectors.Timer/Area.Connectors.Timer.csproj src/Area.Connectors.Timer/
 COPY src/Area.Connectors.Ntfy/Area.Connectors.Ntfy.csproj src/Area.Connectors.Ntfy/
 COPY src/Area.Connectors.Gmail/Area.Connectors.Gmail.csproj src/Area.Connectors.Gmail/
+COPY src/Area.Connectors.Feeds/Area.Connectors.Feeds.csproj src/Area.Connectors.Feeds/
+COPY src/Area.Connectors.Data/Area.Connectors.Data.csproj src/Area.Connectors.Data/
+COPY src/Area.Connectors.Messaging/Area.Connectors.Messaging.csproj src/Area.Connectors.Messaging/
+COPY src/Area.Connectors.Productivity/Area.Connectors.Productivity.csproj src/Area.Connectors.Productivity/
+COPY src/Area.Connectors.Logic/Area.Connectors.Logic.csproj src/Area.Connectors.Logic/
+COPY src/Area.Connectors.Utilities/Area.Connectors.Utilities.csproj src/Area.Connectors.Utilities/
 COPY src/Area.Api/Area.Api.csproj src/Area.Api/
 RUN dotnet restore src/Area.Api/Area.Api.csproj
 

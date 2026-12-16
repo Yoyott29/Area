@@ -11,8 +11,18 @@ public static class DiscordConnector
     public static IServiceCollection AddDiscordConnector(this IServiceCollection services)
     {
         services.AddHttpClient(HttpClientName);
-        services.AddService(new ServiceInfo("discord", "Discord", AuthKind.WebhookUrl));
+        services.AddService(new ServiceInfo("discord", "Discord", AuthKind.WebhookUrl)
+        {
+            Category = ServiceCategories.Communication,
+            Color = "#5865F2",
+            Icon = "discord",
+            Description = "Messagerie communautaire : publiez des messages dans vos salons.",
+            AuthHelp = "Dans Discord, ouvrez les paramètres du salon > Intégrations > Webhooks, créez un webhook et copiez son URL.",
+            AuthHelpUrl = "https://support.discord.com/hc/fr/articles/228383668",
+            CredentialFields = [new("webhook_url", "URL du webhook", true, "https://discord.com/api/webhooks/...")],
+        });
         services.AddNode<SendWebhookMessageReaction>();
+        services.AddNode<SendEmbedReaction>();
         return services;
     }
 }

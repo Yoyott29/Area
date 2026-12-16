@@ -17,9 +17,26 @@ public static class GitHubConnector
         var token = configuration["GITHUB_TOKEN"];
         services.AddSingleton(new GitHubOptions(string.IsNullOrWhiteSpace(token) ? null : token.Trim()));
         services.AddHttpClient(HttpClientName);
-        services.AddService(new ServiceInfo("github", "GitHub", AuthKind.OAuth2));
+        services.AddService(new ServiceInfo("github", "GitHub", AuthKind.ApiKey)
+        {
+            Category = ServiceCategories.Developer,
+            Color = "#181717",
+            Icon = "github",
+            Description = "Hébergement de code et gestion de projets : issues, pull requests, versions et étoiles de vos dépôts.",
+            AuthHelp = "Sur GitHub : Settings > Developer settings > Personal access tokens, créez un token (classic avec le scope repo, ou fine-grained avec accès en lecture/écriture aux issues), puis collez-le ici.",
+            AuthHelpUrl = "https://github.com/settings/tokens",
+            CredentialFields = [new CredentialField("token", "Personal access token", true, "ghp_...")],
+        });
         services.AddNode<NewIssueTrigger>();
+        services.AddNode<NewPullRequestTrigger>();
+        services.AddNode<NewReleaseTrigger>();
+        services.AddNode<NewStarTrigger>();
+        services.AddNode<NewCommitTrigger>();
+        services.AddNode<NewForkTrigger>();
         services.AddNode<CommentIssueReaction>();
+        services.AddNode<CreateIssueReaction>();
+        services.AddNode<AddLabelReaction>();
+        services.AddNode<CloseIssueReaction>();
         return services;
     }
 }

@@ -36,7 +36,11 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             var area = await db.Areas.SingleAsync(a => a.Id == run.AreaId, ct);
             var attempts = await db.RunSteps.Where(s => s.RunId == run.Id).MaxAsync(s => (int?)s.Attempts, ct) ?? 0;
 
-            var queued = new QueuedRun(run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts);
+            var queued = new QueuedRun(run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts)
+            {
+                Manual = ManualRun.Is(run.EventKey),
+                AreaName = area.Name,
+            };
             return new ClaimedRun(db, transaction, run, area, queued);
         }
         catch
@@ -53,12 +57,18 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
     private sealed class ClaimedRun(AreaDb db, IDbContextTransaction transaction, Run run, AreaRow area, QueuedRun queued)
         : IClaimedRun
     {
+        private const string NoEvent = "no_event";
+
+        private const string NoEventMessage =
+            "The trigger has nothing to replay yet: it returned no event. Create one at the source (a new issue, message, item...) or wait for the next one, then run the workflow again.";
+
         public QueuedRun Run => queued;
 
         public async Task<IReadOnlyList<string>> SucceedAsync(
             PollStep step,
             IReadOnlyList<PolledEvent> events,
             JsonElement? nextCursor,
+            bool continues,
             DateTimeOffset now,
             CancellationToken ct)
         {
@@ -91,6 +101,13 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
                 unseen.UnionWith(later.Except(seen));
             }
 
+            // A manual run replays the latest event when nothing is new. It is already in seen_events
+            // (that is why nothing was inserted), so the key stays unique and is not written again.
+            if (acted is null && queued.Manual && events.Count > 0)
+            {
+                acted = events[0].Key;
+            }
+
             // An unseen event besides the acted one: the cursor must not move past it.
             var leftOver = unseen.Count > 1;
             if (!leftOver && nextCursor is { } cursor)
@@ -103,17 +120,32 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             // A poll that found nothing to act on leaves no run. A manual run stays: its 202 named
             // the run and the user is waiting for it in the history. The steps of an earlier failed
             // attempt go with the row (ON DELETE CASCADE), and the trigger step is not worth writing.
-            if (acted is null && !run.EventKey.StartsWith("manual:", StringComparison.Ordinal))
+            if (acted is null && !queued.Manual)
             {
                 db.Runs.Remove(run);
+            }
+            else if (acted is null && events.Count == 0)
+            {
+                // A manual run with nothing to act on: say why, instead of a silent success.
+                await WriteStepAsync(step, "failed", StepOutput(events, unseen, acted), (NoEvent, NoEventMessage), now, ct);
+                run.Status = "failed";
+                run.NextAttemptAt = null;
+                run.ErrorCode = NoEvent;
+                run.FinishedAt = now;
             }
             else
             {
                 await WriteStepAsync(step, "succeeded", StepOutput(events, unseen, acted), failure: null, now, ct);
-                run.Status = "succeeded";
+                var output = events.FirstOrDefault(e => e.Key == acted)?.Output;
+                if (output is { ValueKind: JsonValueKind.Object } eventOutput)
+                {
+                    run.TriggerOutput = eventOutput;
+                }
+                var running = continues && acted is not null;
+                run.Status = running ? "running" : "succeeded";
                 run.NextAttemptAt = null;
                 run.ErrorCode = null;
-                run.FinishedAt = now;
+                run.FinishedAt = running ? null : now;
             }
 
             await db.SaveChangesAsync(ct);
@@ -169,6 +201,17 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             row.FinishedAt = now;
         }
 
+        public async Task StartStepAsync(string nodeId, string nodeType, JsonElement? input, DateTimeOffset startedAt, CancellationToken ct)
+        {
+            var row = await RowAsync(nodeId, nodeType, startedAt, ct);
+            row.Status = "running";
+            row.Attempts = 1;
+            row.Input = input;
+
+            // The run's transaction is committed by now: this save is a transaction of its own.
+            await db.SaveChangesAsync(ct);
+        }
+
         public async Task RecordReactionAsync(ReactionStep step, DateTimeOffset now, CancellationToken ct)
         {
             var row = await RowAsync(step.NodeId, step.NodeType, step.StartedAt, ct);
@@ -184,8 +227,19 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             await db.SaveChangesAsync(ct);
         }
 
-        public async Task FinishRunAsync(DateTimeOffset now, CancellationToken ct)
+        public async Task<bool> FinishRunAsync(string? branch, DateTimeOffset now, CancellationToken ct)
         {
+            // A step still running here was cut short (the engine stopped mid-run): its effect may or
+            // may not have happened, which is what 'unknown' says. It fails the run.
+            var stuck = await db.RunSteps.Where(s => s.RunId == run.Id && s.Status == "running").ToListAsync(ct);
+            foreach (var step in stuck)
+            {
+                step.Status = "unknown";
+                step.ErrorCode ??= "interrupted";
+                step.ErrorMessage ??= "The engine stopped while this step was running: its effect may or may not have happened.";
+                step.FinishedAt = now;
+            }
+
             // Read from the table, not from what this instance recorded: the steps are the truth the
             // history shows. The anonymous row tells "no failed step" from "failed without a code".
             var failed = await db.RunSteps
@@ -195,16 +249,16 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
                 .ThenBy(s => s.Id)
                 .Select(s => new { s.ErrorCode })
                 .FirstOrDefaultAsync(ct);
-            if (failed is null)
-            {
-                return;
-            }
 
-            run.Status = "failed";
-            run.ErrorCode = failed.ErrorCode;
+            var isFailed = failed is not null || stuck.Count > 0;
+            run.Status = isFailed ? "failed" : "succeeded";
+            run.ErrorCode = failed is not null ? failed.ErrorCode : stuck.Count > 0 ? "interrupted" : null;
+            run.Branch = branch is "then" or "else" ? branch : null;
+            run.FinishedAt = now;
 
             // The run's transaction is committed by now: this save is a transaction of its own.
             await db.SaveChangesAsync(ct);
+            return isFailed;
         }
 
         private async Task<RunStep> RowAsync(string nodeId, string nodeType, DateTimeOffset startedAt, CancellationToken ct)

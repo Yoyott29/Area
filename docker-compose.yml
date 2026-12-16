@@ -68,6 +68,16 @@ services:
       Area__Login__google__RedirectUri: ${PUBLIC_API_URL:-http://localhost:8080}/auth/oidc/callback
       # Gmail OAuth access token for the gmail.* nodes. Empty: those nodes fail with no_credentials.
       GMAIL_ACCESS_TOKEN: ${GMAIL_ACCESS_TOKEN:-}
+      # SMTP server for failure notification emails (empty: the user's Gmail connection is used).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # NASA APOD connector (empty: DEMO_KEY).
+      NASA_API_KEY: ${NASA_API_KEY:-}
+      # Public address of the web client, used in links the server writes.
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
     ports:
       - "8080:8080"
     depends_on:

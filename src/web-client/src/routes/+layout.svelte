@@ -1,26 +1,29 @@
 <script>
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { setContext } from 'svelte';
-	import {
-		getLocale,
-		getTextDirection,
-		locales,
-		localizeHref,
-		setLocale
-	} from '#lib/paraglide/runtime.js';
+	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
+	import { locale } from '#lib/state/locale.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
+	import { Toaster } from '#lib/ui';
 	import favicon from '#lib/assets/favicon.svg';
-	import './layout.css';
+	import '@fontsource-variable/geist';
+	import '@fontsource-variable/geist-mono';
+	import '#lib/styles/tokens.css';
+	import '#lib/styles/base.css';
 
 	let { children } = $props();
-	let locale = $state(getLocale());
 
-	setContext('area:set-locale', async (nextLocale) => {
-		if (nextLocale === locale) return;
+	const colorVisionKey = 'area-color-vision-simulation';
 
-		await setLocale(nextLocale, { reload: false });
-		locale = nextLocale;
-		document.documentElement.lang = nextLocale;
-		document.documentElement.dir = getTextDirection(nextLocale);
+	onMount(() => {
+		theme.init();
+		// Re-apply the color vision simulation chosen in the settings.
+		try {
+			const saved = localStorage.getItem(colorVisionKey);
+			if (saved && saved !== 'none') document.documentElement.dataset.colorVision = saved;
+		} catch {
+			// No storage: no simulation.
+		}
 	});
 </script>
 
@@ -60,12 +63,24 @@
 	</defs>
 </svg>
 
-{#key locale}
+{#key locale.current}
 	{@render children()}
 {/key}
 
-<div style="display:none">
-	{#each locales as locale (locale)}
-		<a href={localizeHref(page.url.pathname, { locale })}>{locale}</a>
+<Toaster />
+
+<!-- Lets crawlers (and the "url" strategy, if enabled) discover every locale. -->
+<div hidden>
+	{#each locales as code (code)}
+		<a href={localizeHref(page.url.pathname, { locale: code })}>{code}</a>
 	{/each}
 </div>
+
+<style>
+	.color-vision-filter-definitions {
+		position: absolute;
+		width: 0;
+		height: 0;
+		overflow: hidden;
+	}
+</style>

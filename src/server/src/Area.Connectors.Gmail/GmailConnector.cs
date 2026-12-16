@@ -21,7 +21,13 @@ public static class GmailConnector
             string.IsNullOrEmpty(account) ? "me" : account));
         services.AddHttpClient(HttpClientName);
 
-        services.AddService(new ServiceInfo("gmail", "Gmail", AuthKind.OAuth2));
+        services.AddService(new ServiceInfo("gmail", "Gmail", AuthKind.OAuth2)
+        {
+            Category = ServiceCategories.Communication,
+            Color = "#EA4335",
+            Icon = "gmail",
+            Description = "Messagerie Google : réagissez aux nouveaux e-mails et envoyez des messages. Cette connexion sert aussi à Agenda, Sheets, Drive et Tasks.",
+        });
         services.AddNode<NewMessageTrigger>();
         services.AddNode<SendEmailReaction>();
         return services;

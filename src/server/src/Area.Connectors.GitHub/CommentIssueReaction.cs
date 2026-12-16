@@ -41,15 +41,16 @@ public sealed class CommentIssueReaction(IHttpClientFactory httpClients, GitHubO
     {
         var url = $"https://api.github.com/repos/{Uri.EscapeDataString(parameters.Owner)}/{Uri.EscapeDataString(parameters.Repo)}"
             + $"/issues/{parameters.IssueNumber}/comments";
+        var token = await GitHubApi.TokenAsync(ctx.Connection, options, ct);
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
             Content = JsonContent.Create(new { body = parameters.Body }),
         };
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.UserAgent.ParseAdd("area-server");
-        if (options.Token is not null)
+        if (token is not null)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
         // GitHub has no idempotency header on this endpoint: when the engine retries a step whose first attempt

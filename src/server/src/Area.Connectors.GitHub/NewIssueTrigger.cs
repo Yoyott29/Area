@@ -38,7 +38,7 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
 
     protected override async Task<PollResult> PollAsync(NewIssueParams parameters, TriggerContext ctx, CancellationToken ct)
     {
-        var issues = await FetchOpenIssuesAsync(parameters, ct);
+        var issues = await FetchOpenIssuesAsync(parameters, await GitHubApi.TokenAsync(ctx.Connection, options, ct), ct);
 
         // The cursor is the highest issue id seen. Issue ids only grow, so "id above the cursor" means
         // "opened since the last poll", and a restart does not replay old issues.
@@ -66,16 +66,16 @@ public sealed class NewIssueTrigger(IHttpClientFactory httpClients, GitHubOption
     private static NewIssueOutput ToOutput(GitHubIssue issue) =>
         new(issue.Number, issue.Title, issue.HtmlUrl, issue.User.Login, issue.Labels.Select(l => l.Name).ToList());
 
-    private async Task<List<GitHubIssue>> FetchOpenIssuesAsync(NewIssueParams p, CancellationToken ct)
+    private async Task<List<GitHubIssue>> FetchOpenIssuesAsync(NewIssueParams p, string? token, CancellationToken ct)
     {
         var url = $"https://api.github.com/repos/{Uri.EscapeDataString(p.Owner)}/{Uri.EscapeDataString(p.Repo)}"
             + "/issues?state=open&per_page=20&sort=created&direction=desc";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.UserAgent.ParseAdd("area-server");
-        if (options.Token is not null)
+        if (token is not null)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
         try

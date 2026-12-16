@@ -26,6 +26,8 @@ public static class ServiceCollectionExtensions
         services.AddEngineOptions();
         services.AddScoped<ISchedulerStore, SchedulerStore>();
         services.AddScoped<IRunQueue, RunQueue>();
+        services.AddHttpClient(FailureNotifier.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<FailureNotifier>();
         services.AddHostedService<HookScheduler>();
         services.AddHostedService<RunWorker>();
         return services;

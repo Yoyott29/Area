@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Area.Abstractions;
 using Area.Core.Registry;
+using Area.Core.Workflows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -43,16 +44,16 @@ public sealed class RunWorker(
         var node = TriggerNode.From(run.Definition);
         var step = node is null ? null : new PollStep(node.Id, node.Type, node.Parameters, run.Attempts + 1);
 
-        // Read before the poll: a workflow whose steps, condition or branches break the published
-        // format fails this run permanently (invalid_definition) without consuming events it would
-        // never act on. No step to blame, like a missing trigger. A trigger-only definition reads
-        // as an empty plan and polls exactly as before.
-        ReactionPlan? plan = null;
+        // Read before the poll: a workflow whose nodes or edges break the published format fails
+        // this run permanently (invalid_definition) without consuming events it would never act on.
+        // No step to blame, like a missing trigger. A trigger-only definition reads as an empty
+        // graph and polls exactly as before.
+        WorkflowGraph? graph = null;
         List<PolledEvent> events;
         JsonElement? nextCursor;
         try
         {
-            plan = ReactionPlan.From(run.Definition);
+            graph = WorkflowGraph.From(run.Definition);
             (events, nextCursor) = await PollAsync(run, node, ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
@@ -63,7 +64,7 @@ public sealed class RunWorker(
             var now = clock.GetUtcNow();
             var decision = RetryPolicy.Decide(failure, run.Attempts + 1, now, options.Value.Retry, Random.Shared.NextDouble() * 2 - 1);
 
-            await claimed.FailAsync(plan is null ? null : step, decision, failure.Message, now, ct);
+            await claimed.FailAsync(graph is null ? null : step, decision, failure.Message, now, ct);
             logger.LogWarning(
                 exception,
                 "Run {RunId} of area {AreaId}: poll failed ({Code}), {Outcome}.",
@@ -71,12 +72,18 @@ public sealed class RunWorker(
                 run.AreaId,
                 decision.ErrorCode,
                 decision.RetryAt is { } at ? $"next attempt at {at:O}" : "dead-lettered");
+
+            if (decision.DeadLetter && WorkflowDefinition.Settings(run.Definition).NotifyOnFailure)
+            {
+                var blamed = new FailedStep(node?.Id ?? "trigger", node?.Type ?? "unknown", failure.Code, failure.Message);
+                await NotifyAsync(scope, claimed, run, [blamed], ct);
+            }
             return true;
         }
 
         // Outside the try on purpose: a database error while recording is not the trigger's
         // failure. It reaches the loop, the transaction rolls back and the run is taken again.
-        var acted = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct);
+        var acted = await claimed.SucceedAsync(step!, events, nextCursor, continues: !graph!.IsEmpty, clock.GetUtcNow(), ct);
 
         logger.Log(
             acted.Count > 0 ? LogLevel.Information : LogLevel.Debug,
@@ -93,17 +100,52 @@ public sealed class RunWorker(
         // drop it. The other unseen events are not marked seen and the cursor stays where it was: the
         // trigger reports them again and a later tick's run acts on each, one per run.
         //
-        // The run is already committed as succeeded; each later step is saved as it finishes, and
-        // FinishRunAsync turns the run to failed when one of them did.
+        // The run is already committed as running; each later step is saved as it finishes, and
+        // FinishRunAsync ends the run succeeded or failed from what its steps say.
         var first = events.FirstOrDefault(e => acted.Contains(e.Key));
-        if (!plan.IsEmpty && first is not null)
+        if (graph.IsEmpty || first is null)
         {
-            var executor = new ReactionExecutor(registry, scopes, clock, options.Value, logger);
-            await executor.RunAsync(claimed, node!.Id, plan, first, ct);
-            await claimed.FinishRunAsync(clock.GetUtcNow(), ct);
+            return true;
+        }
+
+        var executor = new GraphExecutor(registry, scopes, clock, options.Value, logger);
+        GraphOutcome outcome;
+        try
+        {
+            outcome = await executor.RunAsync(claimed, graph, first, ct);
+        }
+        catch (Exception)
+        {
+            // Stopped mid-run (shutdown, database error): close the run rather than leave it running.
+            // A step cut short is marked unknown, since its effect may or may not have happened.
+            using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await claimed.FinishRunAsync(executor.Branch, clock.GetUtcNow(), grace.Token);
+            }
+            catch (Exception finishing)
+            {
+                logger.LogWarning(finishing, "Run {RunId}: could not close the interrupted run.", run.RunId);
+            }
+            throw;
+        }
+
+        var failed = await claimed.FinishRunAsync(outcome.Branch, clock.GetUtcNow(), ct);
+        if (failed && graph.Settings.NotifyOnFailure)
+        {
+            await NotifyAsync(scope, claimed, run, outcome.Failed, ct);
         }
 
         return true;
+    }
+
+    // settings.notifyOnFailure. The notifier never throws; it is absent when the engine is built by hand (tests).
+    private static async Task NotifyAsync(AsyncServiceScope scope, IClaimedRun claimed, QueuedRun run, IReadOnlyList<FailedStep> failed, CancellationToken ct)
+    {
+        if (scope.ServiceProvider.GetService<FailureNotifier>() is { } notifier)
+        {
+            await notifier.NotifyAsync(claimed, run, failed, ct);
+        }
     }
 
     private async Task<(List<PolledEvent> Events, JsonElement? NextCursor)> PollAsync(QueuedRun run, TriggerNode? node, CancellationToken ct)
@@ -121,8 +163,8 @@ public sealed class RunWorker(
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.NodeTimeoutSeconds), clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
 
-        var connection = new StoredConnection(scopes, run.UserId, trigger.ServiceId);
-        var context = new TriggerContext(run.AreaId, run.UserId, node.Parameters, run.Cursor, connection);
+        var connection = StoredConnection.For(scopes, registry, run.UserId, trigger.ServiceId);
+        var context = new TriggerContext(run.AreaId, run.UserId, node.Parameters, run.Cursor, connection) { Manual = run.Manual };
         var result = await trigger.PollAsync(context, linked.Token);
 
         var events = result.Events

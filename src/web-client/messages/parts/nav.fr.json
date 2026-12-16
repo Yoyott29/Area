@@ -1,0 +1,23 @@
+{
+	"nav_home": "Accueil AREA",
+	"nav_primary_label": "Navigation principale",
+	"nav_dashboard": "Tableau de bord",
+	"nav_workflows": "Workflows",
+	"nav_editor": "Éditeur visuel",
+	"nav_services": "Services",
+	"nav_logs": "Journal",
+	"nav_settings": "Paramètres",
+	"nav_new_workflow": "Nouveau workflow",
+	"nav_collapse": "Réduire la barre latérale",
+	"nav_expand": "Déplier la barre latérale",
+	"nav_open_menu": "Ouvrir la navigation",
+	"nav_close_menu": "Fermer la navigation",
+	"nav_user_menu": "Menu du compte",
+	"nav_sign_out": "Se déconnecter",
+	"nav_signed_out": "Vous êtes déconnecté.",
+	"nav_signed_in_as": "Connecté en tant que {email}",
+	"nav_breadcrumb": "Fil d’Ariane",
+	"nav_sign_in": "Se connecter",
+	"nav_get_started": "Commencer",
+	"nav_open_app": "Ouvrir l’application"
+}

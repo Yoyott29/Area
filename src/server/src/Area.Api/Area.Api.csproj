@@ -15,5 +15,11 @@
     <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
     <ProjectReference Include="..\Area.Connectors.Ntfy\Area.Connectors.Ntfy.csproj" />
     <ProjectReference Include="..\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Feeds\Area.Connectors.Feeds.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Data\Area.Connectors.Data.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Messaging\Area.Connectors.Messaging.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Productivity\Area.Connectors.Productivity.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Logic\Area.Connectors.Logic.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Utilities\Area.Connectors.Utilities.csproj" />
   </ItemGroup>
 </Project>

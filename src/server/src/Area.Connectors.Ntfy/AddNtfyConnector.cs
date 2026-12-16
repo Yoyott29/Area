@@ -24,6 +24,7 @@ public static class NtfyConnector
         });
         services.AddService(NtfyService.Info);
         services.AddNode<SendNotificationReaction>();
+        services.AddNode<NewMessageTrigger>();
         return services;
     }
 

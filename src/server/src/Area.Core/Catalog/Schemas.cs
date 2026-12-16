@@ -54,6 +54,42 @@ public static class Schemas
             {
                 obj["description"] = description.Description;
             }
+            if (Attribute<DefaultValueAttribute>(property) is { Value: { } defaultValue })
+            {
+                obj["default"] = JsonSerializer.SerializeToNode(defaultValue, defaultValue.GetType());
+            }
+            if (Attribute<AllowedValuesAttribute>(property) is { } allowed)
+            {
+                obj["enum"] = new JsonArray(allowed.Values.Where(v => v is not null)
+                    .Select(v => JsonSerializer.SerializeToNode(v, v!.GetType())).ToArray());
+            }
+            if (Attribute<DataTypeAttribute>(property) is { } dataType)
+            {
+                var format = dataType.DataType switch
+                {
+                    DataType.MultilineText => "textarea",
+                    DataType.Password => "password",
+                    DataType.Url => "uri",
+                    DataType.EmailAddress => "email",
+                    DataType.Custom => dataType.CustomDataType,
+                    _ => null,
+                };
+                if (format is not null)
+                {
+                    obj["format"] = format;
+                }
+            }
+            if (Attribute<DisplayAttribute>(property) is { } display)
+            {
+                if (display.GetPrompt() is { } prompt)
+                {
+                    obj["placeholder"] = prompt;
+                }
+                if (display.GetName() is { } title)
+                {
+                    obj["title"] = title;
+                }
+            }
             if (Attribute<RegularExpressionAttribute>(property) is { } regex)
             {
                 obj["pattern"] = regex.Pattern;

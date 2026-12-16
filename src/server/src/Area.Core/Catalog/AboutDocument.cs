@@ -16,14 +16,38 @@ public sealed record ClientInfo(
 public sealed record ServerInfo(
     [property: JsonPropertyName("current_time")] long CurrentTime,
     [property: JsonPropertyName("about_version")] int AboutVersion,
-    [property: JsonPropertyName("services")] IReadOnlyList<ServiceDoc> Services);
+    [property: JsonPropertyName("services")] IReadOnlyList<ServiceDoc> Services,
+    [property: JsonPropertyName("conditions")] ConditionsDoc Conditions);
+
+public sealed record ConditionsDoc(
+    [property: JsonPropertyName("operators")] IReadOnlyList<string> Operators,
+    [property: JsonPropertyName("modes")] IReadOnlyList<string> Modes);
+
+public sealed record CredentialFieldDoc(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("secret")] bool Secret,
+    [property: JsonPropertyName("placeholder")] string? Placeholder);
 
 public sealed record ServiceDoc(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("display_name")] string DisplayName,
     [property: JsonPropertyName("auth")] string Auth,
+    [property: JsonPropertyName("category")] string Category,
+    [property: JsonPropertyName("color")] string? Color,
+    [property: JsonPropertyName("icon")] string? Icon,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("auth_help")] string? AuthHelp,
+    [property: JsonPropertyName("auth_help_url")] string? AuthHelpUrl,
+    [property: JsonPropertyName("credential_fields")] IReadOnlyList<CredentialFieldDoc> CredentialFields,
+    [property: JsonPropertyName("connection_service")] string ConnectionService,
     [property: JsonPropertyName("actions")] IReadOnlyList<NodeDoc> Actions,
-    [property: JsonPropertyName("reactions")] IReadOnlyList<NodeDoc> Reactions);
+    [property: JsonPropertyName("reactions")] IReadOnlyList<NodeDoc> Reactions)
+{
+    /// <summary>Whether a user can connect this service on this server (OAuth provider configured, etc.).</summary>
+    [JsonPropertyName("connectable")]
+    public bool Connectable { get; init; }
+}
 
 public sealed record NodeDoc(
     [property: JsonPropertyName("name")] string Name,

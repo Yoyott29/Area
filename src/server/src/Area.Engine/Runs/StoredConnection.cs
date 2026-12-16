@@ -1,4 +1,5 @@
 using Area.Abstractions;
+using Area.Core.Registry;
 using Area.Infrastructure.OAuth;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +13,18 @@ namespace Area.Engine.Runs;
 /// </summary>
 public sealed class StoredConnection(IServiceScopeFactory scopes, Guid userId, string serviceId) : IConnectionAccessor
 {
+    /// <summary>
+    /// The connection of a node's service: the stored account of <see cref="ServiceInfo.ConnectionServiceId"/>
+    /// when the service borrows another one's (google_* use "gmail"), its own otherwise.
+    /// </summary>
+    public static StoredConnection For(IServiceScopeFactory scopes, INodeRegistry registry, Guid userId, string serviceId) =>
+        new(scopes, userId, ConnectionServiceOf(registry, serviceId));
+
+    public static string ConnectionServiceOf(INodeRegistry registry, string serviceId) =>
+        registry.Services.FirstOrDefault(s => s.Id == serviceId)?.ConnectionServiceId is { Length: > 0 } shared
+            ? shared
+            : serviceId;
+
     public async Task<string> GetAccessTokenAsync(CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();

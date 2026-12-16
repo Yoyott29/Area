@@ -1,108 +1,37 @@
-import { PUBLIC_API_URL } from '$app/env/public';
-import { clearAccessToken, getAccessToken } from './auth.js';
-import { readResponseBody } from './response-body.js';
 import { validateOAuthAuthorizationUrl } from '#lib/oauth/authorization-url.js';
+import { api, ApiError, expect } from './client.js';
 
-export class ConnectionsApiError extends Error {
-	constructor(kind, { cause, status, body } = {}) {
-		super(`Connections API request failed (${kind})`, { cause });
-		this.name = 'ConnectionsApiError';
-		this.kind = kind;
-		this.status = status;
-		this.body = body;
-	}
+const path = (serviceId) => `/connections/${encodeURIComponent(serviceId)}`;
+
+/** GET /connections → [{ serviceId, externalAccount, status: 'active'|'needs_reconnect', createdAt }] */
+export async function listConnections(signal) {
+	const body = await api('/connections', { signal });
+	expect(Array.isArray(body) && body.every((row) => row && typeof row.serviceId === 'string'));
+	return body;
 }
 
-async function request(path, { signal, authenticated = false } = {}) {
-	if (!PUBLIC_API_URL) {
-		throw new ConnectionsApiError('configuration');
-	}
-
-	const headers = new Headers();
-	const accessToken = authenticated ? getAccessToken() : null;
-	if (authenticated && !accessToken) {
-		throw new ConnectionsApiError('auth_required', { status: 401 });
-	}
-	if (accessToken) {
-		headers.set('Authorization', `Bearer ${accessToken}`);
-	}
-
-	let response;
-	try {
-		response = await fetch(`${PUBLIC_API_URL.replace(/\/+$/, '')}${path}`, {
-			headers,
-			signal
-		});
-	} catch (error) {
-		if (error instanceof Error && error.name === 'AbortError') throw error;
-		throw new ConnectionsApiError('network', { cause: error });
-	}
-
-	let body;
-	try {
-		body = await readResponseBody(response);
-	} catch (error) {
-		throw new ConnectionsApiError('invalid_response', {
-			cause: error,
-			status: response.status
-		});
-	}
-
-	if (!response.ok) {
-		if (response.status === 401 && authenticated) clearAccessToken();
-		throw new ConnectionsApiError('http', {
-			status: response.status,
-			body
-		});
-	}
-
-	return { body, response };
-}
-
-export async function loadServiceCatalog(signal) {
-	const { body } = await request('/about.json', { signal });
-	if (
-		!Array.isArray(body?.server?.services) ||
-		body.server.services.some(
-			(service) =>
-				!service ||
-				typeof service.name !== 'string' ||
-				typeof service.display_name !== 'string' ||
-				typeof service.auth !== 'string' ||
-				!Array.isArray(service.actions) ||
-				!Array.isArray(service.reactions)
-		)
-	) {
-		throw new ConnectionsApiError('invalid_catalog');
-	}
-
-	return body.server.services;
-}
-
-export async function startOAuthConnection(serviceId) {
-	const { body, response } = await request(
-		`/connections/${encodeURIComponent(serviceId)}/start`,
-		{ authenticated: true }
-	);
-
-	if (
-		!body ||
-		typeof body.authorizationUrl !== 'string' ||
-		typeof body.expiresAt !== 'string' ||
-		!Number.isFinite(Date.parse(body.expiresAt))
-	) {
-		throw new ConnectionsApiError('invalid_response', { status: response.status });
-	}
-
+/** GET /connections/{id}/start → { authorizationUrl (validated https/local), expiresAt: Date } */
+export async function startConnection(serviceId) {
+	const body = await api(`${path(serviceId)}/start`);
+	expect(body && typeof body.authorizationUrl === 'string');
 	try {
 		return {
 			authorizationUrl: validateOAuthAuthorizationUrl(body.authorizationUrl),
-			expiresAt: new Date(body.expiresAt)
+			expiresAt: body.expiresAt ? new Date(body.expiresAt) : null
 		};
 	} catch (error) {
-		throw new ConnectionsApiError('invalid_response', {
-			cause: error,
-			status: response.status
-		});
+		throw new ApiError('invalid', { status: 200, cause: error });
 	}
+}
+
+/** PUT /connections/{id} (api_key / webhook_url services) → { serviceId, externalAccount, scopes, expiresAt, status } */
+export async function saveConnection(serviceId, credentials, account) {
+	const body = { credentials };
+	if (account) body.account = account;
+	return api(path(serviceId), { method: 'PUT', body });
+}
+
+/** DELETE /connections/{id} → null */
+export async function deleteConnection(serviceId) {
+	await api(path(serviceId), { method: 'DELETE' });
 }

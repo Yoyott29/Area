@@ -1,5 +1,6 @@
 using System.Net;
 using Area.Core.Catalog;
+using Area.Infrastructure.OAuth;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Area.Api.Endpoints;
@@ -15,8 +16,14 @@ public static class AboutEndpoints
         return app;
     }
 
-    private static Ok<AboutDocument> GetAbout(HttpContext http, AboutCatalog catalog, TimeProvider clock) =>
-        TypedResults.Ok(catalog.About(ClientHost(http.Connection.RemoteIpAddress), clock.GetUtcNow()));
+    private static Ok<AboutDocument> GetAbout(HttpContext http, AboutCatalog catalog, TimeProvider clock)
+    {
+        // Absent from DI when there is no database configuration.
+        var providers = http.RequestServices.GetService<OAuthProviders>();
+        return TypedResults.Ok(catalog.About(
+            ClientHost(http.Connection.RemoteIpAddress), clock.GetUtcNow(),
+            providers is null ? null : id => providers.ForService(id) is not null));
+    }
 
     private static string? ClientHost(IPAddress? address) =>
         address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4().ToString() : address?.ToString();

@@ -1,5 +1,4 @@
 import { PUBLIC_API_URL } from '$app/env/public';
-import { writable } from 'svelte/store';
 import { readResponseBody } from './response-body.js';
 import { validateOAuthAuthorizationUrl } from '#lib/oauth/authorization-url.js';
 
@@ -29,8 +28,23 @@ function storeToken(token) {
 	}
 }
 
+// Where to go after a provider sign-in (set before leaving for the provider, read by the callback).
+const LOGIN_NEXT_KEY = 'area:login-next';
+
 let accessToken = readStoredToken();
-export const isAuthenticated = writable(Boolean(accessToken));
+const tokenListeners = new Set();
+
+/** Calls `listener(token)` whenever the access token changes; returns an unsubscribe function. */
+export function onTokenChange(listener) {
+	tokenListeners.add(listener);
+	return () => tokenListeners.delete(listener);
+}
+
+function setToken(token) {
+	accessToken = token;
+	storeToken(token);
+	for (const listener of tokenListeners) listener(token);
+}
 
 export class AuthNetworkError extends Error {
 	constructor(cause) {
@@ -101,8 +115,7 @@ async function acceptToken(result) {
 
 	const user = await getCurrentUser();
 	if (!user.response.ok) return user;
-	storeToken(token);
-	isAuthenticated.set(true);
+	setToken(token);
 	return { ...result, user: user.data };
 }
 
@@ -166,7 +179,27 @@ export function getAccessToken() {
 }
 
 export function clearAccessToken() {
-	accessToken = null;
-	storeToken(null);
-	isAuthenticated.set(false);
+	if (accessToken === null) return;
+	setToken(null);
+}
+
+/** Remembers a same-origin path to open after a provider sign-in. */
+export function rememberLoginNext(path) {
+	try {
+		if (path) sessionStorage.setItem(LOGIN_NEXT_KEY, path);
+		else sessionStorage.removeItem(LOGIN_NEXT_KEY);
+	} catch {
+		// No storage: the callback falls back to the dashboard.
+	}
+}
+
+/** Reads and forgets the path saved by rememberLoginNext. */
+export function takeLoginNext() {
+	try {
+		const path = sessionStorage.getItem(LOGIN_NEXT_KEY);
+		sessionStorage.removeItem(LOGIN_NEXT_KEY);
+		return path;
+	} catch {
+		return null;
+	}
 }

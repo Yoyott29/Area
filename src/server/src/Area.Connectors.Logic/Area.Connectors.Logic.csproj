@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Sandboxed JavaScript for core.code and code conditions: no CLR access, bounded time and memory. -->
+    <PackageReference Include="Jint" Version="4.18.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Area.Abstractions\Area.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

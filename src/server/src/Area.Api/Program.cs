@@ -1,3 +1,4 @@
+using Area.Abstractions;
 using Area.Api;
 using Area.Api.Auth;
 using Area.Api.Endpoints;
@@ -7,11 +8,19 @@ using Area.Connectors.GitHub;
 using Area.Connectors.Ntfy;
 using Area.Connectors.Gmail;
 using Area.Connectors.Timer;
+using Area.Connectors.Feeds;
+using Area.Connectors.Data;
+using Area.Connectors.Messaging;
+using Area.Connectors.Productivity;
+using Area.Connectors.Logic;
+using Area.Connectors.Utilities;
 using Area.Core;
 using Area.Core.Catalog;
 using Area.Engine;
 using Area.Infrastructure;
 using Area.Infrastructure.OAuth;
+
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +30,8 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddAreaHealth();
 builder.Services.AddAreaCors(builder.Configuration);
 builder.Services.AddAreaAuth(builder.Configuration);
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.TryAddSingleton<IWebhookInbox, InMemoryWebhookInbox>();
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
 builder.Services.AddAreaOAuth(builder.Configuration);
@@ -32,6 +43,12 @@ builder.Services.AddGitHubConnector(builder.Configuration);
 builder.Services.AddDiscordConnector();
 builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
 builder.Services.AddGmailConnector(builder.Configuration);
+builder.Services.AddLogicConnectors(builder.Configuration);
+builder.Services.AddFeedsConnectors(builder.Configuration);
+builder.Services.AddDataConnectors(builder.Configuration);
+builder.Services.AddMessagingConnectors(builder.Configuration);
+builder.Services.AddProductivityConnectors(builder.Configuration);
+builder.Services.AddUtilitiesConnectors(builder.Configuration);
 
 var app = builder.Build();
 
@@ -65,6 +82,8 @@ app.MapAuthEndpoints();
 app.MapOidcEndpoints();
 app.MapAreaEndpoints();
 app.MapConnectionEndpoints();
+app.MapDashboardEndpoints();
+app.MapHookEndpoints();
 app.MapAreaHealth();
 
 app.Run();

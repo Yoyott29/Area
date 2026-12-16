@@ -1,0 +1,274 @@
+/*
+ * AREA design tokens: a patch bay in a server room at night (exact, nocturnal, mechanical).
+ * One cool graphite ramp, three text roles, one signal-orange accent used rarely (selection, the live thing, a key figure).
+ * Dark is the default; [data-theme='light'] on <html> switches every color token.
+ * Components only use these variables: never hard-code a color, radius or duration.
+ */
+
+:root {
+	/* Typography */
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+	--font-serif: var(--font-sans); /* retired: no serif, no italic */
+
+	--text-2xs: 0.6875rem; /* 11px: counters, kbd */
+	--text-xs: 0.75rem; /* 12px: meta, captions */
+	--text-sm: 0.8125rem; /* 13px: secondary UI, table cells */
+	--text-base: 0.875rem; /* alias of --text-md */
+	--text-md: 0.875rem; /* 14px: app body */
+	--text-lg: 1rem; /* 16px: lead text, public body */
+	--text-xl: 1.125rem; /* 18px: card titles */
+	--text-2xl: 1.375rem; /* 22px: section headings */
+	--text-3xl: 1.75rem; /* 28px: page titles */
+	--text-4xl: 2.25rem; /* 36px */
+	--text-5xl: 3rem; /* 48px: serif page hero */
+	--text-display: clamp(2.5rem, 4.6vw, 4rem); /* landing hero: Geist 500 */
+
+	--leading-tight: 1.15;
+	--leading-snug: 1.3;
+	--leading-normal: 1.5;
+	--leading-relaxed: 1.65;
+
+	--tracking-tight: -0.03em; /* large display text only */
+	--tracking-snug: -0.01em;
+
+	--weight-regular: 400;
+	--weight-medium: 500;
+	--weight-semibold: 500; /* the scale is 400/500: 600 is not used */
+
+	/* Spacing (4 px grid) */
+	--space-0: 2px;
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-7: 28px;
+	--space-8: 32px;
+	--space-10: 40px;
+	--space-12: 48px;
+	--space-16: 64px;
+	--space-20: 80px;
+
+	/* Radii: small controls 6, controls 8, cards 12, panels/dialogs 16 */
+	--radius-xs: 4px;
+	--radius-sm: 4px;
+	--radius: 8px;
+	--radius-md: var(--radius); /* alias used by some components */
+	--radius-lg: 12px;
+	--radius-xl: 16px;
+	--radius-full: 999px;
+
+	/* Control heights */
+	--control-sm: 28px;
+	--control-md: 32px;
+	--control-lg: 40px;
+
+	/* Layout */
+	--sidebar-width: 240px;
+	--sidebar-collapsed: 60px;
+	--topbar-height: 56px;
+	--page-max: 1200px;
+	--page-narrow: 760px;
+	--page-pad-x: clamp(16px, 3vw, 32px);
+	--page-pad-y: clamp(20px, 3vw, 28px);
+
+	/* Layers */
+	--z-base: 1;
+	--z-sticky: 10;
+	--z-sidebar: 20;
+	--z-dropdown: 40;
+	--z-overlay: 50;
+	--z-modal: 60;
+	--z-toast: 80;
+	--z-tooltip: 90;
+
+	/* Motion */
+	--dur-1: 120ms;
+	--dur-fast: var(--dur-1); /* alias */
+	--dur-2: 180ms;
+	--dur-3: 240ms;
+	--dur-4: 320ms; /* entrances */
+	--dur-signal: 2.4s;
+	--ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+
+	/* Dot grid: the canvas editor only, where it is functional */
+	--dot-size: 1px;
+	--dot-gap: 20px;
+}
+
+/* ---------- Dark (default) ---------- */
+:root,
+:root[data-theme='dark'] {
+	color-scheme: dark;
+
+	--bg: #0b0c0e;
+	--surface-1: #101215;
+	--surface-2: #161819;
+	--surface-3: #1d2023;
+	--surface-4: #262a2e;
+	--surface-inverse: #eceef0;
+	--overlay: rgb(4 5 6 / 0.72);
+
+	/* Primary button: off-white on dark, the accent stays out of buttons */
+	--primary: #eceef0;
+	--primary-hover: #ffffff;
+	--primary-press: #d4d7db;
+	--on-primary: #0b0c0e;
+
+	--line-faint: rgb(255 255 255 / 0.05);
+	--line: rgb(255 255 255 / 0.08);
+	--line-strong: rgb(255 255 255 / 0.12);
+	--line-hover: rgb(255 255 255 / 0.18);
+
+	--text-1: #eceef0;
+	--text-2: #a1a6ad;
+	--text-3: #858b93; /* AA on every surface */
+	--text-4: #5d626a; /* decoration only, never for meaningful text */
+	--text-inverse: #0b0c0e;
+
+	/* Signal orange: the one accent */
+	--accent: #ff6a1f;
+	--accent-hover: #ff7d3b;
+	--accent-press: #f05a10;
+	--accent-text: #ff8040; /* orange used as text on dark surfaces */
+	--on-accent: #140801; /* text on an orange fill (6.9:1) */
+	--accent-soft: rgb(255 106 31 / 0.12);
+	--accent-softer: rgb(255 106 31 / 0.07);
+	--accent-line: rgb(255 106 31 / 0.38);
+	--focus-ring: #ff7d3b;
+
+	/* Semantic */
+	--success: #34d399;
+	--success-soft: rgb(52 211 153 / 0.12);
+	--success-line: rgb(52 211 153 / 0.32);
+	--danger: #f87171;
+	--danger-soft: rgb(248 113 113 / 0.12);
+	--danger-line: rgb(248 113 113 / 0.34);
+	--danger-fill: #d93036;
+	--on-danger: #ffffff;
+	--warning: #fbbf24;
+	--warning-soft: rgb(251 191 36 / 0.12);
+	--warning-line: rgb(251 191 36 / 0.32);
+	--info: #60a5fa;
+	--info-soft: rgb(96 165 250 / 0.12);
+	--info-line: rgb(96 165 250 / 0.32);
+	--violet: #a78bfa;
+	--violet-soft: rgb(167 139 250 / 0.13);
+	--violet-line: rgb(167 139 250 / 0.34);
+
+	/* Workflow semantics */
+	--branch-then: var(--success);
+	--branch-then-soft: var(--success-soft);
+	--branch-else: #fb7185;
+	--branch-else-soft: rgb(251 113 133 / 0.12);
+	--node-logic: var(--violet);
+	--node-logic-soft: var(--violet-soft);
+	--node-trigger: var(--accent);
+
+	/* Elevation: dark relies on hairlines; shadows only for floating layers */
+	--highlight: 0 0 0 0 transparent; /* no inner glints: depth is surface steps and hairlines */
+	--shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+	--shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px var(--line);
+	--shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.75), 0 0 0 1px var(--line-strong);
+
+	--dot-color: rgb(255 255 255 / 0.07);
+	--scrollbar: rgb(255 255 255 / 0.12);
+	--scrollbar-hover: rgb(255 255 255 / 0.22);
+	--selection: rgb(255 106 31 / 0.32);
+
+	/* Code tint */
+	--code-keyword: #c4a7ff;
+	--code-string: #7ee0b0;
+	--code-number: #ffb07a;
+	--code-comment: #858b93;
+	--code-ref: #ff9a5c;
+	--code-key: #a1a6ad;
+}
+
+/* ---------- Light ---------- */
+:root[data-theme='light'] {
+	color-scheme: light;
+
+	--bg: #f4f5f6;
+	--surface-1: #ffffff;
+	--surface-2: #ffffff;
+	--surface-3: #eceef0;
+	--surface-4: #e1e4e7;
+	--surface-inverse: #16181b;
+	--overlay: rgb(22 24 27 / 0.4);
+
+	--primary: #16181b;
+	--primary-hover: #2b2f34;
+	--primary-press: #000000;
+	--on-primary: #f4f5f6;
+
+	--line-faint: rgb(22 24 27 / 0.05);
+	--line: rgb(22 24 27 / 0.09);
+	--line-strong: rgb(22 24 27 / 0.14);
+	--line-hover: rgb(22 24 27 / 0.22);
+
+	--text-1: #16181b;
+	--text-2: #4f545b;
+	--text-3: #656b72;
+	--text-4: #a1a6ad;
+	--text-inverse: #f4f5f6;
+
+	--accent: #ff6a1f;
+	--accent-hover: #ff7d3b;
+	--accent-press: #f05a10;
+	--accent-text: #c2410c;
+	--on-accent: #140801;
+	--accent-soft: rgb(255 106 31 / 0.12);
+	--accent-softer: rgb(255 106 31 / 0.07);
+	--accent-line: rgb(234 88 12 / 0.4);
+	--focus-ring: #ea580c;
+
+	--success: #047857;
+	--success-soft: rgb(4 120 87 / 0.09);
+	--success-line: rgb(4 120 87 / 0.3);
+	--danger: #b91c1c;
+	--danger-soft: rgb(185 28 28 / 0.08);
+	--danger-line: rgb(185 28 28 / 0.3);
+	--danger-fill: #dc2626;
+	--on-danger: #ffffff;
+	--warning: #b45309;
+	--warning-soft: rgb(180 83 9 / 0.09);
+	--warning-line: rgb(180 83 9 / 0.3);
+	--info: #1d4ed8;
+	--info-soft: rgb(29 78 216 / 0.08);
+	--info-line: rgb(29 78 216 / 0.28);
+	--violet: #6d28d9;
+	--violet-soft: rgb(109 40 217 / 0.08);
+	--violet-line: rgb(109 40 217 / 0.28);
+
+	--branch-else: #be123c;
+	--branch-else-soft: rgb(190 18 60 / 0.08);
+
+	--highlight: 0 0 0 0 transparent;
+	--shadow-sm: 0 1px 2px rgb(22 24 27 / 0.06);
+	--shadow-md: 0 8px 24px -8px rgb(22 24 27 / 0.16), 0 0 0 1px var(--line);
+	--shadow-lg: 0 24px 56px -16px rgb(22 24 27 / 0.24), 0 0 0 1px var(--line-strong);
+
+	--dot-color: rgb(22 24 27 / 0.1);
+	--scrollbar: rgb(22 24 27 / 0.16);
+	--scrollbar-hover: rgb(22 24 27 / 0.28);
+	--selection: rgb(255 106 31 / 0.24);
+
+	--code-keyword: #6d28d9;
+	--code-string: #047857;
+	--code-number: #b45309;
+	--code-comment: #656b72;
+	--code-ref: #c2410c;
+	--code-key: #4f545b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--dur-1: 1ms;
+		--dur-2: 1ms;
+		--dur-3: 1ms;
+	}
+}
