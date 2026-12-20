@@ -93,7 +93,11 @@ class _CheckNow extends StatelessWidget {
         FilledButton.icon(
           onPressed: vm.checking ? null : vm.checkNow,
           icon: const Icon(Icons.play_arrow),
-          label: Text(l10n.checkNow),
+          label: Semantics(
+            label: l10n.checkNowAction,
+            excludeSemantics: true,
+            child: Text(l10n.checkNow),
+          ),
         ),
         if (vm.checking) const LinearProgressIndicator(),
         if (message != null)
@@ -120,17 +124,29 @@ class _RunCard extends StatelessWidget {
     final when = '${material.formatShortDate(date)} '
         '${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final (icon, label, color) = runStatus(l10n, run.displayedStatus);
+    // One spoken label for the whole entry, which is the tap target that
+    // opens its steps: status, date and number of steps.
+    final spoken = [
+      l10n.runEntryLabel(label, when, run.steps.length),
+      if (run.isEmptyCheck) l10n.noNewEvent,
+    ].join(', ');
     return Card(
       child: ExpansionTile(
-        title: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: StatusPill(icon: icon, label: label, color: color),
+        title: Semantics(
+          label: spoken,
+          excludeSemantics: true,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(icon: icon, label: label, color: color),
+          ),
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            run.isEmptyCheck ? '$when\n${l10n.noNewEvent}' : when,
-            style: const TextStyle(color: AreaColors.muted),
+        subtitle: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              run.isEmptyCheck ? '$when\n${l10n.noNewEvent}' : when,
+              style: const TextStyle(color: AreaColors.muted),
+            ),
           ),
         ),
         children: [

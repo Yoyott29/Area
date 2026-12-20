@@ -20,8 +20,20 @@ class RunsViewModel extends LoadViewModel<Run> {
   CheckResult? checkResult;
   AreaFailure? checkFailure;
 
+  /// Newest first. The server already answers in that order; sorting here keeps
+  /// the rule true on the phone whatever the answer. Runs created at the same
+  /// instant keep the server's order: `List.sort` is not stable, so the
+  /// position is the tie-break.
   @override
-  Future<List<Run>> fetch() => _repository.runs(areaId);
+  Future<List<Run>> fetch() async {
+    final runs = await _repository.runs(areaId);
+    final indexed = runs.indexed.toList()
+      ..sort((a, b) {
+        final byDate = b.$2.createdAt.compareTo(a.$2.createdAt);
+        return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, run) in indexed) run];
+  }
 
   /// Runs the automation now and reloads the list until that run is over.
   Future<void> checkNow() async {
