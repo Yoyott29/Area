@@ -52,6 +52,12 @@ A database dump therefore reveals which accounts a user linked and with which pe
 token. A Discord webhook URL given as the `webhook_url` parameter of a reaction is a credential too, and it
 is part of the workflow definition, in clear.
 
+## Where this fits
+
+How a token gets into `user_services`, how it is refreshed, and what happens (and does not happen) when a
+service is disconnected or an account is deleted: see the documentation page *Identity linking and delegated
+credentials* (`/developer/identity`, source `documentation/AREA/src/routes/developer/identity/+page.svelte`).
+
 ## Failure behaviour
 
 Any altered byte, truncated blob, unknown version or blob from another key raises
