@@ -20,6 +20,7 @@ COPY src/Area.Connectors.Timer/Area.Connectors.Timer.csproj src/Area.Connectors.
 COPY src/Area.Connectors.Ntfy/Area.Connectors.Ntfy.csproj src/Area.Connectors.Ntfy/
 COPY src/Area.Connectors.Gmail/Area.Connectors.Gmail.csproj src/Area.Connectors.Gmail/
 COPY src/Area.Connectors.Notion/Area.Connectors.Notion.csproj src/Area.Connectors.Notion/
+COPY src/Area.Connectors.Slack/Area.Connectors.Slack.csproj src/Area.Connectors.Slack/
 COPY src/Area.Api/Area.Api.csproj src/Area.Api/
 RUN dotnet restore src/Area.Api/Area.Api.csproj
 
