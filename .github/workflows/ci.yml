@@ -183,9 +183,18 @@ jobs:
   # "mobile": bump both together with src/mobile/Dockerfile. Without android/key.properties the
   # APK is signed with a debug key, so this one is for checking that the release build works, not
   # for installing over a signed one.
+  #
+  # Observed on PR #209 (20/12/2026, a docs-only diff): "Build the release APK" failed with HTTP 429
+  # (Too Many Requests) from repo.maven.apache.org while Gradle resolved the Flutter plugin loader,
+  # and the same commit passed on a re-run six minutes later. Flutter's own retry waits 100 ms, which
+  # is too short for a throttle, and the job starts from an empty home directory, so every run
+  # downloads Gradle and all its dependencies and is exposed to that throttle. Against it:
+  # the two caches below (a run that hits them downloads little or nothing) and a bounded retry
+  # of the whole build (the last attempt's exit code is the job's, so a real error still fails it).
+  # The timeout covers the worst case of a cold cache and all three attempts (about 15 minutes).
   mobile-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     container: ghcr.io/cirruslabs/flutter:3.44.0
     defaults:
       run:
@@ -193,12 +202,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The cache keys carry the Flutter version of the image, read from the image itself so that
+      # bumping the image tag is the only edit. It matters: the Gradle plugin the SDK ships
+      # (packages/flutter_tools/gradle) decides part of what Gradle downloads.
+      - name: Read the Flutter version of the image
+        id: flutter
+        run: |
+          : "${FLUTTER_VERSION:?the image does not set FLUTTER_VERSION}"
+          echo "version=$FLUTTER_VERSION" >> "$GITHUB_OUTPUT"
+
+      # In a container job HOME is /github/home, a fresh mount, so this is not the ~/.pub-cache
+      # that the image ships under /root and a restore cannot overwrite it. Entries are named by
+      # package and version, so a near miss (restore-keys) is always safe to start from.
+      - name: Cache the Pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-flutter-${{ steps.flutter.outputs.version }}-${{ hashFiles('src/mobile/pubspec.lock', 'src/mobile/pubspec.yaml') }}
+          restore-keys: |
+            pub-${{ runner.os }}-flutter-${{ steps.flutter.outputs.version }}-
+
+      # Gradle downloads: the wrapper distribution (services.gradle.org) and the dependencies
+      # (Maven Central, Google, Gradle plugin portal). The key follows the build files and
+      # pubspec.lock, because every Flutter plugin brings its own Android dependencies. The
+      # project's .gradle directory holds per-project state, not downloads.
+      - name: Cache the Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            src/mobile/android/.gradle
+          key: gradle-${{ runner.os }}-flutter-${{ steps.flutter.outputs.version }}-${{ hashFiles('src/mobile/android/**/*.gradle.kts', 'src/mobile/android/gradle.properties', 'src/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'src/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-flutter-${{ steps.flutter.outputs.version }}-
+
       # Also generates lib/l10n/app_localizations*.dart, which the build needs
       - name: Install dependencies
         run: flutter pub get
 
+      # Three attempts of the whole build, 30 s then 60 s apart. Nothing is filtered: a compile
+      # error fails every attempt the same way, shows in each one, and the last attempt's exit
+      # code ends the job. The image has no bash, so this is plain sh.
       - name: Build the release APK
-        run: flutter build apk --release
+        run: |
+          attempts=3
+          attempt=1
+          while :; do
+            echo "Build attempt $attempt of $attempts"
+            status=0
+            flutter build apk --release || status=$?
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -ge "$attempts" ]; then
+              echo "::error::The release build failed on all $attempts attempts, the last exit code is $status"
+              exit "$status"
+            fi
+            pause=$((attempt * 30))
+            echo "::warning::Build attempt $attempt of $attempts failed with exit code $status, retrying in $pause s"
+            sleep "$pause"
+            attempt=$((attempt + 1))
+          done
 
       - uses: actions/upload-artifact@v4
         with:

@@ -54,6 +54,8 @@ flutter run            # phone with USB debugging, or an emulator
 
 The app needs a server: `docker compose up -d --build` from the repository root.
 
+The first `flutter build apk --release` downloads Gradle and the Android dependencies into `~/.gradle`, and `flutter pub get` fills `~/.pub-cache`; both are reused afterwards. If the build stops with `Received status code 429 ... Too Many Requests` from `repo.maven.apache.org`, the registry is throttling your network address: wait a minute and run the same command again, what was already downloaded is kept. The CI job retries its release build up to three times for the same reason.
+
 Before a pull request, run what the `mobile` CI job runs:
 
 ```bash
