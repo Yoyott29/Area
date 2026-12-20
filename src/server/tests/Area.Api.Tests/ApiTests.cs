@@ -55,7 +55,7 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     }
 
     [Fact]
-    public async Task About_json_publishes_thirteen_components_and_at_least_two_per_service()
+    public async Task About_json_publishes_fifteen_components_and_at_least_two_per_service()
     {
         var about = JsonNode.Parse(await factory.CreateClient().GetStringAsync("/about.json"))!;
 
@@ -63,7 +63,7 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         var counts = services.ToDictionary(
             s => (string)s!["name"]!,
             s => s!["actions"]!.AsArray().Count + s["reactions"]!.AsArray().Count);
-        Assert.Equal(13, counts.Values.Sum());
+        Assert.Equal(15, counts.Values.Sum());
         Assert.All(counts, pair => Assert.True(pair.Value >= 2, $"{pair.Key} offers {pair.Value} component(s)."));
     }
 
