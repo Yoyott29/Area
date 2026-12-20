@@ -48,7 +48,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </ol>
 <hr>
 <h2 id="1-vocabulary">1. Vocabulary</h2>
-<p>Words in <strong>bold</strong> are the subject’s own wording. We use them everywhere: code, API, UI, docs.</p>
+<p>Words in <strong>bold</strong> are the project’s fixed vocabulary. We use them everywhere: code, API, UI, docs.</p>
 <table>
 <thead>
 <tr>
@@ -130,7 +130,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </tr>
 <tr>
 <td><strong>Service connection</strong> (user service token)</td>
-<td>The delegated credentials a user gave us for a service (OAuth2 access + refresh token, or a Discord webhook URL). Encrypted at rest. “Subscribing to a service” in the subject = creating a connection.</td>
+<td>The delegated credentials a user gave us for a service (OAuth2 access + refresh token, or a Discord webhook URL). Encrypted at rest. “Subscribing to a service” in the product brief = creating a connection.</td>
 <td><code>user_services</code> row</td>
 </tr>
 <tr>
@@ -145,7 +145,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </tr>
 </tbody>
 </table>
-<p>OIDC vs OAuth2 (the subject insists on it): <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>).</p>
+<p>OIDC vs OAuth2 (the requirements keep the two apart): <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>).</p>
 <hr>
 <h2 id="2-how-an-area-works-end-to-end">2. How an AREA works end to end</h2>
 <h3 id="the-mvp-example">The MVP example</h3>
@@ -159,14 +159,14 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <p>The Defense 2 demo runs the same shape with another condition: the issue <strong>title</strong> contains <code>urgent</code> (<code>&#123;&#123;trigger.title&#125;&#125;</code>, <code>contains</code>, <code>urgent</code>). Its step-by-step script is <code>src/mobile/DEMO.md</code>.</p>
 <h3 id="the-story-in-8-steps">The story in 8 steps</h3>
 <ol>
-<li><strong>Connect services (once).</strong> Only the services that act on a user's account need a connection. For Gmail, the user clicks <em>Connect Gmail</em>; the server answers with the URL of Google's OAuth2 consent page (<code>GET /connections/gmail/start</code>); Google redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token (PKCE), <strong>encrypts them</strong> and stores them in <code>user_services</code>. OAuth2 connections are still in progress: the server side exists with Google as the only provider, and the web and mobile clients do not offer the connection yet. The MVP workflow needs no connection: a public GitHub repository is read with the server's token (<code>GITHUB_TOKEN</code>), ntfy needs no account, and the Discord webhook URL is a parameter of the reaction (<code>webhook_url</code>).</li>
+<li><strong>Connect services (once).</strong> Only the services that act on a user's account need a connection. For Gmail, the user clicks <em>Connect Gmail</em>; the server answers with the URL of Google's OAuth2 consent page (<code>GET /connections/gmail/start</code>); Google redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token (PKCE), <strong>encrypts them</strong> and stores them in <code>user_services</code>. GitHub goes through the same path (<code>GET /connections/github/start</code>, GitHub OAuth App configured with <code>GITHUB_OAUTH_*</code>). The web client starts both from the Services page (the mobile client does not offer the connection yet) and shows <code>GET /connections</code>: for each OAuth2 service, whether it is connected and which credential its nodes use (<code>user_grant</code>, <code>deployment_token</code> or <code>none</code>). The MVP workflow still needs no connection: a user without a GitHub grant reads public repositories with the server's token (<code>GITHUB_TOKEN</code>), ntfy needs no account, and the Discord webhook URL is a parameter of the reaction (<code>webhook_url</code>).</li>
 <li><strong>Discover the catalogue.</strong> The builder reads <code>GET /about.json</code>: the list of services, their actions and reactions, their parameters (as JSON Schema) and the keys each one publishes. Nothing is hard-coded in the clients.</li>
 <li><strong>Build the workflow.</strong> Wizard step <em>When</em>: pick <code>GitHub &gt; New issue</code>, fill <code>owner</code> and <code>repo</code>. Step <em>Only if</em>: pick <code>&#123;&#123;trigger.labels&#125;&#125;</code>, <code>contains</code>, <code>bug</code>. Step <em>Then</em> / <em>Otherwise</em>: add reactions and fill their fields; inserting a variable (<code>&#123;&#123;trigger.title&#125;&#125;</code>) is done by a picker that only proposes keys published by earlier nodes.</li>
 <li><strong>Save and validate.</strong> The client sends the workflow as JSON (<code>POST /areas</code>). The server validates it (structure, node types, parameters, references, connected services) and stores it as one <code>jsonb</code> document. Invalid workflows are rejected with <code>400</code> and the errors keyed by the path of the faulty field, so nothing broken is ever stored.</li>
 <li><strong>Detect (hook).</strong> A background service, the <code>HookScheduler</code>, wakes up every few seconds and picks the enabled workflows whose <code>next_poll_at</code> is due. For ours it calls GitHub (<code>GET /repos/area-team/area/issues</code>) with the server's GitHub token. Each new issue becomes an <strong>event</strong> with a stable key (<code>issue:&lt;github id&gt;</code>).</li>
 <li><strong>Deduplicate.</strong> In one database transaction the scheduler inserts the event key into <code>seen_events</code> (unique on <code>area_id, event_key</code>) and creates a <code>runs</code> row in status <code>queued</code>. If the key already exists, the insert does nothing and no run is created: <strong>the same issue can never trigger twice</strong>, even after a restart or a crash.</li>
 <li><strong>Execute.</strong> The <code>RunWorker</code> (another background service) claims the queued run and walks the nodes in order: evaluate the condition with the trigger’s data, choose the branch, then for each reaction substitute the <code>&#123;&#123;...&#125;&#125;</code> references and call the connector (<code>discord.send_webhook_message</code>, <code>ntfy.send_notification</code>). Each node is recorded as a <code>run_steps</code> row (input, output, status, attempts). Transient failures are retried with growing delays; a reaction already marked succeeded is never executed again.</li>
-<li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (subject: builder is web only).</li>
+<li><strong>Show.</strong> Web and mobile clients read <code>GET /areas/&#123;id&#125;/runs</code>: “12:03 - succeeded - branch <em>then</em> - Discord ok, ntfy ok”. Mobile can enable/disable the workflow; it does not build workflows (the builder is web only by requirement).</li>
 </ol>
 <h3 id="sequence-diagram">Sequence diagram</h3>
 <pre class="language-mermaid">{@html `<code class="language-mermaid">sequenceDiagram
@@ -560,7 +560,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <h3
   id="the-workflow-format-schemaversion-1"
 >The workflow format (schemaVersion 1)</h3>
-<p>The subject bounds the shape: linear chain, at most one condition, two branches, no nesting, no merge. Instead of a generic graph (<code>nodes</code> + <code>edges</code>) that we would then have to check for cycles, merges and nesting, <strong>the format makes invalid shapes impossible to write</strong>:</p>
+<p>The requirements bound the shape: linear chain, at most one condition, two branches, no nesting, no merge. Instead of a generic graph (<code>nodes</code> + <code>edges</code>) that we would then have to check for cycles, merges and nesting, <strong>the format makes invalid shapes impossible to write</strong>:</p>
 <pre class="language-undefined">{@html `<code class="language-undefined">trigger -&gt; steps[] -&gt; condition? -&gt; then[] | else[]</code>`}</pre>
 <pre class="language-json">{@html `<code class="language-json"><span class="token punctuation">&#123;</span>
   <span class="token property">"schemaVersion"</span><span class="token operator">:</span> <span class="token number">1</span><span class="token punctuation">,</span>
@@ -608,7 +608,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td>Arrays are unbounded except a sanity limit of 20 per list (configurable)</td>
 </tr>
 <tr>
-<td><strong>Empty branch is valid</strong> (our decision)</td>
+<td><strong>Empty branch is valid</strong> (<a href="/developer/adr-workflow-storage">decision 02</a>)</td>
 <td><code>then: []</code> or <code>else: []</code> means “do nothing, end the run as succeeded”</td>
 </tr>
 <tr>
@@ -660,7 +660,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li>Syntax: <code>&#123;&#123; nodeId.key &#125;&#125;</code>, regex <code>\&#123;\&#123;\s*([a-z][a-z0-9_]*(\.[A-Za-z0-9_]+)+)\s*\&#125;\&#125;</code>. <code>trigger</code> is the id of the trigger node. Outputs are flat in v1 (no <code>trigger.user.login</code>).</li>
 <li>Each node type <strong>declares</strong> the keys it publishes (its output record, listed in <code>about.json</code> as <code>outputs</code>).</li>
-<li><strong>Save time:</strong> every reference must point to a node that runs <em>before</em> the current one <em>on the same path</em> (a node in <code>then</code> cannot reference a node in <code>else</code>), and to a key that node declares. Otherwise: <code>400</code>, with the message listed under the path of the faulty field in <code>errors</code> (format below).</li>
+<li><strong>Save time:</strong> every reference must point to a node that runs <em>before</em> the current one <em>on the same path</em> (a node in <code>then</code> cannot reference a node in <code>else</code>, the trigger reads nothing, the condition’s own result is not readable), and to a key that node declares in its <code>about.json</code> <code>outputs</code>. Below a declared key, a digit key indexes an <code>array&lt;…&gt;</code> output (<code>&#123;&#123;trigger.labels.0&#125;&#125;</code>) and any key is accepted under an <code>object</code> output. Otherwise: <code>400</code>, with the message listed under the path of the faulty field in <code>errors</code> (format below) and the code <code>unknown_reference</code>; the message names the first path that is not declared and lists the accepted references when there are only a few. A badly written <code>&#123;&#123;...&#125;&#125;</code> gets <code>invalid_reference</code>.</li>
 <li><strong>Runtime, missing value</strong> (declared but null at runtime): replaced by an empty string and a warning is stored in the run step. If a parameter that is <strong>required</strong> by the node becomes empty after substitution, the step fails with the permanent error <code>missing_value</code> (no retry). Same input always gives the same result: deterministic.</li>
 <li><strong>Rendering:</strong> strings as-is, numbers/booleans with invariant culture, arrays of strings joined with <code>", "</code>, other values as compact JSON.</li>
 <li><strong>Data only, never code:</strong> single pass, plain string replacement. A value that itself contains <code>&#123;&#123;...&#125;&#125;</code> (an issue titled <code>&#123;&#123;trigger.author&#125;&#125;</code>) is inserted literally and <strong>not</strong> expanded again. No expression language, no <code>eval</code>. Escaping for the target format (HTML mail, Markdown) is the reaction’s job.</li>
@@ -681,16 +681,26 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 </ul>
 </li>
 </ol>
-<p>Error format: an RFC 9457 problem details body with status <code>400</code>, whose <code>errors</code> member maps each field path to its messages. Answer to a <code>POST /areas</code> whose trigger type is not registered:</p>
+<p>Error format: an RFC 9457 problem details body with status <code>400</code> and three members with the same keys (the path of each faulty field) in the same order. <code>errors</code> holds the French message for the API’s own readers; <code>codes</code> the stable machine code of each message (<code>unknown_node_type</code>, <code>missing_field</code>, <code>out_of_range</code>, …, never translated nor renamed); <code>params</code> the values of each message as text (<code>field</code>, <code>min</code>, <code>max</code>, <code>unit</code>, <code>type</code>, <code>id</code>, <code>value</code>, <code>allowed</code>, <code>supported</code>). Answer to a <code>POST /areas</code> whose trigger type is not registered and whose name is too long:</p>
 <pre class="language-json">{@html `<code class="language-json">HTTP <span class="token number">400</span>
 <span class="token punctuation">&#123;</span>
-  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"..."</span><span class="token punctuation">,</span>
-  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"One or more validation errors occurred."</span><span class="token punctuation">,</span>
+  <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"https://tools.ietf.org/html/rfc9110#section-15.5.1"</span><span class="token punctuation">,</span>
+  <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"Requête invalide"</span><span class="token punctuation">,</span>
   <span class="token property">"status"</span><span class="token operator">:</span> <span class="token number">400</span><span class="token punctuation">,</span>
   <span class="token property">"errors"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
-    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Unknown node type 'github.issue_opened'."</span><span class="token punctuation">]</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Le type de nœud 'gmail.archive' n'existe pas : choisissez un type publié dans about.json."</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."</span><span class="token punctuation">]</span>
+  <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+  <span class="token property">"codes"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"unknown_node_type"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">"name_length"</span><span class="token punctuation">]</span>
+  <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
+  <span class="token property">"params"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span>
+    <span class="token property">"definition.trigger.type"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"gmail.archive"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">&#123;</span> <span class="token property">"min"</span><span class="token operator">:</span> <span class="token string">"1"</span><span class="token punctuation">,</span> <span class="token property">"max"</span><span class="token operator">:</span> <span class="token string">"100"</span> <span class="token punctuation">&#125;</span><span class="token punctuation">]</span>
   <span class="token punctuation">&#125;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
+<p>The clients write the message themselves from the code and its params, in the language the user picked (web: <code>src/lib/api/validation-messages.js</code> and the <code>validation_*</code> messages of <code>messages/en.json</code> and <code>fr.json</code>; mobile: the <code>.arb</code> files). A known code is always shown translated, with a generic sentence when a param it needs is absent; only a code the client does not know falls back to the French text of <code>errors</code>. A new code therefore needs its sentences in both clients, and an old client keeps working because <code>errors</code> and <code>codes</code> did not change shape.</p>
 <p>Versioning: <code>schemaVersion</code> is stored in the document. A future v2 gets a C# migration function <code>v1 -&gt; v2</code> applied when loading; old documents keep working.</p>
 <hr>
 <h2 id="6-data-model">6. Data model</h2>
@@ -785,8 +795,8 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 >persistence.md</a>).</li>
 <li><strong>Seen events and runs are created in the same transaction.</strong> Either both exist or neither: no “seen but never run”, no “run twice”.</li>
 <li><strong>Why <code>seen_events</code> separate from <code>runs</code>?</strong> (1) The first poll after activation marks existing issues as seen <strong>without</strong> creating runs (otherwise enabling a workflow on a repo with 30 open issues fires 30 times). (2) We can delete old runs (history retention) without forgetting which events were seen.</li>
-<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. Replay uses the snapshot.</li>
-<li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>TOKEN_ENCRYPTION_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too, so it lives here, not in the workflow JSON.</li>
+<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. A replay is the exception: a dead letter never acted on an event, so it takes the workflow as it is when the user replays it, and a cause that was in the workflow can be fixed before.</li>
+<li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>TOKEN_ENCRYPTION_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too and should live here, not in the workflow JSON; today the reaction takes it as a parameter, so it is stored in the workflow JSON in clear (see the SEC-CRYPTO evidence note).</li>
 <li><strong>Indexes:</strong> <code>areas (next_poll_at) WHERE enabled</code>, <code>runs (status, next_attempt_at)</code>, <code>runs (area_id, created_at DESC)</code>.</li>
 </ul>
 <h3
@@ -860,6 +870,16 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <td><code>github.new_issue</code></td>
 <td><code>&#123; etag, last_issue_number &#125;</code></td>
 <td><code>issue:&lt;github issue id&gt;</code> (pull requests filtered out)</td>
+</tr>
+<tr>
+<td><code>timer.every_day_at</code></td>
+<td>unix time of the last occurrence (the first poll stores it and fires nothing)</td>
+<td>unix time of the occurrence</td>
+</tr>
+<tr>
+<td><code>github.new_pull_request</code></td>
+<td>highest pull request id seen (the first poll stores it and fires nothing)</td>
+<td>the GitHub pull request id</td>
 </tr>
 <tr>
 <td><code>gmail.new_message</code></td>
@@ -959,7 +979,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li><strong>Retry policy (configuration, stated before the evaluator provokes a failure):</strong> <code>Engine:Retry:MaxAttempts = 4</code>, <code>BaseDelaySeconds = 5</code>, <code>Factor = 3</code>, jitter ±20% -> waits of about 5 s, 15 s, 45 s. The run goes to <code>waiting_retry</code> with <code>next_attempt_at</code>; the worker thread is free meanwhile (no <code>Thread.Sleep</code>).</li>
 <li><strong>A failed step stops the run.</strong> Earlier successful steps are <strong>not</strong> rolled back (we cannot “unsend” a Discord message); this is documented and visible in the run history.</li>
-<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Listing them and replaying one are <strong>planned, not served yet</strong>: the API has no dead-letter list and no replay route today. The planned replay sets the run back to <code>queued</code>: succeeded steps are skipped, the failed step runs again with the <strong>same</strong> idempotency key. Planned demo: break the Discord webhook URL, watch 4 attempts, fix the URL, replay, the run succeeds and the ntfy step (already done) is not sent twice.</li>
+<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Today a dead letter is a poll that could not be completed: reaction steps are not retried, and a failed reaction ends the run <code>failed</code>. <code>GET /areas/&#123;id&#125;/dead-letters</code> lists them, <code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code> reads one with its failed step and its <code>errorCode</code>, and <code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code> puts <strong>the same run</strong> back to <code>queued</code> (<code>202</code>; <code>409</code> with the code <code>run_not_dead_letter</code> when the run is in any other status, <code>404</code> when it is not one of the user's). The replay removes the steps that did not succeed, so the worker counts a full set of attempts again, and every reaction it reaches gets the idempotency key <code>&#123;runId&#125;:&#123;nodeId&#125;</code> the run always had. The poll goes through <code>seen_events</code> like any other: an event a later run already acted on is not acted on again, and the replay of a scheduled run that finds nothing new is removed, like any scheduled poll with nothing to act on (a manual run stays). Demo: make the trigger's service fail, watch 4 attempts, remove the cause, replay, the reaction runs once.</li>
 <li><strong>Unknown outcome, the honest part.</strong> Few APIs accept an idempotency key (GitHub, Discord webhooks and Gmail do not). So reactions can implement:</li>
 </ul>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">IIdempotentReaction</span>
@@ -981,7 +1001,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     running --&gt; waiting_retry: transient error, attempts left
     waiting_retry --&gt; running: next_attempt_at reached
     running --&gt; dead_letter: permanent, unknown outcome, or attempts exhausted
-    dead_letter --&gt; queued: user replays (planned; succeeded steps skipped)
+    dead_letter --&gt; queued: user replays (same run, failed steps removed)
     succeeded --&gt; failed: a reaction step failed (the poll itself worked)
     succeeded --&gt; [*]
     failed --&gt; [*]</code>`}</pre>
@@ -992,8 +1012,8 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <p>Two <code>BackgroundService</code> classes, SQL with <code>SKIP LOCKED</code>, one retry policy class, no broker, no Hangfire/Quartz to learn. Everything is testable with a fake node that fails N times and a real PostgreSQL in Testcontainers.</p>
 <hr>
 <h2 id="8-aboutjson">8. about.json</h2>
-<h3 id="what-the-subject-requires">What the subject requires</h3>
-<p>The current subject does <strong>not</strong> impose a format: <em>“the application server exposes a machine-readable description of the Services, Actions and REActions … enough information for clients to discover their identifiers, descriptions and parameters … The exact schema is part of the group’s modelling work. It must be documented, versionable and consistent with what the clients actually offer.”</em> ENG-EXT adds that a new action/reaction must appear in <code>about.json</code> <em>“without a second hard-coded catalogue nor a change to the payload shape”</em>.</p>
+<h3 id="what-the-subject-requires">What the requirements impose</h3>
+<p>The requirements do <strong>not</strong> impose a format: <em>“the application server exposes a machine-readable description of the Services, Actions and REActions … enough information for clients to discover their identifiers, descriptions and parameters … The exact schema is part of the group’s modelling work. It must be documented, versionable and consistent with what the clients actually offer.”</em> ENG-EXT adds that a new action/reaction must appear in <code>about.json</code> <em>“without a second hard-coded catalogue nor a change to the payload shape”</em>.</p>
 <h3 id="our-format">Our format</h3>
 <p>We keep the historical AREA shape (<code>client.host</code>, <code>server.current_time</code>, <code>server.services[].actions[]/reactions[]</code> with <code>name</code> + <code>description</code>, already served by our <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/api/Program.cs"
@@ -1008,7 +1028,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <tbody>
 <tr>
 <td><code>server.about_version</code></td>
-<td>Versionable (subject). Additive changes keep the version; breaking ones bump it.</td>
+<td>Versionable (a requirement). Additive changes keep the version; breaking ones bump it.</td>
 </tr>
 <tr>
 <td><code>services[].auth</code></td>
@@ -1203,7 +1223,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <p>At startup, <code>NodeRegistry</code> fails fast if two nodes share a <code>Type</code>, a <code>Type</code> prefix does not match a registered service, or a params/output record cannot produce a schema. A broken connector stops the server at boot, not at 3 a.m.</p>
 <hr>
 <h2 id="10-api-surface">10. API surface</h2>
-<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), routes at the root with no <code>/api/</code> prefix, validation errors as RFC 9457 problem details (<code>400</code>) whose <code>errors</code> member maps each field path to its messages. A CI test compares the served OpenAPI document with the committed one.</p>
+<p>All JSON, all described in OpenAPI (<code>/openapi.json</code>, generated at build and no browsable UI served yet), routes at the root with no <code>/api/</code> prefix, validation errors as RFC 9457 problem details (<code>400</code>) whose <code>errors</code>, <code>codes</code> and <code>params</code> members map each field path to its French messages, their stable codes and their values (format in section 5). A CI test compares the served OpenAPI document with the committed one.</p>
 <table>
 <thead>
 <tr>
@@ -1216,7 +1236,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td>Infra</td>
 <td><code>GET /health</code></td>
-<td>Server and per-dependency status (SYS-HEALTH). Only the <code>database</code> probe is registered; <code>oidc</code> and <code>scheduler</code> are listed but always report <code>not_configured</code>, even while the scheduler is polling</td>
+<td>Server and per-dependency status (SYS-HEALTH). One probe per dependency (<code>database</code>, <code>oidc</code>, <code>scheduler</code>), run together, each reported as <code>status</code> and <code>durationMs</code>; the whole answer takes under one second</td>
 </tr>
 <tr>
 <td></td>
@@ -1300,8 +1320,18 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td></td>
-<td>Planned, not served yet</td>
-<td>One run by id with its steps, dead letter store (ENG-RETRY), replay of a dead-lettered run</td>
+<td><code>GET /areas/&#123;id&#125;/dead-letters?limit=20</code></td>
+<td>The runs of one area that ended in <code>dead_letter</code>, newest first (ENG-RETRY)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code></td>
+<td>One run with its steps and the <code>errorCode</code> that ended it</td>
+</tr>
+<tr>
+<td></td>
+<td><code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code></td>
+<td>Queue a dead-lettered run again as the same run (<code>202</code>), <code>409</code> <code>run_not_dead_letter</code> otherwise
 </tr>
 <tr>
 <td>Hooks (final, optional)</td>
@@ -1387,7 +1417,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tbody>
 </table>
 <h3 id="docker-compose-for-the-demo">Docker Compose for the demo</h3>
-<p>The subject no longer imposes container names or ports; we keep the classic convention, first implemented in <a
+<p>The requirements no longer impose container names or ports; we keep the classic convention, first implemented in <a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/docker-compose.yml"
 ><code>explorations/docker-compose.yml</code></a> (where <code>client_web</code> also served the apk on 8081). The real stack is the root <code>docker-compose.yml</code>:</p>
 <table>
@@ -1425,7 +1455,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <h3 id="what-we-show-live-about-7-minutes">What we show live (about 7 minutes)</h3>
 <ol>
 <li><code>docker compose up --build</code> from a clean clone (or already running + <code>docker compose ps</code> showing db healthy).</li>
-<li><code>curl localhost:8080/health</code> -> database up (<code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>: only the database is probed). <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
+<li><code>curl localhost:8080/health</code> -> <code>database</code>, <code>oidc</code> and <code>scheduler</code> each with a status and a duration (<code>oidc</code> reports <code>not_configured</code> until an OAuth provider is set). <code>localhost:8080/openapi.json</code> -> the API contract. <code>localhost:8080/about.json</code> -> catalogue.</li>
 <li>Web client (<code>localhost:8081</code>): register, log in, <strong>Services</strong>: GitHub connected (OAuth2), Discord webhook saved.</li>
 <li><strong>Builder</strong>: create “Bug triage” with the wizard (When / Only if / Then / Otherwise). Show a rejected save: reference <code>&#123;&#123;trigger.titel&#125;&#125;</code> -> error under the field.</li>
 <li>On GitHub, open an issue <strong>with</strong> label <code>bug</code> -> within ~60 s: Discord alert + ntfy notification on the lead’s phone. Open one <strong>without</strong> the label -> Discord “new issue” only.</li>
@@ -1433,12 +1463,11 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <li>Dedup: <code>docker compose restart server</code> -> no duplicate message for already-seen issues.</li>
 <li>(If time) Show the code of one node and its one-line registration: “this is how a connector is added”.</li>
 </ol>
-<p>Fallback: a screen recording of steps 3-7 (the subject asks for it when relying on third parties).</p>
+<p>Fallback: a screen recording of steps 3-7 (required when the demo relies on third parties).</p>
 <hr>
 <h2 id="12-open-questions">12. Open questions</h2>
 <ol>
 <li><strong>Discord connection:</strong> paste a webhook URL (simple, one channel per connection) or OAuth2 with the <code>webhook.incoming</code> scope (user picks the channel, counts as OAuth2)? And can a user have several Discord channels / GitHub accounts? Today: one connection per service per user (<code>unique(user_id, service_id)</code>).</li>
-<li><strong>Empty branches:</strong> this doc says valid. Does the builder allow it, or warn?</li>
 <li><strong>Missing value policy:</strong> empty string + warning, and permanent failure only if a required param ends up empty. OK for everyone, including the mobile display of warnings?</li>
 <li><strong>Translations of the catalogue:</strong> client-side keys from node type ids (proposed) or server-side <code>.resx</code> with <code>Accept-Language</code>?</li>
 <li><strong>App sessions:</strong> bearer JWT + refresh token for both clients (proposed), or HttpOnly cookie for the web client (safer against XSS, needs CSRF protection)?</li>

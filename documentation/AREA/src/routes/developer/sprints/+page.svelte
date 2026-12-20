@@ -30,6 +30,11 @@
 <td>17/12 → 03/01</td>
 <td>Final product during the winter break: 10 services, web builds and monitors workflows, mobile monitors them, every requirement observable live</td>
 </tr>
+<tr>
+<td><a href="/developer/sprint-03-review">Sprint 3 review</a></td>
+<td>14/12 → 18/12</td>
+<td>What the week after Defense 2 actually delivered, and what slipped</td>
+</tr>
 </tbody>
 </table>
 <h2 id="task-codes">Task codes</h2>

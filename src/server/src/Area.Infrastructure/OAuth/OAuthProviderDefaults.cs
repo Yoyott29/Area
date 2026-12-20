@@ -32,7 +32,23 @@ internal sealed record OAuthProviderDefaults(
         "openid email profile",
         new Dictionary<string, string> { ["prompt"] = "select_account" });
 
-    public static OAuthProviderDefaults For(string providerId) => providerId == "google" ? Google : Unknown;
+    // GitHub OAuth App: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+    // public_repo lets github.comment_issue write on public repositories; reading them needs no scope.
+    // The userinfo endpoint answers the login the services screen shows.
+    private static readonly OAuthProviderDefaults GitHub = new(
+        "github",
+        "https://github.com/login/oauth/authorize",
+        "https://github.com/login/oauth/access_token",
+        "https://api.github.com/user",
+        "public_repo",
+        new Dictionary<string, string>());
+
+    public static OAuthProviderDefaults For(string providerId) => providerId switch
+    {
+        "google" => Google,
+        "github" => GitHub,
+        _ => Unknown,
+    };
 
     public static OAuthProviderDefaults ForLogin(string providerId) => providerId == "google" ? GoogleLogin : Unknown;
 }

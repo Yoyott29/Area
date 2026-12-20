@@ -1,6 +1,6 @@
 # SEC-CRYPTO: OAuth tokens encrypted at rest
 
-Issue #35. Evidence that the provider tokens a user links to AREA are never stored in clear.
+Evidence that the provider tokens a user links to AREA are never stored in clear.
 
 ## What is encrypted
 
@@ -22,7 +22,8 @@ that fills the token columns and `key_version`, so the two cannot disagree.
 ## Where the key is
 
 - `TOKEN_ENCRYPTION_KEY` (environment) or `Area:TokenEncryption:Key` (configuration): base64 of 32 bytes,
-  generated with `openssl rand -base64 32`. It is never in the database nor in Git (`.env` is ignored).
+  generated with `openssl rand -base64 32`. It is never in the database. `.env` is ignored by Git, but
+  `.env.example` ships a demo key that is public: generate your own on any machine others can reach.
 - When a database is configured and the key is missing, not base64, or not 32 bytes, the server
   refuses to start and says which variable to set. There is no default or random key: a random key
   would make every stored token unreadable after a restart.
@@ -30,9 +31,15 @@ that fills the token columns and `key_version`, so the two cannot disagree.
 
 ## Rotation
 
-`TokenProtector` accepts several keys by version. It always encrypts with the highest version and
-decrypts with the version named in the blob, so v1 rows stay readable after v2 is added. Today the
-configuration provides one key (version 1); loading several keys from configuration is not wired yet.
+`TokenProtector` holds several keys by version. It always encrypts with the highest version and
+decrypts with the version named in the blob, so v1 rows stay readable after v2 is added.
+
+- `TOKEN_ENCRYPTION_KEY` (or `Area:TokenEncryption:Key`) is version 1.
+- `Area:TokenEncryption:Keys:<version>` (environment: `Area__TokenEncryption__Keys__<version>`) adds the key
+  of that version, from 1 to 255. A version defined twice, a version out of range or a malformed key stops
+  the start, naming the setting.
+- A row moves to the newest key when it is written again (a refresh, a reconnection), not before. The
+  procedure and its limits are in [token-encryption-evidence.md](token-encryption-evidence.md).
 
 ## What is NOT encrypted, on purpose
 
@@ -41,8 +48,9 @@ configuration provides one key (version 1); loading several keys from configurat
   reconnect without opening the token.
 - `refresh_tokens` (our own login sessions) is a different table and out of scope here.
 
-A database dump therefore reveals which accounts a user linked and with which permissions, but no
-credential that can call a provider.
+A database dump therefore reveals which accounts a user linked and with which permissions, but no OAuth
+token. A Discord webhook URL given as the `webhook_url` parameter of a reaction is a credential too, and it
+is part of the workflow definition, in clear.
 
 ## Failure behaviour
 
@@ -55,5 +63,7 @@ Any altered byte, truncated blob, unknown version or blob from another key raise
 `src/server/tests/Area.Api.Tests/TokenProtectorTests.cs` (unit) and `TokenEncryptionDatabaseTests.cs`
 (Integration, real PostgreSQL 19): round trip, two encryptions of one token differ, every single
 flipped byte is refused, truncated or foreign-key blobs are refused, errors name service and user,
-v1 rows read after rotation and rewritten as v2, missing/malformed key stops startup, and the raw
-`bytea` read with plain SQL contains neither token.
+v1 rows read after rotation and rewritten as v2, keys configured by version, missing/malformed key stops
+startup, and the raw `bytea` read with plain SQL contains neither token. `TokenLogTests` runs a reaction
+and checks that no token value is logged. What was observed, and what is not covered, is in
+[token-encryption-evidence.md](token-encryption-evidence.md).

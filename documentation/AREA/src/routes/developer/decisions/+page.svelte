@@ -4,7 +4,7 @@
 
 <article class="doc-content">
 <h1 id="decisions">Decisions</h1>
-<p>One file per important technical decision: the problem, the options we compared, what we picked and what it costs us. (These are often called “ADRs”, Architecture Decision Records; one of our additional features, ENG-ADR, asks for 3 of them.) Once a decision is accepted we do not rewrite it: if we change our mind, we add a new file that replaces it.</p>
+<p>One page per important technical decision: the problem, the options we compared, what we picked and what it costs us. (These are often called “ADRs”, Architecture Decision Records; one of our additional features, ENG-ADR, asks for 3 of them.) Once a decision is accepted we do not rewrite it: if we change our mind, we add a new page that replaces it.</p>
 <table>
 <thead>
 <tr>
@@ -99,9 +99,9 @@
 </table>
 <h2 id="writing-a-new-one">Writing a new one</h2>
 <ol>
-<li>Copy the closest record, number it <code>NN-short-name.md</code> (e.g. <code>04-auth.md</code>).</li>
+<li>Copy the closest record page (for example <code>adr-engine/+page.svelte</code>) to <code>adr-short-name/+page.svelte</code> next to it, and number it in its title (e.g. 04).</li>
 <li>Fill every section. “Negative consequences” may not be empty.</li>
 <li>Open a pull request; the team reviews; set the status to Accepted when merged.</li>
-<li>Add it to the table above.</li>
+<li>Add it to the table above and to the list in <code>src/lib/pages.js</code>, otherwise the menu does not show it.</li>
 </ol>
 </article>

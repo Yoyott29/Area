@@ -48,6 +48,8 @@ public sealed class LoginProviders
     /// <summary>The provider ids, sorted, for the login page buttons.</summary>
     public IReadOnlyList<string> Ids => [.. _byId.Keys.Order(StringComparer.Ordinal)];
 
+    public IReadOnlyCollection<OAuthProvider> All => _byId.Values;
+
     public string? WebCallbackUrl { get; }
 
     public OAuthProvider? ById(string id) => _byId.GetValueOrDefault(id);

@@ -139,7 +139,7 @@ public static class OpenApiExamples
         ]
         """;
 
-    /// <summary>The newest run failed on its reaction; the one before it succeeded. Error fields are null unless a step failed.</summary>
+    /// <summary>The newest run failed on its reaction; the one before it succeeded. Error fields are null unless something failed.</summary>
     public const string RunListAnswer = $$"""
         [
           {
@@ -149,6 +149,7 @@ public static class OpenApiExamples
             "createdAt": "2026-12-13T09:10:00+00:00",
             "nextAttemptAt": null,
             "finishedAt": "2026-12-13T09:10:01+00:00",
+            "errorCode": "notification_rejected",
             "steps": [
               { "nodeId": "trigger", "nodeType": "timer.every_x_minutes", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null },
@@ -163,11 +164,31 @@ public static class OpenApiExamples
             "createdAt": "2026-12-13T09:05:00+00:00",
             "nextAttemptAt": null,
             "finishedAt": "2026-12-13T09:05:01+00:00",
+            "errorCode": null,
             "steps": [
               { "nodeId": "trigger", "nodeType": "timer.every_x_minutes", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null },
               { "nodeId": "notify", "nodeType": "ntfy.send_notification", "status": "succeeded", "attempts": 1,
                 "errorCode": null, "errorMessage": null }
+            ]
+          }
+        ]
+        """;
+
+    /// <summary>A poll that failed on its four attempts: the trigger step holds the last error.</summary>
+    public const string DeadLetterListAnswer = """
+        [
+          {
+            "id": "9a3b5c7d-1e2f-4a6b-8c0d-2e4f6a8b0c1d",
+            "status": "dead_letter",
+            "eventKey": "poll:2026-12-13T09:15:00.0000000+00:00",
+            "createdAt": "2026-12-13T09:15:00+00:00",
+            "nextAttemptAt": null,
+            "finishedAt": "2026-12-13T09:16:05+00:00",
+            "errorCode": "transient_error",
+            "steps": [
+              { "nodeId": "trigger", "nodeType": "github.new_issue", "status": "failed", "attempts": 4,
+                "errorCode": "transient_error", "errorMessage": "GitHub is unreachable: Connection refused." }
             ]
           }
         ]
@@ -186,22 +207,26 @@ public static class OpenApiExamples
 
     public const string InvalidLimitMessage = "Le paramètre limit doit être un nombre entier, entre 1 et 50.";
 
-    /// <summary>The 400 of POST /areas: "errors" and "codes" have the same keys, in the same order.</summary>
+    /// <summary>The 400 of POST /areas: "errors", "codes" and "params" have the same keys, in the same order.</summary>
     public static readonly ValidationError[] CreateAreaErrors =
     [
-        new("definition.trigger.type", ValidationCodes.UnknownNodeType, UnknownNodeTypeMessage),
-        new("name", ValidationCodes.NameLength, NameLengthMessage),
+        new("definition.trigger.type", ValidationCodes.UnknownNodeType, UnknownNodeTypeMessage,
+            ValidationParams.Of((ValidationParams.Type, "gmail.archive"))),
+        new("name", ValidationCodes.NameLength, NameLengthMessage,
+            ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 100))),
     ];
 
     public static readonly ValidationError[] RegisterErrors =
     [
-        new("email", ValidationCodes.BadFormat, BadEmailMessage),
-        new("password", ValidationCodes.PasswordLength, PasswordLengthMessage),
+        new("email", ValidationCodes.BadFormat, BadEmailMessage, ValidationParams.Of((ValidationParams.Field, "email"))),
+        new("password", ValidationCodes.PasswordLength, PasswordLengthMessage,
+            ValidationParams.Of((ValidationParams.Min, 8), (ValidationParams.Max, 128))),
     ];
 
     public static readonly ValidationError[] ListRunsErrors =
     [
-        new("limit", ValidationCodes.InvalidLimit, InvalidLimitMessage),
+        new("limit", ValidationCodes.InvalidLimit, InvalidLimitMessage,
+            ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 50))),
     ];
 
     /// <summary>The body of a 400 for these errors, as ValidationProblems.From writes it.</summary>
@@ -217,7 +242,15 @@ public static class OpenApiExamples
                 KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)e.Message).ToArray())))),
             [ValidationProblems.CodesExtension] = new JsonObject(byPath.Select(g =>
                 KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)e.Code).ToArray())))),
+            [ValidationProblems.ParamsExtension] = new JsonObject(byPath.Select(g =>
+                KeyValuePair.Create<string, JsonNode?>(g.Key, new JsonArray(g.Select(e => (JsonNode)ParamsNode(e)).ToArray())))),
         };
+    }
+
+    private static JsonObject ParamsNode(ValidationError error)
+    {
+        var values = error.Params ?? new Dictionary<string, string>();
+        return new JsonObject(values.Select(p => KeyValuePair.Create<string, JsonNode?>(p.Key, p.Value)));
     }
 
     /// <summary>Puts the examples into the generated document, found by operation id.</summary>
@@ -236,7 +269,7 @@ public static class OpenApiExamples
                 ("Un déclencheur timer et une réaction ntfy", CreateAreaBody),
                 ("Avec une condition, then et else", CreateAreaWithConditionBody));
             Response(document, "CreateArea", "201", Json, ("L'automatisation créée", AreaAnswer));
-            Response(document, "CreateArea", "400", ProblemJson, ("errors et codes, clé par clé", Problem(CreateAreaErrors)));
+            Response(document, "CreateArea", "400", ProblemJson, ("errors, codes et params, clé par clé", Problem(CreateAreaErrors)));
 
             Request(document, "UpdateArea", ("Désactiver", UpdateAreaBody));
             Response(document, "UpdateArea", "200", Json, ("L'automatisation désactivée", DisabledAreaAnswer));
@@ -244,6 +277,7 @@ public static class OpenApiExamples
             Response(document, "ListAreas", "200", Json, ("Une automatisation avec son dernier run, une sans", AreaListAnswer));
             Response(document, "ListAreaRuns", "200", Json, ("Un run en échec, un run réussi", RunListAnswer));
             Response(document, "ListAreaRuns", "400", ProblemJson, ("limit n'est pas un entier", Problem(ListRunsErrors)));
+            Response(document, "ListAreaDeadLetters", "200", Json, ("Un poll en échec après ses quatre tentatives", DeadLetterListAnswer));
             return Task.CompletedTask;
         });
         return options;

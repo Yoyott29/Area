@@ -4,8 +4,9 @@
 
 <article class="doc-content">
 <h1 id="roadmap">Roadmap</h1>
-<p>3 weeks, from the Plan defense to the <strong>MVP</strong> (end of week 4 of the project). Tasks are tracked in the <strong>GitHub Project</strong>; this file is the reference.</p>
-<p><strong>MVP workflow:</strong> GitHub new issue → if label is “bug” → Discord message + Gmail mail (otherwise Discord only).</p>
+<p>3 weeks, from the Plan defense to the <strong>MVP</strong> (end of week 4 of the project). Tasks are tracked in the <strong>GitHub Project</strong>; this file is the reference, and it says what happened, not only what was planned.</p>
+<p><strong>MVP workflow:</strong> GitHub new issue → Discord message through a webhook and, only if the title contains <code>urgent</code>, a push notification through ntfy.</p>
+<p>The first plan was “GitHub new issue → if label is “bug” → Discord message + Gmail mail (otherwise Discord only)”. It was changed on 08/12 so that the Defense 2 does not depend on OAuth2: the public GitHub repository, the Discord webhook and ntfy need no OAuth2 connection. Gmail (F10) and OAuth2 (F4) moved after the Defense 2 and were finished in sprint 2 and 3 (<a href="/developer/sprint-02">sprint 2</a>, <a href="/developer/sprint-03">sprint 3</a>).</p>
 <h2 id="method-and-tools">Method and tools</h2>
 <ul>
 <li>One-week sprints (Monday to Friday) with a team meeting every Friday: review, retro, planning. One file per sprint in <a
@@ -67,48 +68,56 @@
 <tr>
 <td>Timer</td>
 <td>none</td>
-<td>Every X minutes / at a time</td>
+<td>Every X minutes (“at a time” is not built)</td>
 <td>none</td>
-<td>MVP</td>
+<td>MVP, done</td>
 </tr>
 <tr>
 <td>GitHub</td>
-<td>OAuth2</td>
-<td>New issue, new pull request</td>
-<td>Create an issue</td>
-<td>MVP</td>
+<td>OAuth2 connection declared, a server token for polling</td>
+<td>New issue (new pull request is not built)</td>
+<td>Comment on an issue (create an issue is not built)</td>
+<td>MVP, done</td>
 </tr>
 <tr>
 <td>Discord</td>
 <td>Webhook</td>
 <td>none</td>
 <td>Send a message</td>
-<td>MVP</td>
+<td>MVP, done</td>
+</tr>
+<tr>
+<td>ntfy</td>
+<td>none (a topic)</td>
+<td>none</td>
+<td>Send a push notification</td>
+<td>Added on 08/12 for the MVP, done</td>
 </tr>
 <tr>
 <td>Gmail</td>
 <td>OAuth2</td>
-<td>New mail, mail with attachment</td>
+<td>New mail (mail with attachment is not built)</td>
 <td>Send a mail</td>
-<td>MVP (1 action + reaction)</td>
+<td>Moved after the MVP on 08/12, done on 12/12</td>
 </tr>
 <tr>
 <td>Google Drive</td>
 <td>OAuth2</td>
 <td>New file</td>
 <td>Save a file</td>
-<td>Final</td>
+<td>Final, not started</td>
 </tr>
 <tr>
 <td>Google Calendar</td>
 <td>OAuth2</td>
 <td>Upcoming event</td>
 <td>Create an event</td>
-<td>Final</td>
+<td>Final, not started</td>
 </tr>
 </tbody>
 </table>
-<p>Final: <strong>S = 6</strong> (4 OAuth2), <strong>A = 7</strong>, <strong>R = 5</strong>, <strong>A + R = 12</strong>.</p>
+<p>Planned for the final product: <strong>S = 6</strong> (4 OAuth2), <strong>A = 7</strong>, <strong>R = 5</strong>, <strong>A + R = 12</strong>.</p>
+<p>Registered in the server on 14/12: <strong>S = 5</strong> (Timer, GitHub, Discord, ntfy, Gmail), <strong>A = 3</strong>, <strong>R = 4</strong>, <strong>A + R = 7</strong>. Drive and Calendar are the missing part to reach S ≥ 5 with half of them on OAuth2 and A + R ≥ 10.</p>
 <h2 id="tasks">Tasks</h2>
 <h3 id="server">Server</h3>
 <table>
@@ -366,6 +375,14 @@
 </tr>
 </tbody>
 </table>
+<h2 id="what-changed-since-the-plan">What changed since the plan</h2>
+<ul>
+<li><strong>08/12:</strong> the MVP workflow no longer needs OAuth2 (see above). F4 (OAuth2 connection and token storage) and F10 (Gmail connector) moved after the Defense 2; S3 lost the account confirmation, which also moved after it.</li>
+<li><strong>08/12:</strong> four tasks were added to sprint 2: S12 (CORS policy), W11 (serve the real web client in Docker Compose), W12 (ADRs moved to Accepted) and F16 (ntfy connector, which takes the place of Gmail in the MVP).</li>
+<li><strong>Ahead of plan:</strong> F4, F10 and F11 (tokens encrypted at rest) were merged on 12/12, before the Defense 2.</li>
+<li><strong>Taken over:</strong> F6 (<code>about.json</code>) by Arthur P, F1 (CI) by Eliott.</li>
+<li><strong>Sprint 3:</strong> OIDC login (S6) with Google, the OAuth2 screens of the web client (W5) and nodes that receive the user's stored connection. The mobile OAuth2 screen (M7) has no commit yet. Details in <a href="/developer/sprint-03">sprint 3</a>.</li>
+</ul>
 <h2 id="checkpoints">Checkpoints</h2>
 <table>
 <thead>
@@ -421,5 +438,5 @@
 </tbody>
 </table>
 <h2 id="after-the-mvp">After the MVP</h2>
-<p>Drive and Calendar connectors, remaining additional features, accessibility audit report, <code>README.md</code> and <code>HOWTOCONTRIBUTE.md</code>, post-mortem, final defense.</p>
+<p>Drive and Calendar connectors, remaining additional features (ENG-RETRY is in progress, SEC-AUTH is not finished), accessibility audit report, post-mortem, final defense. <code>README.md</code> and <code>HOWTOCONTRIBUTE.md</code> exist already and are kept up to date with each change.</p>
 </article>

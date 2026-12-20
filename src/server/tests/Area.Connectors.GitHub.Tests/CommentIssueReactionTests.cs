@@ -15,7 +15,7 @@ public class CommentIssueReactionTests
 
     private const string Created = """{ "id": 1, "html_url": "https://github.com/o/r/issues/7#issuecomment-1" }""";
 
-    private static CommentIssueReaction Create(FakeHandler handler, string? token = "ghp_token")
+    internal static CommentIssueReaction Create(FakeHandler handler, string? token = "ghp_token")
     {
         var settings = new Dictionary<string, string?> { ["GITHUB_TOKEN"] = token };
         var services = new ServiceCollection();
@@ -24,9 +24,10 @@ public class CommentIssueReactionTests
         return services.BuildServiceProvider().GetServices<INodeType>().OfType<CommentIssueReaction>().Single();
     }
 
-    private static Task<JsonObject> Run(CommentIssueReaction node, string parameters = Parameters) =>
+    internal static Task<JsonObject> Run(
+        CommentIssueReaction node, string parameters = Parameters, IConnectionAccessor? connection = null) =>
         node.ExecuteAsync(
-            new ReactionContext(Guid.NewGuid(), "step-1", JsonDocument.Parse(parameters).RootElement, null!),
+            new ReactionContext(Guid.NewGuid(), "step-1", JsonDocument.Parse(parameters).RootElement, connection!),
             CancellationToken.None);
 
     private static IReadOnlyList<ValidationError> Validate(string parameters) =>
@@ -67,6 +68,8 @@ public class CommentIssueReactionTests
 
         var error = await Assert.ThrowsAsync<PermanentNodeException>(() => Run(node));
         Assert.Equal("github_unauthorized", error.Code);
+        Assert.Contains("GITHUB_TOKEN", error.Message);
+        Assert.DoesNotContain("ghp_token", error.Message);
     }
 
     [Fact]

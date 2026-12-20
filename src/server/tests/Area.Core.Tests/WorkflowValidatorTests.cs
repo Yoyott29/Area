@@ -45,12 +45,108 @@ public class WorkflowValidatorTests
     }
 
     [Fact]
-    public void A_param_with_a_reference_is_not_checked_at_save()
+    public void A_reference_to_a_declared_output_saves_and_its_value_waits_for_the_run()
     {
         // Longer than the 20 characters of EchoParams.Text, but the real value only exists at run time.
         var json = Valid.Replace("\"hello\"", "\"{{ trigger.title }} is new\"");
 
         Assert.Empty(Validate(json));
+    }
+
+    [Fact]
+    public void A_reference_to_a_key_the_trigger_does_not_declare_is_rejected()
+    {
+        var json = Valid.Replace("\"hello\"", "\"{{ trigger.cle_inconnue }} is new\"");
+
+        var error = Assert.Single(Validate(json));
+        Assert.Equal(("definition.steps[0].params.text", "unknown_reference"), (error.Path, error.Code));
+        Assert.Equal("La référence '{{ trigger.cle_inconnue }}' lit 'trigger.cle_inconnue', que le nœud 'trigger' ne produit pas. "
+            + "Références acceptées ici : trigger.title, trigger.source.", error.Message);
+    }
+
+    // Every node, the condition included, reads the trigger, the steps before it and, in a branch,
+    // the earlier reactions of that same branch.
+    [Theory]
+    [InlineData("\"text\": \"hello\"", "\"text\": \"{{ trigger.title }}\"")]
+    [InlineData("\"text\": \"URGENT\"", "\"text\": \"{{ first.echoed_text }}\"")]
+    [InlineData("\"else\": []", "\"else\": [ { \"id\": \"quiet\", \"type\": \"fake.echo\", \"params\": { \"text\": \"{{ first.labels.0 }}\" } } ]")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"{{first.echoed_text}}\"")]
+    [InlineData("\"text\": \"hello\"", "\"text\": \"{{ trigger.source.name }}\"")]
+    public void A_reference_to_an_earlier_node_on_the_same_path_saves(string oldText, string newText)
+    {
+        Assert.Empty(Validate(Valid.Replace(oldText, newText)));
+    }
+
+    [Fact]
+    public void A_reaction_reads_the_earlier_reactions_of_its_own_branch()
+    {
+        var json = Valid.Replace(
+            "\"then\": [ { \"id\": \"loud\", \"type\": \"fake.echo\", \"params\": { \"text\": \"URGENT\" } } ]",
+            "\"then\": [ { \"id\": \"loud\", \"type\": \"fake.echo\", \"params\": { \"text\": \"URGENT\" } },"
+                + " { \"id\": \"again\", \"type\": \"fake.echo\", \"params\": { \"text\": \"{{ loud.echoed_text }}\" } } ]");
+
+        Assert.Empty(Validate(json));
+    }
+
+    [Theory]
+    [InlineData("\"else\": []", "\"else\": [ { \"id\": \"quiet\", \"type\": \"fake.echo\", \"params\": { \"text\": \"{{ loud.echoed_text }}\" } } ]",
+        "definition.else[0].params.text", "loud")]
+    [InlineData("\"text\": \"hello\"", "\"text\": \"{{ loud.echoed_text }}\"", "definition.steps[0].params.text", "loud")]
+    [InlineData("\"text\": \"URGENT\"", "\"text\": \"{{ urgent.result }}\"", "definition.then[0].params.text", "urgent")]
+    [InlineData("\"text\": \"hello\"", "\"text\": \"{{ first.echoed_text }}\"", "definition.steps[0].params.text", "first")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"{{ loud.echoed_text }}\"", "definition.condition.params.left", "loud")]
+    public void A_reference_to_a_node_that_is_not_an_ancestor_is_rejected(string oldText, string newText, string errorPath, string nodeId)
+    {
+        var error = Assert.Single(Validate(Valid.Replace(oldText, newText)));
+
+        Assert.Equal((errorPath, "unknown_reference"), (error.Path, error.Code));
+        Assert.Contains($"lit le nœud '{nodeId}', qui ne s'exécute pas avant celui-ci sur ce chemin.", error.Message);
+    }
+
+    [Fact]
+    public void The_trigger_has_nothing_to_read()
+    {
+        var error = Assert.Single(Validate(Valid.Replace("\"params\": { \"every\": 5 }", "\"params\": { \"every\": \"{{ trigger.title }}\" }")));
+
+        Assert.Equal(("definition.trigger.params.every", "unknown_reference"), (error.Path, error.Code));
+        Assert.EndsWith(" Aucune donnée n'est disponible à cet endroit.", error.Message);
+    }
+
+    // The path follows the declared types: a list takes an index, a text has no key below it.
+    [Theory]
+    [InlineData("{{ first.labels.premier }}", "first.labels.premier")]
+    [InlineData("{{ trigger.title.longueur }}", "trigger.title.longueur")]
+    [InlineData("{{ trigger.cle_inconnue.title }}", "trigger.cle_inconnue")]
+    public void The_error_names_the_first_path_the_declaration_does_not_have(string reference, string path)
+    {
+        var json = Valid.Replace("\"text\": \"URGENT\"", $"\"text\": \"{reference}\"");
+
+        var error = Assert.Single(Validate(json));
+        Assert.Equal(("definition.then[0].params.text", "unknown_reference"), (error.Path, error.Code));
+        Assert.Contains($"lit '{path}'", error.Message);
+    }
+
+    [Theory]
+    [InlineData("{{ trigger }}")]
+    [InlineData("{{ trigger.title")]
+    [InlineData("{{ Trigger.title }}")]
+    [InlineData("{{ trigger..title }}")]
+    [InlineData("{{ trigger.title + 1 }}")]
+    public void A_badly_written_reference_is_rejected(string reference)
+    {
+        var json = Valid.Replace("\"text\": \"hello\"", $"\"text\": \"Issue {reference} !\"");
+
+        var error = Assert.Single(Validate(json));
+        Assert.Equal(("definition.steps[0].params.text", "invalid_reference"), (error.Path, error.Code));
+        Assert.StartsWith($"La référence '{reference}", error.Message);
+    }
+
+    [Fact]
+    public void A_reference_inside_a_nested_value_is_checked_under_its_own_path()
+    {
+        var json = Valid.Replace("\"text\": \"hello\"", "\"text\": \"hello\", \"tag\": [ \"{{ trigger.cle_inconnue }}\" ]");
+
+        Assert.Contains(Validate(json), e => e.Path == "definition.steps[0].params.tag[0]" && e.Code == "unknown_reference");
     }
 
     // Each case changes one thing in the valid workflow and expects an error on that field, with its stable code.
@@ -68,6 +164,8 @@ public class WorkflowValidatorTests
     [InlineData("\"id\": \"loud\"", "\"id\": \"\"", "definition.then[0].id", "empty_value")]
     [InlineData("\"core.condition\"", "\"core.switch\"", "definition.condition.type", "not_allowed")]
     [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"title\"", "definition.condition.params.left", "invalid_reference")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"{{ trigger.title }} !\"", "definition.condition.params.left", "invalid_reference")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"{{ trigger.titre }}\"", "definition.condition.params.left", "unknown_reference")]
     [InlineData("\"operator\": \"contains\"", "\"operator\": \"like\"", "definition.condition.params.operator", "not_allowed")]
     [InlineData("\"right\": \"urgent\"", "\"other\": \"urgent\"", "definition.condition.params.right", "missing_field")]
     [InlineData("\"else\": []", "\"else\": {}", "definition.else", "bad_format")]
@@ -86,6 +184,35 @@ public class WorkflowValidatorTests
 
         Assert.Equal(("definition.trigger.type", "unknown_node_type"), (error.Path, error.Code));
         Assert.Equal("Le type de nœud 'gmail.archive' n'existe pas : choisissez un type publié dans about.json.", error.Message);
+    }
+
+    // The params let a client write the message without the French text; they are part of the contract.
+    [Theory]
+    [InlineData("\"schemaVersion\": 1", "\"schemaVersion\": 2", "definition.schemaVersion", "supported=1")]
+    [InlineData("\"id\": \"trigger\"", "\"id\": \"start\"", "definition.trigger.id", "field=id allowed=trigger")]
+    [InlineData("\"fake.tick\"", "\"github.issue_opened\"", "definition.trigger.type", "type=github.issue_opened")]
+    [InlineData("\"fake.tick\"", "\"fake.echo\"", "definition.trigger.type", "field=type value=fake.echo")]
+    [InlineData("\"every\": 5", "\"every\": 500", "definition.trigger.params.every", "field=every unit=number min=1 max=60")]
+    [InlineData("\"id\": \"loud\"", "\"id\": \"first\"", "definition.then[0].id", "id=first")]
+    [InlineData("\"left\": \"{{ trigger.title }}\"", "\"left\": \"title\"", "definition.condition.params.left", "field=left")]
+    [InlineData("\"right\": \"urgent\"", "\"other\": \"urgent\"", "definition.condition.params.right", "field=right")]
+    [InlineData("\"else\": []", "\"else\": {}", "definition.else", "field=else")]
+    public void An_error_carries_the_params_of_its_message(string oldText, string newText, string errorPath, string parameters)
+    {
+        var errors = Validate(Valid.Replace(oldText, newText));
+
+        var error = Assert.Single(errors, e => e.Path == errorPath);
+        Assert.Equal(parameters, string.Join(" ", error.Params!.Select(p => $"{p.Key}={p.Value}")));
+    }
+
+    [Fact]
+    public void An_unknown_operator_lists_the_accepted_ones()
+    {
+        var errors = Validate(Valid.Replace("\"operator\": \"contains\"", "\"operator\": \"like\""));
+
+        var error = Assert.Single(errors, e => e.Path == "definition.condition.params.operator");
+        Assert.Equal("operator", error.Params![ValidationParams.Field]);
+        Assert.StartsWith("equals, not_equals, contains", error.Params[ValidationParams.Allowed]);
     }
 
     [Fact]

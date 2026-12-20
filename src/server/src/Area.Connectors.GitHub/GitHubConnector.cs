@@ -4,7 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Area.Connectors.GitHub;
 
-/// <summary>Token the server uses to call the GitHub API. Null: calls are unauthenticated (60 per hour).</summary>
+/// <summary>GITHUB_TOKEN, the deployment's token, used for a user who has not connected GitHub. Null: those calls
+/// are unauthenticated (60 per hour).</summary>
 public sealed record GitHubOptions(string? Token);
 
 public static class GitHubConnector
@@ -15,10 +16,16 @@ public static class GitHubConnector
     public static IServiceCollection AddGitHubConnector(this IServiceCollection services, IConfiguration configuration)
     {
         var token = configuration["GITHUB_TOKEN"];
-        services.AddSingleton(new GitHubOptions(string.IsNullOrWhiteSpace(token) ? null : token.Trim()));
+        var options = new GitHubOptions(string.IsNullOrWhiteSpace(token) ? null : token.Trim());
+        services.AddSingleton(options);
         services.AddHttpClient(HttpClientName);
         services.AddService(new ServiceInfo("github", "GitHub", AuthKind.OAuth2));
+        if (options.Token is not null)
+        {
+            services.AddDeploymentCredential("github");
+        }
         services.AddNode<NewIssueTrigger>();
+        services.AddNode<NewPullRequestTrigger>();
         services.AddNode<CommentIssueReaction>();
         return services;
     }

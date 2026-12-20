@@ -8,7 +8,7 @@
 <h2
   id="1-scope-what-the-server-must-do-in-area"
 >1. Scope: what the server must do in AREA</h2>
-<p>All business logic lives in the server (subject: “Clients & Server”). Concretely it must:</p>
+<p>All business logic lives in the server (requirement “Clients & Server”). Concretely it must:</p>
 <ul>
 <li>serve an <strong>HTTP API described by OpenAPI</strong> (<code>GET /openapi.json</code>; a browsable interface is not served yet), and fail a test when code and description disagree;</li>
 <li>handle <strong>local accounts</strong> (register, confirm, log in) and <strong>OpenID Connect</strong> login;</li>
@@ -16,7 +16,7 @@
 <li>run <strong>hooks with nobody logged in</strong>: timers, polling and webhooks, without triggering the same event twice;</li>
 <li>run the <strong>workflow engine</strong>: a linear chain of nodes, one optional condition with two branches, at least 4 reactions, data substitution like <code>&#123;&#123; trigger.subject &#125;&#125;</code> that never runs user code; retries without duplicate effects (ENG-RETRY);</li>
 <li>let us <strong>add a connector without touching the engine</strong> (ENG-EXT) and expose the catalogue in <code>about.json</code>;</li>
-<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH; today only the database is probed, <code>oidc</code> and <code>scheduler</code> report <code>not_configured</code>);</li>
+<li>expose <code>/health</code> with the state of each dependency (SYS-HEALTH: the database, the identity providers and the hook scheduler, each with its own status and duration);</li>
 <li>run in Docker Compose next to PostgreSQL (<a
   href="/developer/persistence"
 >persistence.md</a>).</li>
@@ -89,7 +89,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>How weights were chosen:</strong> the three hard requirements of the subject that are specific to the server (contract, security, background work) get 15 % each, as does handover. Performance gets 5 % because the benchmarks below show every option handles tens of thousands of requests per second, and we need a few per second.</p>
+<p><strong>How weights were chosen:</strong> the three hard requirements that are specific to the server (contract, security, background work) get 15 % each, as does handover. Performance gets 5 % because the benchmarks below show every option handles tens of thousands of requests per second, and we need a few per second.</p>
 <h2 id="3-options-considered">3. Options considered</h2>
 <ul>
 <li><strong>C# / ASP.NET Core 10, minimal APIs.</strong> Microsoft’s open-source web framework. OpenAPI generation, authentication (cookies, JWT, OIDC), rate limiting, data protection and background services are part of the platform. Minimal APIs keep endpoints short, without MVC controllers or server-rendered pages.</li>
@@ -550,7 +550,7 @@ Method: start time = from process launch to first <code>200 OK</code> (polling e
 <td>Start with <code>BackgroundService</code> + PostgreSQL table; add Quartz only if cron-style schedules are needed</td>
 </tr>
 <tr>
-<td>No server-rendered pages allowed (subject discourages full-stack)</td>
+<td>No server-rendered pages allowed (full-stack frameworks are discouraged by the requirements)</td>
 <td>Minimal APIs only, no MVC views or Razor Pages</td>
 </tr>
 </tbody>

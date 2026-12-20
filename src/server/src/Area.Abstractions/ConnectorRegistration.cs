@@ -11,6 +11,13 @@ public static class ConnectorRegistration
         return services;
     }
 
+    /// <summary>Says the nodes of this service fall back to a credential of the deployment.</summary>
+    public static IServiceCollection AddDeploymentCredential(this IServiceCollection services, string serviceId)
+    {
+        services.AddSingleton(new DeploymentCredential(serviceId));
+        return services;
+    }
+
     public static IServiceCollection AddNode<TNode>(this IServiceCollection services)
         where TNode : class, INodeType
     {

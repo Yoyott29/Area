@@ -26,3 +26,9 @@ public interface IConnectionAccessor
 {
     Task<string> GetAccessTokenAsync(CancellationToken ct);
 }
+
+/// <summary>
+/// Declared by a connector whose nodes run on a deployment-wide credential (an environment token) for a user
+/// who has not connected the service, so the connection status can say which credential the nodes use.
+/// </summary>
+public sealed record DeploymentCredential(string ServiceId);

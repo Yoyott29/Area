@@ -5,6 +5,7 @@ using Area.Abstractions;
 using Area.Api.Auth;
 using Area.Core.Registry;
 using Area.Core.Workflows;
+using Area.Engine.Runs;
 using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
@@ -53,7 +54,9 @@ public sealed record RunStepResponse(
     string? ErrorCode,
     string? ErrorMessage);
 
-// One execution of an automation, newest first in a list.
+// One execution of an automation, newest first in a list. ErrorCode is the code of the error that ended
+// a failed or dead-lettered run, and of the last failed attempt of a run waiting for a retry; the step
+// that failed carries the same code with its message, unless the run failed before reaching a node.
 public sealed record RunResponse(
     Guid Id,
     string Status,
@@ -61,15 +64,19 @@ public sealed record RunResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? NextAttemptAt,
     DateTimeOffset? FinishedAt,
+    string? ErrorCode,
     RunStepResponse[] Steps);
 
-// Answer of POST /areas/{id}/runs: the run that was queued.
+// Answer of POST /areas/{id}/runs and of a replay: the run that was queued.
 public sealed record RunQueuedResponse(Guid Id, string Status);
 
 public static class AreaEndpoints
 {
     private const int DefaultRunLimit = 20;
     private const int MaxRunLimit = 50;
+
+    // Code of the 409 a replay gets when the run is not in dead_letter.
+    public const string RunNotDeadLetter = "run_not_dead_letter";
 
     public static IEndpointRouteBuilder MapAreaEndpoints(this IEndpointRouteBuilder app)
     {
@@ -100,20 +107,25 @@ public static class AreaEndpoints
             .WithName("ListAreaRuns")
             .WithSummary("The executions of an automation, newest first.")
             .Produces(StatusCodes.Status401Unauthorized)
-            .AddOpenApiOperationTransformer((operation, _, _) =>
-            {
-                // The binder sees a string (see ListRuns); the document tells clients it is a number.
-                if (operation.Parameters?.FirstOrDefault(p => p.Name == "limit") is OpenApiParameter limit)
-                {
-                    limit.Description = $"How many runs to return, from 1 to {MaxRunLimit} (default {DefaultRunLimit}). Values outside the range are clamped.";
-                    limit.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
-                }
-                return Task.CompletedTask;
-            });
+            .AddOpenApiOperationTransformer(DocumentLimit);
         areas.MapPost("/{id:guid}/runs", TriggerRun)
             .WithName("TriggerAreaRun")
             .WithSummary("Queue one execution of an automation now.")
             .Produces(StatusCodes.Status401Unauthorized);
+        areas.MapGet("/{id:guid}/dead-letters", ListDeadLetters)
+            .WithName("ListAreaDeadLetters")
+            .WithSummary("The executions of an automation that ended in dead_letter, newest first.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .AddOpenApiOperationTransformer(DocumentLimit);
+        areas.MapGet("/{id:guid}/runs/{runId:guid}", GetRun)
+            .WithName("GetAreaRun")
+            .WithSummary("One execution of an automation, with its steps and the error that ended it.")
+            .Produces(StatusCodes.Status401Unauthorized);
+        areas.MapPost("/{id:guid}/runs/{runId:guid}/replay", ReplayRun)
+            .WithName("ReplayAreaRun")
+            .WithSummary("Queue a dead-lettered execution again, as the same run.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return app;
     }
@@ -276,11 +288,27 @@ public static class AreaEndpoints
     }
 
     // limit is clamped to 1..50; a value that is not a whole number gets 400.
-    private static async Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListRuns(
+    private static Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListRuns(
         Guid id,
         ClaimsPrincipal user,
         [FromServices] AreaDb db,
-        [FromQuery] string? limit = null)
+        [FromQuery] string? limit = null) =>
+        ListRunsAsync(db, id, user.UserId(), limit, deadLettersOnly: false);
+
+    // The same list as ListRuns, reduced to the runs a replay can take.
+    private static Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListDeadLetters(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        [FromQuery] string? limit = null) =>
+        ListRunsAsync(db, id, user.UserId(), limit, deadLettersOnly: true);
+
+    private static async Task<Results<Ok<RunResponse[]>, NotFound, ValidationProblem>> ListRunsAsync(
+        AreaDb db,
+        Guid id,
+        Guid? userId,
+        string? limit,
+        bool deadLettersOnly)
     {
         // Parsed here, not by the binder: a bad value then gets the same 400 body as the other routes.
         var take = DefaultRunLimit;
@@ -289,12 +317,12 @@ public static class AreaEndpoints
             if (!int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var requested))
             {
                 return ValidationProblems.From("limit", ValidationCodes.InvalidLimit,
-                    $"Le paramètre limit doit être un nombre entier, entre 1 et {MaxRunLimit}.");
+                    $"Le paramètre limit doit être un nombre entier, entre 1 et {MaxRunLimit}.",
+                    ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, MaxRunLimit)));
             }
             take = Math.Clamp(requested, 1, MaxRunLimit);
         }
 
-        var userId = user.UserId();
         if (!await db.Areas.AnyAsync(a => a.Id == id && a.UserId == userId))
         {
             return TypedResults.NotFound();
@@ -302,32 +330,57 @@ public static class AreaEndpoints
 
         var runs = await db.Runs
             .AsNoTracking()
-            .Where(r => r.AreaId == id)
+            .Where(r => r.AreaId == id && (!deadLettersOnly || r.Status == "dead_letter"))
             .OrderByDescending(r => r.CreatedAt)
             .ThenByDescending(r => r.Id)
             .Take(take)
             .ToListAsync();
-        var runIds = runs.Select(r => r.Id).ToList();
-        var steps = (await db.RunSteps
-                .AsNoTracking()
-                .Where(s => runIds.Contains(s.RunId))
-                .OrderBy(s => s.StartedAt)
-                .ToListAsync())
-            .ToLookup(s => s.RunId);
+        return TypedResults.Ok(await ToResponsesAsync(db, runs));
+    }
 
-        var body = runs
-            .Select(r => new RunResponse(
-                r.Id,
-                r.Status,
-                r.EventKey,
-                r.CreatedAt,
-                r.NextAttemptAt,
-                r.FinishedAt,
-                steps[r.Id]
-                    .Select(s => new RunStepResponse(s.NodeId, s.NodeType, s.Status, s.Attempts, s.ErrorCode, s.ErrorMessage))
-                    .ToArray()))
-            .ToArray();
-        return TypedResults.Ok(body);
+    // Another user's run, or a run of another automation, gets 404 like an unknown id.
+    private static async Task<Results<Ok<RunResponse>, NotFound>> GetRun(
+        Guid id,
+        Guid runId,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db)
+    {
+        var run = await FindRunAsync(db, id, runId, user.UserId());
+        if (run == null)
+        {
+            return TypedResults.NotFound();
+        }
+        return TypedResults.Ok((await ToResponsesAsync(db, [run]))[0]);
+    }
+
+    // Only a dead letter is replayed: a run in any other status is still in the worker's hands or done,
+    // and running a done one again could repeat its reactions. The worker then takes it like any queued run.
+    private static async Task<Results<Accepted<RunQueuedResponse>, NotFound, ProblemHttpResult>> ReplayRun(
+        Guid id,
+        Guid runId,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        CancellationToken ct)
+    {
+        var userId = user.UserId();
+        var run = await FindRunAsync(db, id, runId, userId);
+        if (run == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var definition = await db.Areas.Where(a => a.Id == id).Select(a => a.Definition).SingleAsync(ct);
+        if (!await DeadLetter.ReplayAsync(db, runId, definition, DateTimeOffset.UtcNow, ct))
+        {
+            // Read again: when two replays race, the loser saw dead_letter and the run is queued by now.
+            var status = await db.Runs.Where(r => r.Id == runId).Select(r => r.Status).SingleOrDefaultAsync(ct);
+            return TypedResults.Problem(
+                detail: "Seule une exécution en dead_letter peut être rejouée : celle-ci est encore en cours ou déjà terminée.",
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?> { ["code"] = RunNotDeadLetter, ["runStatus"] = status ?? run.Status });
+        }
+
+        return TypedResults.Accepted((string?)null, new RunQueuedResponse(runId, "queued"));
     }
 
     // The run is only queued: the worker executes it like any other queued run.
@@ -362,12 +415,56 @@ public static class AreaEndpoints
         return TypedResults.Accepted((string?)null, new RunQueuedResponse(run.Id, run.Status));
     }
 
+    // The binder sees a string (see ListRunsAsync); the document tells clients it is a number.
+    private static Task DocumentLimit(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken ct)
+    {
+        if (operation.Parameters?.FirstOrDefault(p => p.Name == "limit") is OpenApiParameter limit)
+        {
+            limit.Description = $"How many runs to return, from 1 to {MaxRunLimit} (default {DefaultRunLimit}). Values outside the range are clamped.";
+            limit.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task<Run?> FindRunAsync(AreaDb db, Guid areaId, Guid runId, Guid? userId) =>
+        db.Runs
+            .AsNoTracking()
+            .Where(r => r.Id == runId && r.AreaId == areaId && db.Areas.Any(a => a.Id == areaId && a.UserId == userId))
+            .FirstOrDefaultAsync();
+
+    // The runs as the API shows them, each with its steps in the order they started.
+    private static async Task<RunResponse[]> ToResponsesAsync(AreaDb db, List<Run> runs)
+    {
+        var runIds = runs.Select(r => r.Id).ToList();
+        var steps = (await db.RunSteps
+                .AsNoTracking()
+                .Where(s => runIds.Contains(s.RunId))
+                .OrderBy(s => s.StartedAt)
+                .ToListAsync())
+            .ToLookup(s => s.RunId);
+
+        return runs
+            .Select(r => new RunResponse(
+                r.Id,
+                r.Status,
+                r.EventKey,
+                r.CreatedAt,
+                r.NextAttemptAt,
+                r.FinishedAt,
+                r.ErrorCode,
+                steps[r.Id]
+                    .Select(s => new RunStepResponse(s.NodeId, s.NodeType, s.Status, s.Attempts, s.ErrorCode, s.ErrorMessage))
+                    .ToArray()))
+            .ToArray();
+    }
+
     // The rule for a trimmed automation name, shared by POST and PATCH. Null when the name is valid.
     private static ValidationError? CheckName(string name) =>
         name.Length is > 0 and <= 100
             ? null
             : new ValidationError("name", ValidationCodes.NameLength,
-                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).");
+                "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).",
+                ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 100)));
 
     // A new automation has not run yet.
     private static AreaResponse ToResponse(AreaRow area) =>

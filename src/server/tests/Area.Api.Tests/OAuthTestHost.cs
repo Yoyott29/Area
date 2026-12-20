@@ -23,7 +23,8 @@ namespace Area.Api.Tests;
 /// </summary>
 public sealed class OAuthTestHost
 {
-    public OAuthTestHost(ApiDatabaseFixture api)
+    /// <param name="configure">Applied after the fake providers: more settings, more test services.</param>
+    public OAuthTestHost(ApiDatabaseFixture api, Action<IWebHostBuilder>? configure = null)
     {
         Api = api;
         Factory = api.Factory.WithWebHostBuilder(host =>
@@ -39,6 +40,7 @@ public sealed class OAuthTestHost
             }
             host.UseSetting("Area:OAuth:fake:UserInfoEndpoint", FakeOAuthServer.UserInfoUrl);
             host.ConfigureTestServices(services => services.AddSingleton(Provider.Client()));
+            configure?.Invoke(host);
         });
     }
 

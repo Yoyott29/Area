@@ -129,6 +129,8 @@ cp .env.example .env
 
 The values shipped in `.env.example` work as they are on your own machine; its comments explain each variable. Before a demo, fill in `GITHUB_TOKEN` with a token created at <https://github.com/settings/personal-access-tokens/new> (public repositories, read-only, no permission): without it GitHub allows only 60 requests per hour for the whole stack.
 
+Optional: to let each user connect their own GitHub account (the *Connect* button of GitHub on the Services page), register a GitHub OAuth App at <https://github.com/settings/applications/new>. *Homepage URL* is the web client (`http://localhost:8081`); *Authorization callback URL* is the API followed by `/connections/callback` (`http://localhost:8080/connections/callback`). Copy its *Client ID* and a newly generated *Client secret* into `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET`, and the callback URL into `GITHUB_OAUTH_REDIRECT_URI`, then restart the stack. GitHub shows its consent screen when the user clicks *Connect* and asks for the `public_repo` scope. A user who connected GitHub runs its trigger and reaction on their own account; everyone else, and every user while the three variables are empty, keeps using `GITHUB_TOKEN`. The Services page says which of the two each user's automations use.
+
 `.env` is ignored by Git: never commit it.
 
 ### 4. Start the stack
@@ -143,7 +145,7 @@ The first build downloads the base images and takes several minutes; the Android
 ### 5. Check that it works
 
 ```bash
-curl localhost:8080/health       # {"status":"healthy","dependencies":{"database":"up",...}}
+curl localhost:8080/health       # {"status":"healthy","durationMs":4,"dependencies":{"database":{"status":"up","durationMs":3},...}}
 curl localhost:8080/about.json   # the services, actions and reactions
 ```
 

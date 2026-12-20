@@ -33,6 +33,9 @@ String nodeName(AppLocalizations l10n, String nodeType) => switch (nodeType) {
       'core.condition' => l10n.stepCondition,
       'discord.send_webhook_message' => l10n.stepDiscord,
       'ntfy.send_notification' => l10n.stepNtfy,
+      'gmail.new_message' => l10n.stepNewMessage,
+      'gmail.send_email' => l10n.stepSendEmail,
+      'github.comment_issue' => l10n.stepCommentIssue,
       _ => nodeType,
     };
 

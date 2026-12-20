@@ -63,6 +63,7 @@
 <li><strong>Contrast</strong> at least 4.5:1, touch targets at least 44 px, visible focus, logical tab order.</li>
 <li><strong>Never color alone:</strong> every status (succeeded, failed, pending) also has a text label.</li>
 <li><strong>Translatable API errors</strong> (code + message), announced in French and English.</li>
-<li><strong>Tests:</strong> axe-core and Lighthouse in CI on web, keyboard checks, NVDA on web, TalkBack on mobile.</li>
+<li><strong>Tests in CI:</strong> on mobile, <code>flutter test</code> asserts contrast, tap target size and labels. On web, CI runs eslint, <code>svelte-check</code> and the unit tests, but no accessibility audit yet.</li>
+<li><strong>Checked by hand:</strong> keyboard navigation and NVDA on web, TalkBack on mobile. axe-core and Lighthouse on web are planned (<a href="https://github.com/Yoyott29/Area/issues/42" rel="nofollow">#42</a>, <a href="https://github.com/Yoyott29/Area/issues/57" rel="nofollow">#57</a>) and not in CI today.</li>
 </ul>
 </article>

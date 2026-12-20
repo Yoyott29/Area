@@ -162,6 +162,7 @@ function isWorkflowRun(run) {
 		isDate(run.createdAt) &&
 		(run.nextAttemptAt === null || isDate(run.nextAttemptAt)) &&
 		(run.finishedAt === null || isDate(run.finishedAt)) &&
+		(run.errorCode === null || typeof run.errorCode === 'string') &&
 		Array.isArray(run.steps) &&
 		run.steps.every(isRunStep)
 	);
@@ -216,6 +217,17 @@ export async function listWorkflowRuns(id, signal) {
 		signal
 	});
 	if (!Array.isArray(body) || !body.every(isWorkflowRun)) {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
+export async function replayWorkflowRun(id, runId) {
+	const { body, response } = await request(
+		`/areas/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/replay`,
+		{ method: 'POST' }
+	);
+	if (!body || body.id !== runId || typeof body.status !== 'string') {
 		throw new WorkflowApiError('invalid_response', { status: response.status });
 	}
 	return body;

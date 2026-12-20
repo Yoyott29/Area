@@ -173,6 +173,36 @@
         ],
         "type": "object"
       },
+      "ConnectionStatusResponse": {
+        "properties": {
+          "connectable": {
+            "type": "boolean"
+          },
+          "credential": {
+            "type": "string"
+          },
+          "externalAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceId",
+          "connectable",
+          "status",
+          "externalAccount",
+          "credential"
+        ],
+        "type": "object"
+      },
       "CreateAreaRequest": {
         "properties": {
           "definition": {
@@ -220,6 +250,19 @@
               "null",
               "string"
             ]
+          },
+          "params": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "description": "Same keys as codes, same order: the values of each message (field, min, max, unit, type, id, value, allowed, supported), as text. A client writes the message from the code and these values, and shows the French text of errors for a code it does not know.",
+            "type": "object"
           },
           "status": {
             "format": "int32",
@@ -428,6 +471,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "eventKey": {
             "type": "string"
           },
@@ -466,6 +515,7 @@
           "createdAt",
           "nextAttemptAt",
           "finishedAt",
+          "errorCode",
           "steps"
         ],
         "type": "object"
@@ -863,7 +913,7 @@
               "application/problem+json": {
                 "examples": {
                   "example1": {
-                    "summary": "errors et codes, clé par clé",
+                    "summary": "errors, codes et params, clé par clé",
                     "value": {
                       "codes": {
                         "definition.trigger.type": [
@@ -879,6 +929,19 @@
                         ],
                         "name": [
                           "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés)."
+                        ]
+                      },
+                      "params": {
+                        "definition.trigger.type": [
+                          {
+                            "type": "gmail.archive"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "max": "100",
+                            "min": "1"
+                          }
                         ]
                       },
                       "status": 400,
@@ -1090,6 +1153,97 @@
         ]
       }
     },
+    "/areas/{id}/dead-letters": {
+      "get": {
+        "operationId": "ListAreaDeadLetters",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many runs to return, from 1 to 50 (default 20). Values outside the range are clamped.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Un poll en échec après ses quatre tentatives",
+                    "value": [
+                      {
+                        "createdAt": "2026-12-13T09:15:00+00:00",
+                        "errorCode": "transient_error",
+                        "eventKey": "poll:2026-12-13T09:15:00.0000000+00:00",
+                        "finishedAt": "2026-12-13T09:16:05+00:00",
+                        "id": "9a3b5c7d-1e2f-4a6b-8c0d-2e4f6a8b0c1d",
+                        "nextAttemptAt": null,
+                        "status": "dead_letter",
+                        "steps": [
+                          {
+                            "attempts": 4,
+                            "errorCode": "transient_error",
+                            "errorMessage": "GitHub is unreachable: Connection refused.",
+                            "nodeId": "trigger",
+                            "nodeType": "github.new_issue",
+                            "status": "failed"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The executions of an automation that ended in dead_letter, newest first.",
+        "tags": [
+          "Areas"
+        ]
+      }
+    },
     "/areas/{id}/runs": {
       "get": {
         "operationId": "ListAreaRuns",
@@ -1123,6 +1277,7 @@
                     "value": [
                       {
                         "createdAt": "2026-12-13T09:10:00+00:00",
+                        "errorCode": "notification_rejected",
                         "eventKey": "1781341800",
                         "finishedAt": "2026-12-13T09:10:01+00:00",
                         "id": "5c1d8e47-92b3-4d6a-8f1e-7a2b9c3d4e50",
@@ -1149,6 +1304,7 @@
                       },
                       {
                         "createdAt": "2026-12-13T09:05:00+00:00",
+                        "errorCode": null,
                         "eventKey": "1781341500",
                         "finishedAt": "2026-12-13T09:05:01+00:00",
                         "id": "e8f0a1b2-47c3-4d95-8a6e-0b1c2d3e4f56",
@@ -1201,6 +1357,14 @@
                       "errors": {
                         "limit": [
                           "Le paramètre limit doit être un nombre entier, entre 1 et 50."
+                        ]
+                      },
+                      "params": {
+                        "limit": [
+                          {
+                            "max": "50",
+                            "min": "1"
+                          }
                         ]
                       },
                       "status": 400,
@@ -1270,6 +1434,120 @@
           }
         ],
         "summary": "Queue one execution of an automation now.",
+        "tags": [
+          "Areas"
+        ]
+      }
+    },
+    "/areas/{id}/runs/{runId}": {
+      "get": {
+        "operationId": "GetAreaRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "One execution of an automation, with its steps and the error that ended it.",
+        "tags": [
+          "Areas"
+        ]
+      }
+    },
+    "/areas/{id}/runs/{runId}/replay": {
+      "post": {
+        "operationId": "ReplayAreaRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunQueuedResponse"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Queue a dead-lettered execution again, as the same run.",
         "tags": [
           "Areas"
         ]
@@ -1536,6 +1814,19 @@
                           "Le mot de passe doit contenir entre 8 et 128 caractères."
                         ]
                       },
+                      "params": {
+                        "email": [
+                          {
+                            "field": "email"
+                          }
+                        ],
+                        "password": [
+                          {
+                            "max": "128",
+                            "min": "8"
+                          }
+                        ]
+                      },
                       "status": 400,
                       "title": "Requête invalide",
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1"
@@ -1556,6 +1847,38 @@
         "summary": "Create an account with an email and a password.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "ListConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionStatusResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Connection status of every OAuth2 service, and which credential its nodes use.",
+        "tags": [
+          "Connections"
         ]
       }
     },
@@ -1694,7 +2017,7 @@
     },
     "/health": {
       "get": {
-        "description": "Reports the server and every dependency. Only GET is served: any other method answers 405.",
+        "description": "Reports the server and every dependency with its own status and duration in milliseconds. The probes run together and the whole answer takes under one second. Only GET is served: any other method answers 405.",
         "operationId": "GetHealth",
         "responses": {
           "200": {
@@ -1702,10 +2025,20 @@
               "application/json": {
                 "example": {
                   "dependencies": {
-                    "database": "not_configured",
-                    "oidc": "not_configured",
-                    "scheduler": "not_configured"
+                    "database": {
+                      "durationMs": 4,
+                      "status": "up"
+                    },
+                    "oidc": {
+                      "durationMs": 0,
+                      "status": "up"
+                    },
+                    "scheduler": {
+                      "durationMs": 0,
+                      "status": "up"
+                    }
                   },
+                  "durationMs": 4,
                   "status": "healthy"
                 },
                 "schema": {
@@ -1714,34 +2047,76 @@
                       "additionalProperties": false,
                       "properties": {
                         "database": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "oidc": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "scheduler": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -1750,6 +2125,11 @@
                         "scheduler"
                       ],
                       "type": "object"
+                    },
+                    "durationMs": {
+                      "format": "int64",
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "status": {
                       "enum": [
@@ -1762,6 +2142,7 @@
                   },
                   "required": [
                     "status",
+                    "durationMs",
                     "dependencies"
                   ],
                   "type": "object"
@@ -1775,10 +2156,20 @@
               "application/json": {
                 "example": {
                   "dependencies": {
-                    "database": "down",
-                    "oidc": "not_configured",
-                    "scheduler": "not_configured"
+                    "database": {
+                      "durationMs": 703,
+                      "status": "down"
+                    },
+                    "oidc": {
+                      "durationMs": 0,
+                      "status": "not_configured"
+                    },
+                    "scheduler": {
+                      "durationMs": 0,
+                      "status": "up"
+                    }
                   },
+                  "durationMs": 703,
                   "status": "unhealthy"
                 },
                 "schema": {
@@ -1787,34 +2178,76 @@
                       "additionalProperties": false,
                       "properties": {
                         "database": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "oidc": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         },
                         "scheduler": {
-                          "enum": [
-                            "not_configured",
-                            "pending",
-                            "up",
-                            "degraded",
-                            "down"
+                          "properties": {
+                            "durationMs": {
+                              "format": "int64",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "enum": [
+                                "not_configured",
+                                "pending",
+                                "up",
+                                "degraded",
+                                "down"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "durationMs"
                           ],
-                          "type": "string"
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -1823,6 +2256,11 @@
                         "scheduler"
                       ],
                       "type": "object"
+                    },
+                    "durationMs": {
+                      "format": "int64",
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "status": {
                       "enum": [
@@ -1835,6 +2273,7 @@
                   },
                   "required": [
                     "status",
+                    "durationMs",
                     "dependencies"
                   ],
                   "type": "object"

@@ -22,15 +22,16 @@ public class NtfyConnectorTests
     }
 
     [Fact]
-    public void The_service_needs_no_authentication_and_the_reaction_is_registered()
+    public void The_service_needs_no_authentication_and_both_reactions_are_registered()
     {
         var services = new ServiceCollection().AddNtfyConnector();
 
         var info = Assert.IsType<ServiceInfo>(
             Assert.Single(services, d => d.ServiceType == typeof(ServiceInfo)).ImplementationInstance);
         Assert.Equal(("ntfy", AuthKind.None), (info.Id, info.Auth));
-        Assert.Contains(services, d => d.ServiceType == typeof(INodeType)
-            && d.ImplementationType == typeof(SendNotificationReaction));
+        Assert.Equal(
+            [typeof(SendNotificationReaction), typeof(SendPriorityNotificationReaction)],
+            services.Where(d => d.ServiceType == typeof(INodeType)).Select(d => d.ImplementationType));
     }
 
     [Theory]
