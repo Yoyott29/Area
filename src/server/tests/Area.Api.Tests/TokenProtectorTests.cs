@@ -75,6 +75,24 @@ public sealed class TokenProtectorTests
     }
 
     [Fact]
+    public void A_blob_copied_from_another_row_opens_because_the_row_is_not_authenticated()
+    {
+        var protector = Protector(NewKey());
+        var source = new UserService { UserId = Guid.NewGuid(), ServiceId = "github" };
+        var target = new UserService { UserId = Guid.NewGuid(), ServiceId = "gmail" };
+        protector.SetTokens(source, Secret, null);
+        protector.SetTokens(target, "ggl_the_row_had_its_own_token", null);
+
+        // The authenticated data is the version byte alone: nothing binds a blob to the user, the
+        // service or the row it was written for. The copy opens and serves the source's token, which
+        // is a limit of the layout and not a guarantee, see
+        // documentation/security/token-encryption-evidence.md.
+        target.AccessTokenEnc = source.AccessTokenEnc;
+
+        Assert.Equal(Secret, protector.ReadAccessToken(target));
+    }
+
+    [Fact]
     public void Rotation_reads_v1_rows_and_writes_with_the_newest_key()
     {
         var oldKey = NewKey();
