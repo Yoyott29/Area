@@ -3,8 +3,15 @@ name: CI
 # No repository guard here, unlike mirror-repo.yml: CI is read-only and useful on
 # the organisation mirror too, so it runs wherever a pull request is opened.
 on:
+  # No branches filter here, and that is deliberate: the filter is read against the pull
+  # request's base branch, so a stacked pull request (base = another feature branch) used to
+  # run no CI at all. Observed on 20/12/2026 on PR #206 (base notion-connector): zero CI runs
+  # for its head commit, only the mirror job from the other workflow, while the review screen
+  # said mergeable_state "clean" - which means "no check required", not "the checks passed".
+  # A stack that looks green without having run anything is the exact failure mode CI has to
+  # avoid, so every pull request runs CI whatever its base is. The push filter below stays:
+  # it is about branches that receive pushes, and there it is at the right place.
   pull_request:
-    branches: [main, dev]
   # dev and main also receive direct pushes, and those used to be never built at all
   push:
     branches: [main, dev]
