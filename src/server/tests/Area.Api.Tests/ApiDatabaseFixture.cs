@@ -30,7 +30,10 @@ public sealed class ApiDatabaseFixture : IAsyncLifetime
         await _postgres.StartAsync();
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString())
-                .UseSetting(TokenProtector.KeyConfigKey, TestKey));
+                .UseSetting(TokenProtector.KeyConfigKey, TestKey)
+                // The tests of a class share this host and all come from one address: they register and log in
+                // far more than the shipped limit allows. AuthRateLimitTests sets its own.
+                .UseSetting(AuthRateLimiting.PermitLimitKey, "100000"));
     }
 
     public async Task DisposeAsync()

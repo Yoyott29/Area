@@ -11,12 +11,13 @@ public static class Cors
         var origins = (configuration[AllowedOriginsKey] ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        // Location is exposed so the browser can read where a created item lives.
+        // Location is exposed so the browser can read where a created item lives, Retry-After so it can read
+        // how long to wait after a 429 from the sign-in endpoints.
         services.AddCors(options => options.AddDefaultPolicy(policy => policy
             .WithOrigins(origins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .WithExposedHeaders("Location")));
+            .WithExposedHeaders("Location", "Retry-After")));
         return services;
     }
 }

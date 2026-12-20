@@ -21,6 +21,7 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddAreaHealth();
 builder.Services.AddAreaCors(builder.Configuration);
 builder.Services.AddAreaAuth(builder.Configuration);
+builder.Services.AddAreaRateLimiting(builder.Configuration);
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
 builder.Services.AddAreaOAuth(builder.Configuration);
@@ -55,6 +56,8 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseCors();
+// After CORS, so the browser can read a 429; before authentication, so a refused request costs nothing.
+app.UseRateLimiter();
 app.UseValidationProblems();
 // Read the token first (who?), then apply the route's rules (allowed?).
 app.UseAuthentication();

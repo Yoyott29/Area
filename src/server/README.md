@@ -58,12 +58,57 @@ in `.env`. With no provider configured, the login page shows the password form o
    provider says the email is verified. An unverified email never joins an existing account (`account_exists`).
 3. The callback redirects to the web client (`Area__Web__LoginCallbackUrl`, default
    `http://localhost:8081/login/callback`) with a one-time code in the URL fragment, never the JWT.
+   The address comes from the server's configuration only: no query parameter of the request is read as a
+   return address.
 4. The web client trades that code, with the state it started from, at `POST /auth/oidc/token` for the usual
    access token. A code works once and lives one minute.
 
 Providers are configured under `Area__Login__{provider}__*`, with the same keys as `Area__OAuth__*`. A provider
 with an empty `ClientId` stays off. To sign in with Google, the Google client must also list
 `http://localhost:8080/auth/oidc/callback` among its authorized redirect URIs.
+
+### Which web pages the callback may return to
+
+`Area__Web__LoginCallbackUrl` is the page the browser is sent to. `Area__Web__LoginCallbackUrls` (`LOGIN_CALLBACK_URLS`
+in `.env`) lists more, comma-separated. Every entry is checked when the server starts, for as long as a login
+provider is on: it must be an absolute URL that is `https`, or `http` on `localhost` or `127.0.0.1`. Duplicates are
+collapsed. A bad entry stops the start, and the message names the provider, the setting and the value:
+
+```text
+Login provider 'google': web callback URL 'http://app.example.com/login/callback' (Area:Web:LoginCallbackUrls) must use https, or http on localhost or 127.0.0.1.
+```
+
+The single setting keeps working alone. When both are set, the single one is the target and the list adds to
+the allowed set; with the list alone, its first entry is the target. The target is the only address the
+callback redirects to.
+
+A machine reached over plain `http` by its network address (`http://192.168.1.20:8081`) is refused: serve the web
+client over https, or reach it as `localhost`.
+
+## Rate limit on sign-in
+
+`POST /auth/login`, `POST /auth/register`, `POST /auth/oidc/token`, `GET /auth/oidc/{provider}/start` and
+`GET /auth/oidc/callback` are limited to a number of requests per fixed window, **per client address and per
+endpoint**. Nothing else is limited (`/areas`, `/about.json`, `/health`, `/auth/oidc/providers`, `/me`). A request
+over the limit gets `429` with a `Retry-After` header (seconds) and the usual problem body, with `"code": "rate_limited"`:
+
+```json
+{ "status": 429, "detail": "Too many attempts. Try again in 42 seconds.", "code": "rate_limited" }
+```
+
+| Setting (`.env`) | Key | Default |
+| --- | --- | --- |
+| `AUTH_RATE_LIMIT_PERMITS` | `RateLimiting:Auth:PermitLimit` | `10` |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | `RateLimiting:Auth:WindowSeconds` | `60` |
+| `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` | `RateLimiting:TrustForwardedFor` | `false` |
+
+A value that is not a whole number of at least 1 stops the start and names the key.
+
+**Behind a reverse proxy**, every request arrives from the proxy's address, so by default all users share one
+limit. Set `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR=true` and the server counts the **last** `X-Forwarded-For` entry,
+the one a single proxy in front of it appends. Do this only if the API cannot be reached except through that
+proxy: otherwise a client writes the header itself and picks its own address. Without a proxy, leave it `false`.
+An IPv6 client counts as its `/64`.
 
 ## Test and format
 

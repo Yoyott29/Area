@@ -65,6 +65,19 @@ services:
       # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
       # the browser back to this page of the web client.
       Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback
+      # More web pages the server accepts as a sign-in return address, comma-separated (empty: only the one
+      # above). Each must be https, or http on localhost / 127.0.0.1, or the server refuses to start. The
+      # browser is always sent to the one above: no request chooses.
+      Area__Web__LoginCallbackUrls: ${LOGIN_CALLBACK_URLS:-}
+      # Rate limit of the sign-in endpoints (login, register, and the three OpenID Connect steps): requests
+      # per window, per client address and per endpoint. Empty: 10 per 60 seconds. A request over the limit
+      # gets a 429 with a Retry-After header.
+      RateLimiting__Auth__PermitLimit: ${AUTH_RATE_LIMIT_PERMITS:-}
+      RateLimiting__Auth__WindowSeconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-}
+      # Count a client by the last X-Forwarded-For entry instead of the connection. Leave false while the
+      # API is reached directly: a client can write that header itself. Behind a reverse proxy, which hides
+      # every client behind its own address, set it to true.
+      RateLimiting__TrustForwardedFor: ${AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR:-false}
       # "google": on once GOOGLE_OAUTH_CLIENT_ID is filled in .env. The Google client must also list
       # ${PUBLIC_API_URL}/auth/oidc/callback among its authorized redirect URIs.
       Area__Login__google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
