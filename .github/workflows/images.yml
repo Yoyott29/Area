@@ -1,0 +1,76 @@
+name: Images
+
+# Builds the two images a host runs (server and web) from the same contexts as docker-compose.yml,
+# on every push to main or dev and on every pushed v* tag. Tags are <branch or tag name>-<short SHA>
+# (immutable, what a host deploys) and <branch or tag name> (moves, for people). See deploy/images.sh.
+#
+# The image is always built, so a broken Dockerfile turns the branch red with or without a registry.
+# It is pushed only when the registry is configured:
+#   variable  IMAGE_PREFIX         "<registry>/<namespace>" the images are pushed under
+#   secret    REGISTRY_USERNAME    account that may push there
+#   secret    REGISTRY_PASSWORD    its token
+#   variable  PUBLIC_API_URL       optional, API address as a browser sees it, baked into the web image
+# Without them the job builds, says so in a notice, and stays green.
+#
+# A tag created by auto-version.yml with the workflow token does not start this workflow (GitHub does
+# not chain workflows from that token), so a release tag has images only if it is pushed by a person.
+# Every merge to main already has its main-<sha> images, which is what gets deployed.
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two pushes to the same ref queue instead of cancelling each other: each one is a tag somebody may
+# want to roll back to.
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX }}
+      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+      REF_NAME: ${{ github.ref_name }}
+      COMMIT_SHA: ${{ github.sha }}
+      # 'true' only when the prefix and both secrets exist; secrets cannot be tested in an "if:"
+      PUSH: ${{ vars.IMAGE_PREFIX != '' && secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Say when the images are not pushed
+        if: env.PUSH != 'true'
+        run: |
+          echo "::notice::registry not configured (variable IMAGE_PREFIX, secrets REGISTRY_USERNAME and REGISTRY_PASSWORD): the images are built but not pushed"
+
+      # The secret goes through the environment, never through the command line
+      - name: Log in to the registry
+        if: env.PUSH == 'true'
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "${IMAGE_PREFIX%%/*}" --username "$REGISTRY_USERNAME" --password-stdin
+
+      - name: Build the images
+        if: env.PUSH != 'true'
+        run: bash deploy/images.sh
+
+      - name: Build and push the images
+        if: env.PUSH == 'true'
+        run: bash deploy/images.sh --push
+
+      - name: List the tags
+        run: |
+          {
+            echo "### Images for ${COMMIT_SHA:0:7}"
+            echo
+            if [ "$PUSH" = true ]; then echo "Pushed:"; else echo "Built, **not pushed** (no registry configured):"; fi
+            echo
+            bash deploy/images.sh --print-tags | while read -r image; do printf -- "- \`%s\`\n" "$image"; done
+          } >> "$GITHUB_STEP_SUMMARY"
