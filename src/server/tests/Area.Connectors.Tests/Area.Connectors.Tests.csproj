@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\src\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
     <ProjectReference Include="..\..\src\Area.Connectors.Notion\Area.Connectors.Notion.csproj" />
     <ProjectReference Include="..\..\src\Area.Connectors.Slack\Area.Connectors.Slack.csproj" />
+    <ProjectReference Include="..\..\src\Area.Connectors.GitLab\Area.Connectors.GitLab.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

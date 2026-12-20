@@ -79,6 +79,19 @@ services:
       Area__OAuth__slack__AuthorizationEndpoint: https://slack.com/oauth/v2/authorize
       Area__OAuth__slack__TokenEndpoint: https://slack.com/api/oauth.v2.access
       Area__OAuth__slack__Scopes: channels:read channels:history chat:write
+      # GitLab instance the gitlab.* nodes call (the API under /api/v4) and the OAuth provider authorises
+      # against: one setting for both, so a token is never sent to another host. No trailing slash.
+      GITLAB_BASE_URL: ${GITLAB_BASE_URL:-https://gitlab.com}
+      # OAuth2 provider "gitlab" (per-user GitLab connection). Empty = off: the gitlab.* nodes fail with not_connected.
+      # No built-in defaults for this provider, so its endpoints and scopes are set here. Reading issues needs
+      # read_api, posting a note needs api (which also covers read_api), identity needs read_user.
+      Area__OAuth__gitlab__ClientId: ${GITLAB_OAUTH_CLIENT_ID:-}
+      Area__OAuth__gitlab__ClientSecret: ${GITLAB_OAUTH_CLIENT_SECRET:-}
+      Area__OAuth__gitlab__RedirectUri: ${GITLAB_OAUTH_REDIRECT_URI:-}
+      Area__OAuth__gitlab__AuthorizationEndpoint: ${GITLAB_BASE_URL:-https://gitlab.com}/oauth/authorize
+      Area__OAuth__gitlab__TokenEndpoint: ${GITLAB_BASE_URL:-https://gitlab.com}/oauth/token
+      Area__OAuth__gitlab__UserInfoEndpoint: ${GITLAB_BASE_URL:-https://gitlab.com}/api/v4/user
+      Area__OAuth__gitlab__Scopes: ${GITLAB_OAUTH_SCOPES:-api read_user}
       # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
       # the browser back to this page of the web client.
       Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback
