@@ -4,7 +4,7 @@
 
 <article class="doc-content">
 <h1 id="sprints">Sprints</h1>
-<p>We work in <strong>one-week sprints</strong>, Monday to Friday, with a <strong>meeting on Friday</strong>.</p>
+<p>We work in <strong>one-week sprints</strong>, Monday to Friday, with a <strong>meeting on Friday</strong>. Sprint 3 is the exception: it covers the whole winter break, with online meetings on fixed dates.</p>
 <p>One page per sprint: Sprint 1, Sprint 2… Everyone ticks their tasks (<code>- [x]</code>) as they go and pushes the update with their PR.</p>
 <table>
 <thead>
@@ -27,8 +27,13 @@
 </tr>
 <tr>
 <td><a href="/developer/sprint-03">Sprint 3</a></td>
+<td>17/12 → 03/01</td>
+<td>Final product during the winter break: 10 services, web builds and monitors workflows, mobile monitors them, every requirement observable live</td>
+</tr>
+<tr>
+<td><a href="/developer/sprint-03-review">Sprint 3 review</a></td>
 <td>14/12 → 18/12</td>
-<td>After the Defense 2: OAuth2 and Google sign-in on the clients, nodes that use the user's connection, planning artifacts that match what happened</td>
+<td>What the week after Defense 2 actually delivered, and what slipped</td>
 </tr>
 </tbody>
 </table>
