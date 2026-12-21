@@ -66,8 +66,17 @@ public class WorkflowValidator(INodeRegistry registry)
         if (definition.TryGetProperty("condition", out var condition))
         {
             CheckCondition(condition, ids, scope, errors);
-            CheckReactionList(definition, "then", ids, scope.Branch(), errors);
-            CheckReactionList(definition, "else", ids, scope.Branch(), errors);
+            var thenCount = CheckReactionList(definition, "then", ids, scope.Branch(), errors);
+            var elseCount = CheckReactionList(definition, "else", ids, scope.Branch(), errors);
+
+            // One branch may be empty (the run then simply ends), but a workflow that can never react is
+            // not an AREA.
+            if (stepCount + thenCount + elseCount == 0)
+            {
+                errors.Add(new ValidationError("definition.then", ValidationCodes.EmptyValue,
+                    "Le workflow doit contenir au moins une réaction : ajoutez-en une dans steps, then ou else.",
+                    ValidationParams.Of((ValidationParams.Field, "then"))));
+            }
         }
         else if (stepCount == 0)
         {

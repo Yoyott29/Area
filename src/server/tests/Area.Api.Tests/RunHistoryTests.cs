@@ -46,7 +46,7 @@ public sealed class RunHistoryTests(ApiDatabaseFixture api) : IClassFixture<ApiD
           "condition": { "id": "has_time", "type": "core.condition",
                          "params": { "left": "{{ trigger.fired_at }}", "operator": "is_not_empty" } },
           "then": [],
-          "else": []
+          "else": [ { "id": "never", "type": "ntfy.send_notification", "params": { "topic": "area-tests", "message": "never sent" } } ]
         }
         """).RootElement;
 
