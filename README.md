@@ -129,6 +129,8 @@ cp .env.example .env
 
 The values shipped in `.env.example` work as they are on your own machine; its comments explain each variable. Before a demo, fill in `GITHUB_TOKEN` with a token created at <https://github.com/settings/personal-access-tokens/new> (public repositories, read-only, no permission): without it GitHub allows only 60 requests per hour for the whole stack.
 
+A new account must confirm its e-mail before it can log in with a password. The confirmation mail goes to **Mailpit**, a local mail server started with the stack: open <http://localhost:8025> to read it and click the link. To send real mail instead, set the `SMTP_*` variables (for Gmail: `smtp.gmail.com`, port `587`, `SMTP_ENABLE_SSL=true`, your address and an [app password](https://myaccount.google.com/apppasswords)). Accounts that existed before confirmation was added count as confirmed.
+
 Optional: to let each user connect their own GitHub account (the *Connect* button of GitHub on the Services page), register a GitHub OAuth App at <https://github.com/settings/applications/new>. *Homepage URL* is the web client (`http://localhost:8081`); *Authorization callback URL* is the API followed by `/connections/callback` (`http://localhost:8080/connections/callback`). Copy its *Client ID* and a newly generated *Client secret* into `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET`, and the callback URL into `GITHUB_OAUTH_REDIRECT_URI`, then restart the stack. GitHub shows its consent screen when the user clicks *Connect* and asks for the `public_repo` scope. A user who connected GitHub runs its trigger and reaction on their own account; everyone else, and every user while the three variables are empty, keeps using `GITHUB_TOKEN`. The Services page says which of the two each user's automations use.
 
 `.env` is ignored by Git: never commit it.
@@ -136,7 +138,7 @@ Optional: to let each user connect their own GitHub account (the *Connect* butto
 ### 4. Start the stack
 
 ```bash
-docker compose up --build                     # database + API (8080) + web client (8081)
+docker compose up --build                     # database + API (8080) + web client (8081) + Mailpit (8025)
 docker compose --profile mobile up --build    # the same, plus the Android app (8082)
 ```
 
@@ -155,6 +157,7 @@ curl localhost:8080/about.json   # the services, actions and reactions
 | <http://localhost:8080/openapi.json> | OpenAPI description of the API |
 | <http://localhost:8080/about.json> | Catalogue of services, actions and reactions |
 | <http://localhost:8080/health> | State of the server and its dependencies (`503` when one is down) |
+| <http://localhost:8025> | Mailpit: the mails the server sent (account confirmation links) |
 | <http://localhost:8082/client.apk> | Android app (with `--profile mobile`) |
 
 For the guided browser walkthrough, see [src/web-client/DEMO.md](src/web-client/DEMO.md).
