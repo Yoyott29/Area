@@ -247,38 +247,69 @@ public sealed class RunQueueDatabaseTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_run_whose_reaction_failed_is_marked_failed_with_the_error_code_of_the_earliest_failed_step()
+    public async Task A_run_whose_reaction_waits_for_a_retry_resumes_with_the_recorded_event_and_skips_what_succeeded()
     {
         await using var db = await MigratedDbAsync();
         var area = await AddAreaAsync(db);
         var run = await AddRunAsync(db, area, "queued", Now);
 
-        await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
-        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None);
+        await using (var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None))
+        {
+            Assert.Null(claimed!.Run.Resume);
+            await claimed.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None, reactionsFollow: true);
 
-        // Recorded out of order on purpose: started_at decides, not the order of the inserts.
-        await claimed.RecordReactionAsync(Reaction("mail", Now.AddSeconds(3), "timeout"), Now.AddSeconds(4), CancellationToken.None);
-        await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), "no_access"), Now.AddSeconds(2), CancellationToken.None);
-        await claimed.RecordReactionAsync(Reaction("archive", Now.AddSeconds(2), null), Now.AddSeconds(3), CancellationToken.None);
-        await claimed.FinishRunAsync(Now.AddSeconds(5), CancellationToken.None);
+            // While its reactions run, the run is held by a lease, not shown as finished.
+            await db.Entry(run).ReloadAsync();
+            Assert.Equal(("running", Now + RunQueue.RunningLease, (DateTimeOffset?)null), (run.Status, run.NextAttemptAt, run.FinishedAt));
+
+            await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), null), Now.AddSeconds(2), CancellationToken.None);
+            await claimed.RecordReactionAsync(Reaction("mail", Now.AddSeconds(2), "timeout"), Now.AddSeconds(3), CancellationToken.None);
+            await claimed.FinishRunAsync(new RunOutcome("waiting_retry", "timeout", Now.AddSeconds(30)), Now.AddSeconds(3), CancellationToken.None);
+        }
 
         await db.Entry(run).ReloadAsync();
-        Assert.Equal("failed", run.Status);
-        Assert.Equal("no_access", run.ErrorCode);
-        Assert.Equal(Now, run.FinishedAt);
+        Assert.Equal(("waiting_retry", "timeout", Now.AddSeconds(30)), (run.Status, run.ErrorCode, run.NextAttemptAt));
+        Assert.Null(run.FinishedAt);
+
+        await using var retry = await Queue().TakeNextAsync(Now.AddSeconds(30), CancellationToken.None);
+        var resume = retry!.Run.Resume!;
+        Assert.Equal("hello", resume.TriggerOutput.GetProperty("text").GetString());
+        Assert.Equal(["alert"], resume.Succeeded.Keys);
+        Assert.Equal(1, resume.Attempts["mail"]);
+
+        await retry.ResumeAsync(Now.AddSeconds(30), CancellationToken.None);
+        await db.Entry(run).ReloadAsync();
+        Assert.Equal("running", run.Status);
     }
 
     [Fact]
-    public async Task A_run_whose_reactions_all_succeeded_stays_succeeded()
+    public async Task A_run_closed_with_an_outcome_takes_its_status_and_error_code()
     {
         await using var db = await MigratedDbAsync();
         var area = await AddAreaAsync(db);
         var run = await AddRunAsync(db, area, "queued", Now);
 
         await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
-        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None);
+        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None, reactionsFollow: true);
+        await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), "no_access"), Now.AddSeconds(2), CancellationToken.None);
+        await claimed.FinishRunAsync(new RunOutcome("failed", "no_access", null), Now.AddSeconds(3), CancellationToken.None);
+
+        await db.Entry(run).ReloadAsync();
+        Assert.Equal(("failed", "no_access", Now.AddSeconds(3)), (run.Status, run.ErrorCode, run.FinishedAt));
+        Assert.Null(run.NextAttemptAt);
+    }
+
+    [Fact]
+    public async Task A_run_whose_reactions_all_succeeded_ends_succeeded()
+    {
+        await using var db = await MigratedDbAsync();
+        var area = await AddAreaAsync(db);
+        var run = await AddRunAsync(db, area, "queued", Now);
+
+        await using var claimed = await Queue().TakeNextAsync(Now, CancellationToken.None);
+        await claimed!.SucceedAsync(Step(1), [Event("tick-1")], null, Now, CancellationToken.None, reactionsFollow: true);
         await claimed.RecordReactionAsync(Reaction("alert", Now.AddSeconds(1), null), Now.AddSeconds(2), CancellationToken.None);
-        await claimed.FinishRunAsync(Now.AddSeconds(3), CancellationToken.None);
+        await claimed.FinishRunAsync(RunOutcome.Succeeded, Now.AddSeconds(3), CancellationToken.None);
 
         await db.Entry(run).ReloadAsync();
         Assert.Equal("succeeded", run.Status);

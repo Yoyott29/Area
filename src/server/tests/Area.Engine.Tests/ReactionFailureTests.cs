@@ -11,19 +11,16 @@ namespace Area.Engine.Tests;
 public sealed class ReactionFailureTests : ReactionHarness
 {
     [Fact]
-    public async Task A_failed_reaction_is_recorded_and_a_later_reference_to_it_is_an_invalid_reference()
+    public async Task A_failed_reaction_stops_the_walk_so_no_later_node_runs()
     {
         Queue.Queue(AreaId, Load(Final, d => d["then"]![0]!["type"] = "drive.broken"));
 
         await PassAsync();
 
-        var steps = Queue.Reactions.ToDictionary(s => s.NodeId);
-        Assert.Equal(("no_access", 1), (steps["archive"].Failure!.Code, steps["archive"].Attempts));
-        Assert.Equal("invalid_reference", steps["alert_discord"].Failure!.Code);
-        Assert.Null(steps["alert_discord"].Input);
-        Assert.Equal("invalid_reference", steps["mail_lead"].Failure!.Code);
-        Assert.Null(steps["triage_slot"].Failure);
+        var step = Assert.Single(Queue.Reactions, s => s.NodeId != "is_bug");
+        Assert.Equal(("archive", "no_access", 1), (step.NodeId, step.Failure!.Code, step.Attempts));
         Assert.Empty(Discord.Calls);
+        Assert.Empty(Gmail.Calls);
     }
 
     [Fact]

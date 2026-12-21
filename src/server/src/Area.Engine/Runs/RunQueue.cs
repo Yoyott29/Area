@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Area.Engine.Scheduling;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,13 @@ namespace Area.Engine.Runs;
 
 public sealed class RunQueue(AreaDb db) : IRunQueue
 {
+    /// <summary>
+    /// How long a run may stay 'running' while its reactions execute. A worker that dies mid-run leaves
+    /// it there; once the lease is over the queue hands it out again and the run resumes after the
+    /// steps it had already recorded.
+    /// </summary>
+    public static readonly TimeSpan RunningLease = TimeSpan.FromMinutes(10);
+
     public async Task<IClaimedRun?> TakeNextAsync(DateTimeOffset now, CancellationToken ct)
     {
         var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -20,7 +28,7 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             var due = await db.Runs
                 .FromSql($"""
                     SELECT * FROM runs
-                    WHERE status IN ('queued', 'waiting_retry') AND next_attempt_at <= {now}
+                    WHERE status IN ('queued', 'waiting_retry', 'running') AND next_attempt_at <= {now}
                     ORDER BY next_attempt_at
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED
@@ -34,9 +42,11 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
 
             var run = due[0];
             var area = await db.Areas.SingleAsync(a => a.Id == run.AreaId, ct);
-            var attempts = await db.RunSteps.Where(s => s.RunId == run.Id).MaxAsync(s => (int?)s.Attempts, ct) ?? 0;
+            var steps = await db.RunSteps.AsNoTracking().Where(s => s.RunId == run.Id).ToListAsync(ct);
+            var attempts = steps.Count == 0 ? 0 : steps.Max(s => s.Attempts);
 
-            var queued = new QueuedRun(run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts);
+            var queued = new QueuedRun(
+                run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts, Resume(run, steps));
             return new ClaimedRun(db, transaction, run, area, queued);
         }
         catch
@@ -44,6 +54,24 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             await transaction.DisposeAsync();
             throw;
         }
+    }
+
+    // A run whose trigger step succeeded has acted on an event already (seen_events holds it): it goes
+    // on with its reactions, skipping the steps that succeeded, instead of polling again.
+    private static ResumeState? Resume(Run run, List<RunStep> steps)
+    {
+        var triggerId = TriggerNode.From(run.DefinitionSnapshot)?.Id;
+        if (triggerId is null || !steps.Any(s => s.NodeId == triggerId && s.Status == "succeeded"))
+        {
+            return null;
+        }
+
+        var after = steps.Where(s => s.NodeId != triggerId).ToList();
+        return new ResumeState(
+            run.TriggerOutput,
+            after.Where(s => s.Status == "succeeded")
+                .ToDictionary(s => s.NodeId, s => s.Output ?? PollRun.NoOutput),
+            after.Where(s => s.Status != "succeeded").ToDictionary(s => s.NodeId, s => s.Attempts));
     }
 
     // trigger_state defaults to '{}', which stands for "never polled": the trigger then gets no cursor.
@@ -60,7 +88,8 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             IReadOnlyList<PolledEvent> events,
             JsonElement? nextCursor,
             DateTimeOffset now,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool reactionsFollow = false)
         {
             // The first insert that lands decides which event this run acts on, and stops the walk: the
             // events after it are not inserted, so they are not seen and the trigger reports them again.
@@ -110,15 +139,40 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             else
             {
                 await WriteStepAsync(step, "succeeded", StepOutput(events, unseen, acted), failure: null, now, ct);
-                run.Status = "succeeded";
-                run.NextAttemptAt = null;
                 run.ErrorCode = null;
-                run.FinishedAt = now;
+                if (acted is not null)
+                {
+                    // Kept on the run: a retry of its reactions reads the event from here, not from a new poll.
+                    run.TriggerOutput = events.First(e => e.Key == acted).Output;
+                }
+
+                if (acted is not null && reactionsFollow)
+                {
+                    run.Status = "running";
+                    run.NextAttemptAt = now + RunningLease;
+                    run.FinishedAt = null;
+                }
+                else
+                {
+                    run.Status = "succeeded";
+                    run.NextAttemptAt = null;
+                    run.FinishedAt = now;
+                }
             }
 
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return acted is null ? [] : [acted];
+        }
+
+        public async Task ResumeAsync(DateTimeOffset now, CancellationToken ct)
+        {
+            run.Status = "running";
+            run.NextAttemptAt = now + RunningLease;
+            run.ErrorCode = null;
+            run.FinishedAt = null;
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
         }
 
         public async Task FailAsync(PollStep? step, RetryDecision decision, string message, DateTimeOffset now, CancellationToken ct)
@@ -180,28 +234,24 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             row.ErrorMessage = step.Failure?.Message;
             row.FinishedAt = now;
 
+            // The branch the condition picked, so the history can show it without reading the steps.
+            if (step.NodeType == Condition.NodeType
+                && step.Output is { ValueKind: JsonValueKind.Object } output
+                && output.TryGetProperty("branch", out var branch))
+            {
+                run.Branch = branch.GetString();
+            }
+
             // The run's transaction is committed by now: this save is a transaction of its own.
             await db.SaveChangesAsync(ct);
         }
 
-        public async Task FinishRunAsync(DateTimeOffset now, CancellationToken ct)
+        public async Task FinishRunAsync(RunOutcome outcome, DateTimeOffset now, CancellationToken ct)
         {
-            // Read from the table, not from what this instance recorded: the steps are the truth the
-            // history shows. The anonymous row tells "no failed step" from "failed without a code".
-            var failed = await db.RunSteps
-                .AsNoTracking()
-                .Where(s => s.RunId == run.Id && s.Status == "failed")
-                .OrderBy(s => s.StartedAt)
-                .ThenBy(s => s.Id)
-                .Select(s => new { s.ErrorCode })
-                .FirstOrDefaultAsync(ct);
-            if (failed is null)
-            {
-                return;
-            }
-
-            run.Status = "failed";
-            run.ErrorCode = failed.ErrorCode;
+            run.Status = outcome.Status;
+            run.ErrorCode = outcome.ErrorCode;
+            run.NextAttemptAt = outcome.RetryAt;
+            run.FinishedAt = outcome.Status == "waiting_retry" ? null : now;
 
             // The run's transaction is committed by now: this save is a transaction of its own.
             await db.SaveChangesAsync(ct);
