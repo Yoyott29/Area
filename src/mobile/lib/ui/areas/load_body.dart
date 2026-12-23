@@ -44,7 +44,14 @@ class LoadBody<T> extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: viewModel.load, child: Text(l10n.retry)),
+            OutlinedButton(
+              onPressed: viewModel.load,
+              child: Semantics(
+                label: l10n.retryAction,
+                excludeSemantics: true,
+                child: Text(l10n.retry),
+              ),
+            ),
           ],
           if (items != null) ...children(items),
         ],

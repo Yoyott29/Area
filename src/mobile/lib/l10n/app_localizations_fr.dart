@@ -197,6 +197,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noNewEvent => 'Aucun nouvel événement';
 
   @override
+  String get checkNowAction =>
+      'Lancer cette automatisation maintenant et chercher de nouveaux événements';
+
+  @override
+  String get retryAction => 'Réessayer de charger la liste';
+
+  @override
+  String runEntryLabel(String status, String when, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count étapes',
+      one: '1 étape',
+      zero: 'aucune étape',
+    );
+    return 'Exécution $status, $when, $_temp0';
+  }
+
+  @override
   String lastRun(String status) {
     return 'Dernière exécution : $status';
   }
