@@ -6,10 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Area.Api.Endpoints;
 
-// Answer of GET /auth/oidc/providers: the identity providers the login page offers.
+/// <summary>The ids of the identity providers the login page offers. Empty when none is configured.</summary>
 public sealed record LoginProvidersResponse(IReadOnlyList<string> Providers);
 
-// Body of POST /auth/oidc/token: the one-time code and the state the web client started from.
+/// <summary>Body of POST /auth/oidc/token: the one-time code and the state the web client started from.</summary>
 public sealed record LoginTokenRequest(string Code, string State);
 
 /// <summary>
@@ -25,11 +25,20 @@ public static class OidcEndpoints
 
         oidc.MapGet("/providers", Providers)
             .WithName("ListLoginProviders")
-            .WithSummary("The identity providers a user can sign in with.");
+            .WithSummary("The identity providers a user can sign in with.")
+            .WithDescription(
+                "Returns the ids of the identity providers configured on this server, sorted, for the buttons of the login page. "
+                + "Nothing to send; the list is empty when only email and password can be used.")
+            .WithoutBearer()
+            .DocumentMethodNotAllowed();
 
         oidc.MapGet("/{providerId}/start", Start)
             .WithName("StartLogin")
             .WithSummary("Begin signing in with an identity provider; returns the provider URL to open.")
+            .WithDescription(
+                "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. "
+                + "The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back.")
+            .WithoutBearer()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // Opened by the provider's redirect. It always answers with a redirect to the web client: a one-time
@@ -37,12 +46,21 @@ public static class OidcEndpoints
         oidc.MapGet("/callback", Callback)
             .WithName("CompleteLogin")
             .WithSummary("Where the provider sends the user back; redirects to the web client with a one-time code.")
+            .WithDescription(
+                "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. "
+                + "It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. "
+                + "It answers 400 only when no identity provider is configured on this server.")
+            .WithoutBearer()
             .Produces(StatusCodes.Status302Found)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         oidc.MapPost("/token", Token)
             .WithName("LoginToken")
             .WithSummary("Trade the one-time code of a finished sign-in for an access token.")
+            .WithDescription(
+                "Ends a sign-in: send the one-time code and the state of that sign-in, and get an access token like the one of POST /auth/login. "
+                + "A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401.")
+            .WithoutBearer()
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;

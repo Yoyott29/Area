@@ -35,6 +35,36 @@ public static class OpenApiExamples
         }
         """;
 
+    // Placeholders in the shape the server issues (32 random bytes in base64url): a real code comes from the
+    // callback of a finished sign-in, lives one minute and works once, so these two answer 401.
+    public const string LoginTokenBody = """
+        {
+          "code": "Zk3vQ1xW8sT5nB7yLr2JmA9cPd4HgE6uVf0iKoXtSbM",
+          "state": "p7RwN4hYcU2eD9qKz6GjXa1TmVb8LsF3oQi5WnEyHrA"
+        }
+        """;
+
+    public const string LoginProvidersAnswer = """{ "providers": [ "google" ] }""";
+
+    public const string ConnectionListAnswer = """
+        [
+          {
+            "serviceId": "github",
+            "connectable": true,
+            "status": "connected",
+            "externalAccount": "alice",
+            "credential": "user_grant"
+          },
+          {
+            "serviceId": "gmail",
+            "connectable": true,
+            "status": "not_connected",
+            "externalAccount": null,
+            "credential": "none"
+          }
+        ]
+        """;
+
     // The shared node of the two workflows below: the reaction that sends a push notification.
     private const string NotifyStep = """
         { "id": "notify", "type": "ntfy.send_notification",
@@ -265,6 +295,9 @@ public static class OpenApiExamples
             Request(document, "Login", ("Les mêmes identifiants que register", LoginBody));
             Response(document, "Login", "200", Json, ("Le jeton à envoyer en Authorization: Bearer", LoginAnswer));
 
+            Request(document, "LoginToken", ("Le code à usage unique et le state de la connexion", LoginTokenBody));
+            Response(document, "ListLoginProviders", "200", Json, ("La connexion avec Google est proposée", LoginProvidersAnswer));
+
             Request(document, "CreateArea",
                 ("Un déclencheur timer et une réaction ntfy", CreateAreaBody),
                 ("Avec une condition, then et else", CreateAreaWithConditionBody));
@@ -278,6 +311,8 @@ public static class OpenApiExamples
             Response(document, "ListAreaRuns", "200", Json, ("Un run en échec, un run réussi", RunListAnswer));
             Response(document, "ListAreaRuns", "400", ProblemJson, ("limit n'est pas un entier", Problem(ListRunsErrors)));
             Response(document, "ListAreaDeadLetters", "200", Json, ("Un poll en échec après ses quatre tentatives", DeadLetterListAnswer));
+
+            Response(document, "ListConnections", "200", Json, ("Un service connecté, un autre à connecter", ConnectionListAnswer));
             return Task.CompletedTask;
         });
         return options;
