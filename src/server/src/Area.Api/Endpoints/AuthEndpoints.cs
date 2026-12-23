@@ -32,11 +32,13 @@ public static class AuthEndpoints
 
         auth.MapPost("/register", Register)
             .WithName("Register")
-            .WithSummary("Create an account with an email and a password.");
+            .WithSummary("Create an account with an email and a password.")
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
         auth.MapPost("/login", Login)
             .WithName("Login")
             .WithSummary("Log in with an email and a password.")
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // The logged-in user (needs the token).
         app.MapGet("/me", Me)

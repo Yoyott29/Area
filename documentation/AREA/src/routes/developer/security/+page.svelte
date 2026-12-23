@@ -146,5 +146,8 @@ else's sign-in cannot log another browser in.
 <p>
 Proof: <code>src/server/tests/Area.Api.Tests/OidcLoginTests.cs</code> (account creation, linking, the
 refused takeover, single-use codes, the two callbacks kept apart) and <code>LoginProvidersTests.cs</code>.
+The limit on the five sign-in requests, the list of pages the callback may return to, and what was observed
+and not covered are in the evidence note,
+<a href="https://github.com/Yoyott29/Area/blob/dev/documentation/security/sign-in-evidence.md">sign-in-evidence.md</a>.
 </p>
 </article>

@@ -30,7 +30,8 @@ public static class OidcEndpoints
         oidc.MapGet("/{providerId}/start", Start)
             .WithName("StartLogin")
             .WithSummary("Begin signing in with an identity provider; returns the provider URL to open.")
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // Opened by the provider's redirect. It always answers with a redirect to the web client: a one-time
         // code on success, an error code otherwise, both in the fragment so no server logs them.
@@ -38,12 +39,14 @@ public static class OidcEndpoints
             .WithName("CompleteLogin")
             .WithSummary("Where the provider sends the user back; redirects to the web client with a one-time code.")
             .Produces(StatusCodes.Status302Found)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         oidc.MapPost("/token", Token)
             .WithName("LoginToken")
             .WithSummary("Trade the one-time code of a finished sign-in for an access token.")
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         return app;
     }
@@ -115,7 +118,8 @@ public static class OidcEndpoints
     private static string Fragment(string url, params (string Name, string Value)[] values) =>
         url + "#" + string.Join('&', values.Select(v => $"{Uri.EscapeDataString(v.Name)}={Uri.EscapeDataString(v.Value)}"));
 
-    private static ProblemHttpResult Problem(int status, string code, string detail) =>
+    // Also the shape of the 429 of the rate limiter (AuthRateLimiting), so every rejection reads the same.
+    internal static ProblemHttpResult Problem(int status, string code, string detail) =>
         TypedResults.Problem(
             detail: detail,
             statusCode: status,
