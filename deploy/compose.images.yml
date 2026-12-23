@@ -1,0 +1,22 @@
+# Override that makes docker-compose.yml run pre-built images instead of building them.
+# Used on a deployment host only; a developer keeps typing "docker compose up --build" and never
+# sees this file.
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.images.yml up -d --no-build server web
+#
+# The host needs docker-compose.yml, this file and an .env, but no source code: "build" is removed
+# from both services, so a host without src/ still parses the configuration.
+# "!reset" needs Docker Compose 2.24.4 or later.
+#
+# AREA_IMAGE_PREFIX  registry and namespace the images were pushed to, without a trailing slash
+# AREA_TAG           immutable tag of this release, <branch or tag name>-<short commit SHA>
+#
+# The db service is not mentioned here on purpose: it keeps the definition of docker-compose.yml.
+services:
+  server:
+    image: ${AREA_IMAGE_PREFIX:?set AREA_IMAGE_PREFIX}/area-server:${AREA_TAG:?set AREA_TAG}
+    build: !reset null
+
+  web:
+    image: ${AREA_IMAGE_PREFIX:?set AREA_IMAGE_PREFIX}/area-web:${AREA_TAG:?set AREA_TAG}
+    build: !reset null

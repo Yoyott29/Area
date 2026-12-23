@@ -1,0 +1,119 @@
+name: Deploy
+
+# Brings the host to the state that was merged on main, with no human typing:
+#   Images (main) succeeded -> pre-flight -> copy deploy/ to the host -> restart server and web
+# The database container is never recreated (deploy/deploy.sh, "up --no-recreate db").
+#
+# Rollback is this same workflow started by hand with an older tag:
+#   gh workflow run deploy.yml -f tag=main-1a2b3c4
+# or, on the host, "bash deploy/rollback.sh" (README, Rollback).
+#
+# Everything the host needs is configured outside the repository:
+#   variables IMAGE_PREFIX, DEPLOY_HEALTH_URL
+#   secrets   REGISTRY_USERNAME, REGISTRY_PASSWORD (to read the registry in the pre-flight),
+#             DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+#   variable  DEPLOY_DIR (optional, default "area")
+# Until all of them exist the workflow says what is missing and stays green: a repository that has
+# no host yet must not turn main red.
+on:
+  workflow_run:
+    workflows: [Images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag to deploy, e.g. main-1a2b3c4. An older tag is a rollback.'
+        required: true
+        type: string
+      first_deploy:
+        description: 'Nothing runs on the host yet: skip the health check of the running stack'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# One deployment at a time, and never cancelled halfway: a cancelled deployment leaves the host
+# between two releases.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only the release branch deploys: a manual run started from another branch is refused here
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      AREA_IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX }}
+      DEPLOY_HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+      CONFIGURED: >-
+        ${{ vars.IMAGE_PREFIX != '' && vars.DEPLOY_HEALTH_URL != ''
+        && secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != ''
+        && secrets.DEPLOY_HOST != '' && secrets.DEPLOY_USER != ''
+        && secrets.DEPLOY_SSH_KEY != '' && secrets.DEPLOY_KNOWN_HOSTS != '' }}
+    steps:
+      - name: Say when the deployment is not configured
+        if: env.CONFIGURED != 'true'
+        run: echo "::notice::deployment not configured, nothing was deployed. Needed - variables IMAGE_PREFIX and DEPLOY_HEALTH_URL; secrets REGISTRY_USERNAME, REGISTRY_PASSWORD, DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS"
+
+      # The commit that Images built, not the tip of main by the time this runs
+      - uses: actions/checkout@v4
+        if: env.CONFIGURED == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Work out the tag to deploy
+        id: tag
+        if: env.CONFIGURED == 'true'
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(bash deploy/images.sh --print-tag --ref "$RUN_BRANCH" --sha "$RUN_SHA")
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Deploying $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log in to the registry
+        if: env.CONFIGURED == 'true'
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "${AREA_IMAGE_PREFIX%%/*}" --username "$REGISTRY_USERNAME" --password-stdin
+
+      # Fails by check name, and before anything is sent to the host
+      - name: Pre-flight
+        if: env.CONFIGURED == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          CHECKS: ${{ inputs.first_deploy && 'compose,tags' || 'compose,tags,health' }}
+        run: bash deploy/preflight.sh --tag "$TAG" --health-url "$DEPLOY_HEALTH_URL" --checks "$CHECKS"
+
+      - name: Deploy to the host
+        if: env.CONFIGURED == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash deploy/ship.sh --tag "$TAG"
+
+      # deploy.sh already waited for the containers; this asks the address people use
+      - name: Check the public health endpoint
+        if: env.CONFIGURED == 'true'
+        run: bash deploy/preflight.sh --checks health --health-url "$DEPLOY_HEALTH_URL" --retries 12
