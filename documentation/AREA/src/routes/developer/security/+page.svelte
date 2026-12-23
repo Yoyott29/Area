@@ -6,7 +6,7 @@
 <h1 id="token-security">Token security and OAuth2</h1>
 <p>
 Two questions this page answers: what a dump of the database actually reveals, and how a service gets
-connected or a user signs in through a third party. Last reviewed: 2026-12-15.
+connected or a user signs in through a third party. Last reviewed: 2026-12-20.
 </p>
 <h2 id="1-provider-tokens-are-encrypted-at-rest">
 1. Provider tokens are encrypted at rest (SEC-CRYPTO)</h2>
@@ -96,16 +96,29 @@ An altered byte, a truncated blob, an unknown version or a blob written by anoth
 <code>ReadRefreshToken</code> wraps it in an <code>InvalidOperationException</code> that names the service
 and the user. A corrupted or empty token is never returned as if it were valid.
 </p>
+<p>
+The same holds when the key that wrote a blob is gone, for instance after <code>TOKEN_ENCRYPTION_KEY</code> was
+overwritten instead of kept next to a new version 2: those connections cannot be read and the user has to connect
+the service again. Nothing marks them as needing a reconnection today: a run that meets one fails as
+<code>unexpected_error</code>, is retried and then dead-lettered. The evidence note says what was shown and what
+was only read in the code.
+</p>
+<p>
+What is <em>not</em> detected: a whole blob copied from another row still opens. Only the version byte is
+authenticated, not the user, the service or the row, so the protection covers the content of a stored token
+against modification, not its origin. <code>A_blob_copied_from_another_row_opens_because_the_row_is_not_authenticated</code>
+states that behaviour, and the note lists it under its limits.
+</p>
 <h2 id="6-proof">6. Proof</h2>
 <p>
 <code>src/server/tests/Area.Api.Tests/TokenProtectorTests.cs</code> (unit) and
 <code>TokenEncryptionDatabaseTests.cs</code> (integration, against real PostgreSQL 19) cover: the round
 trip, two encryptions of one token producing different blobs, every single flipped byte refused, truncated
-and foreign-key blobs refused, errors naming service and user, version 1 rows read after a rotation and
+and blobs written by another key refused, errors naming service and user, version 1 rows read after a rotation and
 rewritten as version 2, keys configured by version, a missing or malformed key stopping startup, and a raw
-<code>bytea</code> read with plain SQL containing neither token. On a running stack a real row measured 72
-bytes: one version byte, the 12-byte nonce, the ciphertext, the 16-byte tag.
-<code>TokenLogTests.cs</code> runs a reaction on a real database and checks that no token value is logged.
+<code>bytea</code> read with plain SQL containing neither token. By the layout, a stored value is the token's
+length plus 29 bytes: one version byte, the 12-byte nonce, the ciphertext, the 16-byte tag; no test asserts the
+length and no stored row was measured for this page. <code>TokenLogTests.cs</code> runs a reaction on a real database and checks that no token value is logged.
 What was observed and what is not covered is in the evidence note,
 <a href="https://github.com/Yoyott29/Area/blob/dev/documentation/security/token-encryption-evidence.md">token-encryption-evidence.md</a>.
 </p>
