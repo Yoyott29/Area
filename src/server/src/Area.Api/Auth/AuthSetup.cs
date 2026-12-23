@@ -19,6 +19,10 @@ public static class AuthSetup
         services.AddSingleton(new TokenService(options, key));
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<LoginHandoffs>();
+        services.Configure<AccountMailOptions>(configuration.GetSection(AccountMailOptions.Section));
+        services.AddSingleton<IAccountMailer, SmtpAccountMailer>();
+        // A factory: hosts without a database (the OpenAPI tests) have no AreaDb to validate it against.
+        services.AddScoped(provider => ActivatorUtilities.CreateInstance<EmailConfirmations>(provider));
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(jwt =>

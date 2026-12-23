@@ -30,7 +30,9 @@ public sealed class ApiDatabaseFixture : IAsyncLifetime
         await _postgres.StartAsync();
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString())
-                .UseSetting(TokenProtector.KeyConfigKey, TestKey));
+                .UseSetting(TokenProtector.KeyConfigKey, TestKey)
+                // Most tests register and log in at once; EmailConfirmationTests turn it back on.
+                .UseSetting(AuthEndpoints.RequireConfirmationKey, "false"));
     }
 
     public async Task DisposeAsync()

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "trigger": {
+    "id": "trigger",
+    "type": "github.new_issue",
+    "label": "When an issue is opened in the team's repository",
+    "params": { "owner": "area-team", "repo": "area" }
+  },
+  "steps": [],
+  "condition": {
+    "id": "is_bug",
+    "type": "core.condition",
+    "label": "Only if the issue has the label 'bug'",
+    "params": { "left": "{{ trigger.labels }}", "operator": "contains", "right": "bug" }
+  },
+  "then": [
+    {
+      "id": "alert_discord",
+      "type": "discord.send_embed_message",
+      "label": "Alert the team channel with a red card",
+      "params": {
+        "title": "[BUG] #{{ trigger.number }} {{ trigger.title }}",
+        "description": "Opened by {{ trigger.author }}",
+        "url": "{{ trigger.url }}",
+        "color": 15158332
+      }
+    },
+    {
+      "id": "ack_issue",
+      "type": "github.comment_issue",
+      "label": "Tell the reporter the bug is being looked at",
+      "params": {
+        "owner": "area-team",
+        "repo": "area",
+        "issue_number": "{{ trigger.number }}",
+        "body": "Thanks @{{ trigger.author }}, the team has been alerted and will triage this bug today."
+      }
+    },
+    {
+      "id": "mail_lead",
+      "type": "gmail.send_email",
+      "label": "Mail the tech lead",
+      "params": {
+        "to": "lead@example.com",
+        "subject": "[BUG] {{ trigger.title }}",
+        "body": "A bug was reported by {{ trigger.author }}: {{ trigger.url }}"
+      }
+    },
+    {
+      "id": "page_on_call",
+      "type": "ntfy.send_priority_notification",
+      "label": "Ring the phone of whoever is on call",
+      "params": {
+        "topic": "area-team-on-call",
+        "title": "New bug #{{ trigger.number }}",
+        "message": "{{ trigger.title }}",
+        "priority": 4,
+        "click": "{{ trigger.url }}"
+      }
+    }
+  ],
+  "else": [
+    {
+      "id": "info_discord",
+      "type": "discord.send_webhook_message",
+      "label": "Post the new issue on Discord",
+      "params": { "content": "New issue #{{ trigger.number }}: {{ trigger.title }} {{ trigger.url }}" }
+    }
+  ]
+}

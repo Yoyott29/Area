@@ -33,6 +33,19 @@ services:
       retries: 10
       start_period: 30s
 
+  # Local mail server: catches every mail the server sends (account confirmation) and shows it on
+  # http://localhost:8025. Nothing leaves the machine. Unused once SMTP_HOST points elsewhere.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   server:
     build:
       context: ./src/server
@@ -72,10 +85,24 @@ services:
       Area__Login__google__RedirectUri: ${PUBLIC_API_URL:-http://localhost:8080}/auth/oidc/callback
       # Gmail OAuth access token for the gmail.* nodes. Empty: those nodes fail with no_credentials.
       GMAIL_ACCESS_TOKEN: ${GMAIL_ACCESS_TOKEN:-}
+      # Account confirmation mail. By default it goes to the local Mailpit below (read it on
+      # http://localhost:8025); set the SMTP_* variables to send real mail (Gmail, ...).
+      Area__Mail__Host: ${SMTP_HOST:-mailpit}
+      Area__Mail__Port: ${SMTP_PORT:-1025}
+      Area__Mail__EnableSsl: ${SMTP_ENABLE_SSL:-false}
+      Area__Mail__Username: ${SMTP_USERNAME:-}
+      Area__Mail__Password: ${SMTP_PASSWORD:-}
+      Area__Mail__From: ${SMTP_FROM:-no-reply@area.local}
+      # The confirmation link opens the API, which confirms the account and then sends the browser to
+      # ${PUBLIC_WEB_URL}/login?confirmed=true (or false for a used or expired link).
+      Area__Api__PublicUrl: ${PUBLIC_API_URL:-http://localhost:8080}
+      Area__Web__BaseUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}
     ports:
       - "8080:8080"
     depends_on:
       db:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     healthcheck:
       # GET on purpose: /health answers 405 to HEAD, and wget fails on any 4xx or 5xx,

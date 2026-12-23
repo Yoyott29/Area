@@ -23,8 +23,23 @@ public sealed record LoginRequest(string Email, string Password);
 // Login response: the token for protected routes.
 public sealed record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
+// Body of POST /auth/confirm/resend.
+public sealed record ResendConfirmationRequest(string Email);
+
 public static class AuthEndpoints
 {
+    // Code of the 403 a password login gets while the account's e-mail is not confirmed.
+    public const string EmailNotConfirmed = "email_not_confirmed";
+
+    // Off only in tests that are not about confirmation; on everywhere else.
+    public const string RequireConfirmationKey = "Area:Auth:RequireEmailConfirmation";
+
+    // Where the confirmation link sends the browser once it has been opened.
+    public const string WebBaseUrlKey = "Area:Web:BaseUrl";
+
+    // The public address of the API, which the confirmation link points to. The request's own when empty.
+    public const string ApiPublicUrlKey = "Area:Api:PublicUrl";
+
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         // Auth routes, all under /auth.
@@ -35,8 +50,20 @@ public static class AuthEndpoints
             .WithSummary("Create an account with an email and a password.");
         auth.MapPost("/login", Login)
             .WithName("Login")
-            .WithSummary("Log in with an email and a password.")
-            .Produces(StatusCodes.Status401Unauthorized);
+            .WithSummary("Log in with an email and a password. 403 with code email_not_confirmed until the e-mail is confirmed.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Opened from the mail, in a browser: no bearer token, the one-shot token is the proof.
+        auth.MapGet("/confirm", Confirm)
+            .WithName("ConfirmEmail")
+            .WithSummary("The link of the confirmation mail: confirms the account, then sends the browser to the web client's login page with confirmed=true or confirmed=false.")
+            .Produces(StatusCodes.Status302Found)
+            .Produces<string>(StatusCodes.Status200OK, "text/plain")
+            .Produces<string>(StatusCodes.Status400BadRequest, "text/plain");
+        auth.MapPost("/confirm/resend", ResendConfirmation)
+            .WithName("ResendConfirmation")
+            .WithSummary("Send a new confirmation link. Always 202, so the answer never tells whether the address has an account.");
 
         // The logged-in user (needs the token).
         app.MapGet("/me", Me)
@@ -58,7 +85,10 @@ public static class AuthEndpoints
 
     private static async Task<Results<Created<UserResponse>, ValidationProblem, Conflict>> Register(
         RegisterRequest body,
+        HttpRequest request,
         [FromServices] AreaDb db,
+        [FromServices] EmailConfirmations confirmations,
+        [FromServices] IConfiguration configuration,
         CancellationToken cancellationToken)
     {
         var email = NormalizeEmail(body.Email);
@@ -98,12 +128,14 @@ public static class AuthEndpoints
             return TypedResults.Conflict();
         }
 
+        await confirmations.SendAsync(user, ApiBaseUrl(request, configuration), cancellationToken);
         return TypedResults.Created("/me", ToResponse(user));
     }
 
-    private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>> Login(
+    private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult, ProblemHttpResult>> Login(
         LoginRequest body,
         [FromServices] AreaDb db,
+        [FromServices] IConfiguration configuration,
         TokenService tokens,
         CancellationToken cancellationToken)
     {
@@ -128,6 +160,15 @@ public static class AuthEndpoints
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // Checked after the password, so an unconfirmed account is not revealed to someone without it.
+        if (user.EmailConfirmedAt is null && configuration.GetValue(RequireConfirmationKey, true))
+        {
+            return TypedResults.Problem(
+                detail: "Confirmez votre adresse e-mail avec le lien reçu par mail avant de vous connecter.",
+                statusCode: StatusCodes.Status403Forbidden,
+                extensions: new Dictionary<string, object?> { ["code"] = EmailNotConfirmed });
+        }
+
         return TypedResults.Ok(tokens.Issue(user, DateTimeOffset.UtcNow));
     }
 
@@ -141,6 +182,45 @@ public static class AuthEndpoints
         var user = userId is null ? null : await db.Users.FindAsync([userId.Value], cancellationToken);
         return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(ToResponse(user));
     }
+
+    private static async Task<Results<RedirectHttpResult, ContentHttpResult>> Confirm(
+        [FromQuery] string? token,
+        [FromServices] EmailConfirmations confirmations,
+        [FromServices] IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var confirmed = await confirmations.ConfirmAsync(token, cancellationToken);
+        var web = configuration[WebBaseUrlKey];
+        if (!string.IsNullOrWhiteSpace(web))
+        {
+            return TypedResults.Redirect($"{web.TrimEnd('/')}/login?confirmed={(confirmed ? "true" : "false")}");
+        }
+
+        return confirmed
+            ? TypedResults.Text("Your e-mail address is confirmed, you can log in. / Votre adresse est confirmée, vous pouvez vous connecter.")
+            : TypedResults.Text("This link is invalid, used or expired. / Ce lien est invalide, déjà utilisé ou expiré.",
+                statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    private static async Task<Accepted> ResendConfirmation(
+        ResendConfirmationRequest body,
+        HttpRequest request,
+        [FromServices] AreaDb db,
+        [FromServices] EmailConfirmations confirmations,
+        [FromServices] IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var email = NormalizeEmail(body.Email);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+        if (user is { EmailConfirmedAt: null })
+        {
+            await confirmations.SendAsync(user, ApiBaseUrl(request, configuration), cancellationToken);
+        }
+        return TypedResults.Accepted((string?)null);
+    }
+
+    private static string ApiBaseUrl(HttpRequest request, IConfiguration configuration) =>
+        configuration[ApiPublicUrlKey] is { Length: > 0 } configured ? configured : $"{request.Scheme}://{request.Host}{request.PathBase}";
 
     // " Alice@Mail.com" and "alice@mail.com" are the same account.
     private static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();

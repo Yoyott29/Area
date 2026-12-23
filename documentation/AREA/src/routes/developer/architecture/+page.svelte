@@ -795,7 +795,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 >persistence.md</a>).</li>
 <li><strong>Seen events and runs are created in the same transaction.</strong> Either both exist or neither: no “seen but never run”, no “run twice”.</li>
 <li><strong>Why <code>seen_events</code> separate from <code>runs</code>?</strong> (1) The first poll after activation marks existing issues as seen <strong>without</strong> creating runs (otherwise enabling a workflow on a repo with 30 open issues fires 30 times). (2) We can delete old runs (history retention) without forgetting which events were seen.</li>
-<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. A replay is the exception: a dead letter never acted on an event, so it takes the workflow as it is when the user replays it, and a cause that was in the workflow can be fixed before.</li>
+<li><strong><code>definition_snapshot</code> in <code>runs</code>:</strong> editing a workflow while a run waits for a retry must not change what that run does. A replay is the exception: it takes the workflow as it is when the user replays it, so a cause that was in the workflow can be fixed before. The steps that already succeeded are matched by node id and still skipped.</li>
 <li><strong>Tokens:</strong> encrypted with AES-GCM (<code>System.Security.Cryptography.AesGcm</code>), key from the environment (<code>TOKEN_ENCRYPTION_KEY</code>, never in the repo or the database), <code>key_version</code> for rotation (SEC-CRYPTO). The Discord webhook URL is a credential too and should live here, not in the workflow JSON; today the reaction takes it as a parameter, so it is stored in the workflow JSON in clear (see the SEC-CRYPTO evidence note).</li>
 <li><strong>Indexes:</strong> <code>areas (next_poll_at) WHERE enabled</code>, <code>runs (status, next_attempt_at)</code>, <code>runs (area_id, created_at DESC)</code>.</li>
 </ul>
@@ -979,7 +979,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
 <ul>
 <li><strong>Retry policy (configuration, stated before the evaluator provokes a failure):</strong> <code>Engine:Retry:MaxAttempts = 4</code>, <code>BaseDelaySeconds = 5</code>, <code>Factor = 3</code>, jitter ±20% -> waits of about 5 s, 15 s, 45 s. The run goes to <code>waiting_retry</code> with <code>next_attempt_at</code>; the worker thread is free meanwhile (no <code>Thread.Sleep</code>).</li>
 <li><strong>A failed step stops the run.</strong> Earlier successful steps are <strong>not</strong> rolled back (we cannot “unsend” a Discord message); this is documented and visible in the run history.</li>
-<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). Today a dead letter is a poll that could not be completed: reaction steps are not retried, and a failed reaction ends the run <code>failed</code>. <code>GET /areas/&#123;id&#125;/dead-letters</code> lists them, <code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code> reads one with its failed step and its <code>errorCode</code>, and <code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code> puts <strong>the same run</strong> back to <code>queued</code> (<code>202</code>; <code>409</code> with the code <code>run_not_dead_letter</code> when the run is in any other status, <code>404</code> when it is not one of the user's). The replay removes the steps that did not succeed, so the worker counts a full set of attempts again, and every reaction it reaches gets the idempotency key <code>&#123;runId&#125;:&#123;nodeId&#125;</code> the run always had. The poll goes through <code>seen_events</code> like any other: an event a later run already acted on is not acted on again, and the replay of a scheduled run that finds nothing new is removed, like any scheduled poll with nothing to act on (a manual run stays). Demo: make the trigger's service fail, watch 4 attempts, remove the cause, replay, the reaction runs once.</li>
+<li><strong>Dead letter store</strong> = runs with status <code>dead_letter</code> + their steps (input, error). A poll and a reaction are retried the same way: a transient error waits for the next attempt, and the run is dead-lettered after the last one. A <strong>permanent</strong> reaction error (revoked token, invalid parameters) ends the run <code>failed</code> at once, since waiting would not change the answer; a failed run is replayable too. <code>GET /areas/&#123;id&#125;/dead-letters</code> lists them, <code>GET /areas/&#123;id&#125;/runs/&#123;runId&#125;</code> reads one with its failed step and its <code>errorCode</code>, and <code>POST /areas/&#123;id&#125;/runs/&#123;runId&#125;/replay</code> puts <strong>the same run</strong> back to <code>queued</code> (<code>202</code>; <code>409</code> with the code <code>run_not_dead_letter</code> when the run is neither <code>dead_letter</code> nor <code>failed</code>, <code>404</code> when it is not one of the user's). The replay removes the steps that did not succeed, so the worker counts a full set of attempts again, and every reaction it reaches gets the idempotency key <code>&#123;runId&#125;:&#123;nodeId&#125;</code> the run always had. A run whose trigger had already acted <strong>resumes</strong>: it reads the event stored on the run (<code>runs.trigger_output</code>), never polls again, skips the steps that succeeded and starts at the step that failed. A run that never got past its poll polls again, through <code>seen_events</code> like any other: an event a later run already acted on is not acted on again, and the replay of a scheduled run that finds nothing new is removed (a manual run stays). Demo: point a Discord reaction at a deleted webhook (or cut the network), watch the attempts in the history, fix it, replay: the reactions that had succeeded are not sent again.</li>
 <li><strong>Unknown outcome, the honest part.</strong> Few APIs accept an idempotency key (GitHub, Discord webhooks and Gmail do not). So reactions can implement:</li>
 </ul>
 <pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">interface</span> <span class="token class-name">IIdempotentReaction</span>
@@ -999,13 +999,13 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     queued --&gt; running: worker claims
     running --&gt; succeeded: all nodes of the path done
     running --&gt; waiting_retry: transient error, attempts left
-    waiting_retry --&gt; running: next_attempt_at reached
-    running --&gt; dead_letter: permanent, unknown outcome, or attempts exhausted
+    waiting_retry --&gt; running: next_attempt_at reached (resumes at the failed step)
+    running --&gt; dead_letter: poll error or transient reaction error on the last attempt, permanent poll error
+    running --&gt; failed: permanent reaction or condition error
     dead_letter --&gt; queued: user replays (same run, failed steps removed)
-    succeeded --&gt; failed: a reaction step failed (the poll itself worked)
-    succeeded --&gt; [*]
-    failed --&gt; [*]</code>`}</pre>
-<p>If the process crashes while a run is <code>running</code>, a startup sweep moves runs stuck in <code>running</code> for more than <code>NodeTimeout x 2</code> back to <code>waiting_retry</code>; their <code>running</code> step is treated as <strong>unknown outcome</strong> (same rule as above).</p>
+    failed --&gt; queued: user replays (same run, failed steps removed)
+    succeeded --&gt; [*]</code>`}</pre>
+<p>While its reactions execute, a run is <code>running</code> with a 10-minute lease in <code>next_attempt_at</code>. If the process dies meanwhile, the run is taken again when the lease ends and resumes after the steps it had recorded; the step that was in flight runs again with the same idempotency key.</p>
 <h3
   id="why-this-is-realistic-for-4-students"
 >Why this is realistic for 4 students</h3>
@@ -1251,12 +1251,22 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td>Auth</td>
 <td><code>POST /auth/register</code></td>
-<td>Email + password, answers <code>201</code>. No email is sent: there is no confirmation step</td>
+<td>Email + password, answers <code>201</code> and mails a confirmation link (SMTP from <code>SMTP_*</code>; without it the link is written to the server log). The token is random, kept only as its SHA-256, works once and for 24 h</td>
 </tr>
 <tr>
 <td></td>
 <td><code>POST /auth/login</code></td>
-<td>Returns <code>&#123; "accessToken", "expiresAt" &#125;</code>: one JWT valid 24 h, no refresh token</td>
+<td>Returns <code>&#123; "accessToken", "expiresAt" &#125;</code>: one JWT valid 24 h, no refresh token. <code>403</code> with the code <code>email_not_confirmed</code> while the e-mail is not confirmed (checked after the password, so it reveals nothing to someone without it)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>GET /auth/confirm?token=</code></td>
+<td>The link of the mail. Confirms the account, then redirects the browser to <code>&#123;PUBLIC_WEB_URL&#125;/login?confirmed=true</code> (<code>false</code> for an unknown, used or expired link). Works from a phone too: the confirmation happens on the server</td>
+</tr>
+<tr>
+<td></td>
+<td><code>POST /auth/confirm/resend</code></td>
+<td><code>&#123; "email" &#125;</code>: mails a new link to an unconfirmed account. Always <code>202</code>, so it never tells whether an address has an account</td>
 </tr>
 <tr>
 <td></td>
@@ -1266,7 +1276,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <tr>
 <td></td>
 <td>Planned, not served yet</td>
-<td>Account confirmation, refresh / logout, OIDC login (PKCE, state, redirect allow list: SEC-AUTH)</td>
+<td>Refresh / logout</td>
 </tr>
 <tr>
 <td>Connections</td>

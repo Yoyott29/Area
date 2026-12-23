@@ -13,7 +13,7 @@ namespace Area.Api.Tests;
 [Trait("Category", "Integration")]
 public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabaseFixture>
 {
-    // Only the Timer connector exists for now, so: a timer trigger and a condition with empty branches.
+    // A timer trigger and a condition that is always true: the else reaction is never sent.
     private static readonly JsonElement Workflow = JsonDocument.Parse("""
         {
           "schemaVersion": 1,
@@ -22,7 +22,7 @@ public sealed class AreaTests(ApiDatabaseFixture api) : IClassFixture<ApiDatabas
           "condition": { "id": "has_time", "type": "core.condition",
                          "params": { "left": "{{ trigger.fired_at }}", "operator": "is_not_empty" } },
           "then": [],
-          "else": []
+          "else": [ { "id": "never", "type": "ntfy.send_notification", "params": { "topic": "area-tests", "message": "never sent" } } ]
         }
         """).RootElement;
     private static readonly JsonElement UpdatedWorkflow =
