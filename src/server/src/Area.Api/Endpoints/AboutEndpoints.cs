@@ -11,7 +11,12 @@ public static class AboutEndpoints
         app.MapGet("/about.json", GetAbout)
             .WithName("GetAbout")
             .WithTags("Catalog")
-            .WithSummary("Services, actions and reactions offered by this server.");
+            .WithSummary("Services, actions and reactions offered by this server.")
+            .WithDescription(
+                "Returns the catalogue: every service with its actions (triggers) and reactions, each with the JSON Schema of its parameters and the values it publishes. "
+                + "Nothing to send and no account needed; build the automation editor from this answer instead of hard-coding node types.")
+            .WithoutBearer()
+            .DocumentMethodNotAllowed();
         return app;
     }
 

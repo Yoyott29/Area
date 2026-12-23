@@ -11,16 +11,16 @@ using Npgsql;
 
 namespace Area.Api.Endpoints;
 
-// Body of POST /auth/register.
+/// <summary>Body of POST /auth/register: the email address and the password of the new account.</summary>
 public sealed record RegisterRequest(string Email, string Password);
 
-// A user as the API shows it (never the password hash).
+/// <summary>A user account as the API shows it, never with its password.</summary>
 public sealed record UserResponse(Guid Id, string Email, string Locale);
 
-// Body of POST /auth/login.
+/// <summary>Body of POST /auth/login: the email address and the password of an existing account.</summary>
 public sealed record LoginRequest(string Email, string Password);
 
-// Login response: the token for protected routes.
+/// <summary>The access token to send as a bearer token on the protected routes, and when it stops working.</summary>
 public sealed record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
 public static class AuthEndpoints
@@ -32,10 +32,18 @@ public static class AuthEndpoints
 
         auth.MapPost("/register", Register)
             .WithName("Register")
-            .WithSummary("Create an account with an email and a password.");
+            .WithSummary("Create an account with an email and a password.")
+            .WithDescription(
+                "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. "
+                + "It does not log in: call POST /auth/login next. An email that already has an account answers 409.")
+            .WithoutBearer();
         auth.MapPost("/login", Login)
             .WithName("Login")
             .WithSummary("Log in with an email and a password.")
+            .WithDescription(
+                "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. "
+                + "An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist.")
+            .WithoutBearer()
             .Produces(StatusCodes.Status401Unauthorized);
 
         // The logged-in user (needs the token).
@@ -44,6 +52,9 @@ public static class AuthEndpoints
             .WithName("GetMe")
             .WithTags("Auth")
             .WithSummary("The logged-in user, read from the bearer token.")
+            .WithDescription(
+                "Returns the account the bearer token belongs to: its id, email and locale. "
+                + "Nothing to send but the token; a token whose account no longer exists answers 401.")
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;

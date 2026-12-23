@@ -17,14 +17,19 @@ using Microsoft.OpenApi;
 
 namespace Area.Api.Endpoints;
 
-// Body of POST /areas (definition = the workflow JSON, see ADR 02).
+// The summaries of these records are the schema descriptions of /openapi.json, so they use the JSON names.
+// The workflow document (definition) is specified in ADR 02.
+
+/// <summary>Body of POST /areas: the name of the automation and its workflow document.</summary>
 public sealed record CreateAreaRequest(string Name, JsonElement Definition);
 
-// Body of PATCH /areas/{id}: update any supplied automation fields; absent fields are left unchanged.
+/// <summary>Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged.</summary>
 public sealed record UpdateAreaRequest(bool? Enabled = null, string? Name = null, JsonElement? Definition = null);
 
-// One automation in a list, without its workflow document. LastRunStatus and LastRunAt describe the
-// most recent run, whatever its status; both are null while the automation has no run.
+/// <summary>
+/// One automation in a list, without its workflow document. lastRunStatus and lastRunAt describe the
+/// most recent run, whatever its status; both are null while the automation has no run.
+/// </summary>
 public sealed record AreaSummary(
     Guid Id,
     string Name,
@@ -34,7 +39,10 @@ public sealed record AreaSummary(
     string? LastRunStatus,
     DateTimeOffset? LastRunAt);
 
-// One automation with its full workflow document. LastRunStatus and LastRunAt are the same as in the list.
+/// <summary>
+/// One automation with its full workflow document. lastRunStatus and lastRunAt describe the most recent
+/// run, whatever its status; both are null while the automation has no run.
+/// </summary>
 public sealed record AreaResponse(
     Guid Id,
     string Name,
@@ -45,7 +53,7 @@ public sealed record AreaResponse(
     string? LastRunStatus,
     DateTimeOffset? LastRunAt);
 
-// One node of a run. The error fields are null unless the step failed.
+/// <summary>One node of a run: its attempts and how it ended. The error fields are null unless the step failed.</summary>
 public sealed record RunStepResponse(
     string NodeId,
     string NodeType,
@@ -54,9 +62,11 @@ public sealed record RunStepResponse(
     string? ErrorCode,
     string? ErrorMessage);
 
-// One execution of an automation, newest first in a list. ErrorCode is the code of the error that ended
-// a failed or dead-lettered run, and of the last failed attempt of a run waiting for a retry; the step
-// that failed carries the same code with its message, unless the run failed before reaching a node.
+/// <summary>
+/// One execution of an automation. errorCode is the code of the error that ended a failed or dead-lettered
+/// run, and of the last failed attempt of a run waiting for a retry; the step that failed carries the same
+/// code with its message, unless the run failed before reaching a node.
+/// </summary>
 public sealed record RunResponse(
     Guid Id,
     string Status,
@@ -67,7 +77,7 @@ public sealed record RunResponse(
     string? ErrorCode,
     RunStepResponse[] Steps);
 
-// Answer of POST /areas/{id}/runs and of a replay: the run that was queued.
+/// <summary>The run that was queued, by a manual trigger or by a replay. The answer does not wait for it to execute.</summary>
 public sealed record RunQueuedResponse(Guid Id, string Status);
 
 public static class AreaEndpoints
@@ -86,44 +96,75 @@ public static class AreaEndpoints
         areas.MapGet("", List)
             .WithName("ListAreas")
             .WithSummary("The logged-in user's automations.")
+            .WithDescription(
+                "Lists every automation of the caller, most recently created first, with the status and date of its last run. "
+                + "Nothing to send but the bearer token; the workflow document is left out, read it with GET /areas/{id}.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapPost("", Create)
             .WithName("CreateArea")
             .WithSummary("Create an automation from a workflow document.")
+            .WithDescription(
+                "Creates an automation, enabled at once, from a name of 1 to 100 characters and a workflow document made of node types published in GET /about.json. "
+                + "An invalid name or workflow answers 400 with every error listed by its path in the body.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapGet("/{id:guid}", Get)
             .WithName("GetArea")
             .WithSummary("One automation with its workflow document.")
+            .WithDescription(
+                "Returns one automation of the caller with its full workflow document and its last run. "
+                + "Supply its id in the path; an unknown id and another user's automation both answer 404.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapPatch("/{id:guid}", Update)
             .WithName("UpdateArea")
             .WithSummary("Update an automation's name, workflow, or enabled state.")
+            .WithDescription(
+                "Changes the name, the workflow document or the enabled state of an automation; send only the fields to change, the others keep their value. "
+                + "A definition replaces the whole workflow document and is validated as in POST /areas. A disabled automation is no longer polled.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapDelete("/{id:guid}", Delete)
             .WithName("DeleteArea")
             .WithSummary("Delete an automation.")
+            .WithDescription(
+                "Deletes an automation of the caller and its whole run history, for good. "
+                + "Supply its id in the path; to stop it without losing the history, send enabled false with PATCH /areas/{id} instead.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapGet("/{id:guid}/runs", ListRuns)
             .WithName("ListAreaRuns")
             .WithSummary("The executions of an automation, newest first.")
+            .WithDescription(
+                "Lists the latest runs of an automation with their steps and errors. "
+                + "Supply the automation id in the path and, if needed, limit in the query. A scheduled poll that found no new event leaves no run here.")
             .Produces(StatusCodes.Status401Unauthorized)
             .AddOpenApiOperationTransformer(DocumentLimit);
         areas.MapPost("/{id:guid}/runs", TriggerRun)
             .WithName("TriggerAreaRun")
             .WithSummary("Queue one execution of an automation now.")
+            .WithDescription(
+                "Queues a run of the automation without waiting for its next poll, even when it is disabled; there is no body to send. "
+                + "The run polls the trigger like a scheduled one, so the reactions run only when it finds a new event. "
+                + "The answer comes before the run executes: follow it with GET /areas/{id}/runs/{runId}.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapGet("/{id:guid}/dead-letters", ListDeadLetters)
             .WithName("ListAreaDeadLetters")
             .WithSummary("The executions of an automation that ended in dead_letter, newest first.")
+            .WithDescription(
+                "Lists the runs of an automation whose trigger could not be polled, after a permanent error or once every retry was spent. "
+                + "Supply the automation id in the path and, if needed, limit in the query; each of these runs can be sent to the replay route.")
             .Produces(StatusCodes.Status401Unauthorized)
             .AddOpenApiOperationTransformer(DocumentLimit);
         areas.MapGet("/{id:guid}/runs/{runId:guid}", GetRun)
             .WithName("GetAreaRun")
             .WithSummary("One execution of an automation, with its steps and the error that ended it.")
+            .WithDescription(
+                "Returns one run with the status, attempts and error of each step, to follow a run that was just queued or to explain a failure. "
+                + "Supply the automation id and the run id in the path; a run of another automation or another user answers 404.")
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapPost("/{id:guid}/runs/{runId:guid}/replay", ReplayRun)
             .WithName("ReplayAreaRun")
             .WithSummary("Queue a dead-lettered execution again, as the same run.")
+            .WithDescription(
+                "Puts a dead_letter run back in the queue under the same id, with the automation's current workflow and a full retry budget. "
+                + "Supply the automation id and the run id in the path, no body. A run in any other status answers 409 with the code run_not_dead_letter.")
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict);
 

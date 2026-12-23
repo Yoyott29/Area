@@ -2,6 +2,7 @@
   "components": {
     "schemas": {
       "AboutDocument": {
+        "description": "The body of GET /about.json: who is asking, and what this server offers.",
         "properties": {
           "client": {
             "$ref": "#/components/schemas/ClientInfo"
@@ -17,6 +18,7 @@
         "type": "object"
       },
       "AreaResponse": {
+        "description": "One automation with its full workflow document. lastRunStatus and lastRunAt describe the most recent\nrun, whatever its status; both are null while the automation has no run.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -66,6 +68,7 @@
         "type": "object"
       },
       "AreaSummary": {
+        "description": "One automation in a list, without its workflow document. lastRunStatus and lastRunAt describe the\nmost recent run, whatever its status; both are null while the automation has no run.",
         "properties": {
           "enabled": {
             "type": "boolean"
@@ -110,6 +113,7 @@
         "type": "object"
       },
       "AuthorizationStartResponse": {
+        "description": "The provider page the browser must open, to connect a service or to sign in, and the time after which\nthat attempt is refused.",
         "properties": {
           "authorizationUrl": {
             "type": "string"
@@ -126,6 +130,7 @@
         "type": "object"
       },
       "ClientInfo": {
+        "description": "The client that sent the request, as the server sees it: host is its IP address, null when unknown.",
         "properties": {
           "host": {
             "type": [
@@ -140,6 +145,7 @@
         "type": "object"
       },
       "ConnectionResponse": {
+        "description": "The account that was just connected to a service, with the scopes it granted. Never carries a token.",
         "properties": {
           "expiresAt": {
             "format": "date-time",
@@ -174,6 +180,7 @@
         "type": "object"
       },
       "ConnectionStatusResponse": {
+        "description": "One OAuth2 service and the caller's connection to it. status is connected, needs_reconnect or\nnot_connected. credential names the token the service's nodes run on for this user: user_grant,\ndeployment_token or none.",
         "properties": {
           "connectable": {
             "type": "boolean"
@@ -204,6 +211,7 @@
         "type": "object"
       },
       "CreateAreaRequest": {
+        "description": "Body of POST /areas: the name of the automation and its workflow document.",
         "properties": {
           "definition": {
             "$ref": "#/components/schemas/JsonElement"
@@ -219,6 +227,7 @@
         "type": "object"
       },
       "HttpValidationProblemDetails": {
+        "description": "The 400 of an invalid request (RFC 9457): errors, codes and params have the same keys, the paths of the invalid fields.",
         "properties": {
           "codes": {
             "additionalProperties": {
@@ -288,9 +297,14 @@
         },
         "type": "object"
       },
-      "JsonElement": {},
-      "JsonNode": {},
+      "JsonElement": {
+        "description": "The workflow document of an automation: schemaVersion, trigger and steps, plus condition, then and else when it has a condition."
+      },
+      "JsonNode": {
+        "description": "The JSON Schema of a node's parameters, to build its form from."
+      },
       "LoginProvidersResponse": {
+        "description": "The ids of the identity providers the login page offers. Empty when none is configured.",
         "properties": {
           "providers": {
             "items": {
@@ -305,6 +319,7 @@
         "type": "object"
       },
       "LoginRequest": {
+        "description": "Body of POST /auth/login: the email address and the password of an existing account.",
         "properties": {
           "email": {
             "type": "string"
@@ -320,6 +335,7 @@
         "type": "object"
       },
       "LoginTokenRequest": {
+        "description": "Body of POST /auth/oidc/token: the one-time code and the state the web client started from.",
         "properties": {
           "code": {
             "type": "string"
@@ -335,6 +351,7 @@
         "type": "object"
       },
       "NodeDoc": {
+        "description": "One action or reaction. type is the id to write in a workflow document, params the JSON Schema of its\nparameters and outputs the values it publishes. default_poll_interval_seconds is only sent for an action.",
         "properties": {
           "default_poll_interval_seconds": {
             "format": "int32",
@@ -375,6 +392,7 @@
         "type": "object"
       },
       "OutputDoc": {
+        "description": "One value a node publishes. Later nodes read it by its key, as {{ node_id.key }}.",
         "properties": {
           "description": {
             "type": [
@@ -397,6 +415,7 @@
         "type": "object"
       },
       "ProblemDetails": {
+        "description": "An error (RFC 9457). The API adds a stable code next to these fields, for the client to react to.",
         "properties": {
           "detail": {
             "type": [
@@ -435,6 +454,7 @@
         "type": "object"
       },
       "RegisterRequest": {
+        "description": "Body of POST /auth/register: the email address and the password of the new account.",
         "properties": {
           "email": {
             "type": "string"
@@ -450,6 +470,7 @@
         "type": "object"
       },
       "RunQueuedResponse": {
+        "description": "The run that was queued, by a manual trigger or by a replay. The answer does not wait for it to execute.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -466,6 +487,7 @@
         "type": "object"
       },
       "RunResponse": {
+        "description": "One execution of an automation. errorCode is the code of the error that ended a failed or dead-lettered\nrun, and of the last failed attempt of a run waiting for a retry; the step that failed carries the same\ncode with its message, unless the run failed before reaching a node.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -521,6 +543,7 @@
         "type": "object"
       },
       "RunStepResponse": {
+        "description": "One node of a run: its attempts and how it ended. The error fields are null unless the step failed.",
         "properties": {
           "attempts": {
             "format": "int32",
@@ -563,6 +586,7 @@
         "type": "object"
       },
       "ServerInfo": {
+        "description": "The server's side of about.json: its clock in Unix seconds, the version of the document's shape and the\ncatalogue of services.",
         "properties": {
           "about_version": {
             "format": "int32",
@@ -595,6 +619,7 @@
         "type": "object"
       },
       "ServiceDoc": {
+        "description": "One service of the catalogue, with its actions (triggers) and its reactions. auth says how the service is\nreached: none, oauth2 or webhook_url.",
         "properties": {
           "actions": {
             "items": {
@@ -628,6 +653,7 @@
         "type": "object"
       },
       "TokenResponse": {
+        "description": "The access token to send as a bearer token on the protected routes, and when it stops working.",
         "properties": {
           "accessToken": {
             "type": "string"
@@ -644,6 +670,7 @@
         "type": "object"
       },
       "UpdateAreaRequest": {
+        "description": "Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged.",
         "properties": {
           "definition": {},
           "enabled": {
@@ -662,6 +689,7 @@
         "type": "object"
       },
       "UserResponse": {
+        "description": "A user account as the API shows it, never with its password.",
         "properties": {
           "email": {
             "type": "string"
@@ -692,6 +720,7 @@
     }
   },
   "info": {
+    "description": "AREA connects services together: an automation polls a trigger and runs reactions when something new happens. This API covers accounts (password or identity provider), the catalogue of services, the OAuth2 connections of a user, their automations with their run history, and the health of the server. The server pushes nothing to its clients: there is no websocket and no webhook, so a client polls the runs to follow them. There is no refresh token: when the access token expires, the user logs in again. There is no admin surface either: a user only sees their own automations and connections, and the OAuth2 and identity providers are set in the server's configuration.",
     "title": "Area.Api | v1",
     "version": "1.0.0"
   },
@@ -699,6 +728,7 @@
   "paths": {
     "/about.json": {
       "get": {
+        "description": "Returns the catalogue: every service with its actions (triggers) and reactions, each with the JSON Schema of its parameters and the values it publishes. Nothing to send and no account needed; build the automation editor from this answer instead of hard-coding node types.",
         "operationId": "GetAbout",
         "responses": {
           "200": {
@@ -710,8 +740,20 @@
               }
             },
             "description": "OK"
+          },
+          "405": {
+            "description": "The path was called with another method: only GET is served. The body is empty.",
+            "headers": {
+              "Allow": {
+                "description": "The method the path serves: GET.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
+        "security": [],
         "summary": "Services, actions and reactions offered by this server.",
         "tags": [
           "Catalog"
@@ -720,6 +762,7 @@
     },
     "/areas": {
       "get": {
+        "description": "Lists every automation of the caller, most recently created first, with the status and date of its last run. Nothing to send but the bearer token; the workflow document is left out, read it with GET /areas/{id}.",
         "operationId": "ListAreas",
         "responses": {
           "200": {
@@ -775,6 +818,7 @@
         ]
       },
       "post": {
+        "description": "Creates an automation, enabled at once, from a name of 1 to 100 characters and a workflow document made of node types published in GET /about.json. An invalid name or workflow answers 400 with every error listed by its path in the body.",
         "operationId": "CreateArea",
         "requestBody": {
           "content": {
@@ -974,6 +1018,7 @@
     },
     "/areas/{id}": {
       "delete": {
+        "description": "Deletes an automation of the caller and its whole run history, for good. Supply its id in the path; to stop it without losing the history, send enabled false with PATCH /areas/{id} instead.",
         "operationId": "DeleteArea",
         "parameters": [
           {
@@ -1008,6 +1053,7 @@
         ]
       },
       "get": {
+        "description": "Returns one automation of the caller with its full workflow document and its last run. Supply its id in the path; an unknown id and another user's automation both answer 404.",
         "operationId": "GetArea",
         "parameters": [
           {
@@ -1049,6 +1095,7 @@
         ]
       },
       "patch": {
+        "description": "Changes the name, the workflow document or the enabled state of an automation; send only the fields to change, the others keep their value. A definition replaces the whole workflow document and is validated as in POST /areas. A disabled automation is no longer polled.",
         "operationId": "UpdateArea",
         "parameters": [
           {
@@ -1155,6 +1202,7 @@
     },
     "/areas/{id}/dead-letters": {
       "get": {
+        "description": "Lists the runs of an automation whose trigger could not be polled, after a permanent error or once every retry was spent. Supply the automation id in the path and, if needed, limit in the query; each of these runs can be sent to the replay route.",
         "operationId": "ListAreaDeadLetters",
         "parameters": [
           {
@@ -1246,6 +1294,7 @@
     },
     "/areas/{id}/runs": {
       "get": {
+        "description": "Lists the latest runs of an automation with their steps and errors. Supply the automation id in the path and, if needed, limit in the query. A scheduled poll that found no new event leaves no run here.",
         "operationId": "ListAreaRuns",
         "parameters": [
           {
@@ -1398,6 +1447,7 @@
         ]
       },
       "post": {
+        "description": "Queues a run of the automation without waiting for its next poll, even when it is disabled; there is no body to send. The run polls the trigger like a scheduled one, so the reactions run only when it finds a new event. The answer comes before the run executes: follow it with GET /areas/{id}/runs/{runId}.",
         "operationId": "TriggerAreaRun",
         "parameters": [
           {
@@ -1441,6 +1491,7 @@
     },
     "/areas/{id}/runs/{runId}": {
       "get": {
+        "description": "Returns one run with the status, attempts and error of each step, to follow a run that was just queued or to explain a failure. Supply the automation id and the run id in the path; a run of another automation or another user answers 404.",
         "operationId": "GetAreaRun",
         "parameters": [
           {
@@ -1493,6 +1544,7 @@
     },
     "/areas/{id}/runs/{runId}/replay": {
       "post": {
+        "description": "Puts a dead_letter run back in the queue under the same id, with the automation's current workflow and a full retry budget. Supply the automation id and the run id in the path, no body. A run in any other status answers 409 with the code run_not_dead_letter.",
         "operationId": "ReplayAreaRun",
         "parameters": [
           {
@@ -1555,6 +1607,7 @@
     },
     "/auth/login": {
       "post": {
+        "description": "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist.",
         "operationId": "Login",
         "requestBody": {
           "content": {
@@ -1599,6 +1652,7 @@
             "description": "Unauthorized"
           }
         },
+        "security": [],
         "summary": "Log in with an email and a password.",
         "tags": [
           "Auth"
@@ -1607,6 +1661,7 @@
     },
     "/auth/oidc/callback": {
       "get": {
+        "description": "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. It answers 400 only when no identity provider is configured on this server.",
         "operationId": "CompleteLogin",
         "parameters": [
           {
@@ -1646,6 +1701,7 @@
             "description": "Bad Request"
           }
         },
+        "security": [],
         "summary": "Where the provider sends the user back; redirects to the web client with a one-time code.",
         "tags": [
           "Auth"
@@ -1654,19 +1710,42 @@
     },
     "/auth/oidc/providers": {
       "get": {
+        "description": "Returns the ids of the identity providers configured on this server, sorted, for the buttons of the login page. Nothing to send; the list is empty when only email and password can be used.",
         "operationId": "ListLoginProviders",
         "responses": {
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "La connexion avec Google est proposée",
+                    "value": {
+                      "providers": [
+                        "google"
+                      ]
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/LoginProvidersResponse"
                 }
               }
             },
             "description": "OK"
+          },
+          "405": {
+            "description": "The path was called with another method: only GET is served. The body is empty.",
+            "headers": {
+              "Allow": {
+                "description": "The method the path serves: GET.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
+        "security": [],
         "summary": "The identity providers a user can sign in with.",
         "tags": [
           "Auth"
@@ -1675,10 +1754,20 @@
     },
     "/auth/oidc/token": {
       "post": {
+        "description": "Ends a sign-in: send the one-time code and the state of that sign-in, and get an access token like the one of POST /auth/login. A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401.",
         "operationId": "LoginToken",
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Le code à usage unique et le state de la connexion",
+                  "value": {
+                    "code": "Zk3vQ1xW8sT5nB7yLr2JmA9cPd4HgE6uVf0iKoXtSbM",
+                    "state": "p7RwN4hYcU2eD9qKz6GjXa1TmVb8LsF3oQi5WnEyHrA"
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/LoginTokenRequest"
               }
@@ -1701,6 +1790,7 @@
             "description": "Unauthorized"
           }
         },
+        "security": [],
         "summary": "Trade the one-time code of a finished sign-in for an access token.",
         "tags": [
           "Auth"
@@ -1709,6 +1799,7 @@
     },
     "/auth/oidc/{providerId}/start": {
       "get": {
+        "description": "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back.",
         "operationId": "StartLogin",
         "parameters": [
           {
@@ -1742,6 +1833,7 @@
             "description": "Not Found"
           }
         },
+        "security": [],
         "summary": "Begin signing in with an identity provider; returns the provider URL to open.",
         "tags": [
           "Auth"
@@ -1750,6 +1842,7 @@
     },
     "/auth/register": {
       "post": {
+        "description": "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. It does not log in: call POST /auth/login next. An email that already has an account answers 409.",
         "operationId": "Register",
         "requestBody": {
           "content": {
@@ -1844,6 +1937,7 @@
             "description": "Conflict"
           }
         },
+        "security": [],
         "summary": "Create an account with an email and a password.",
         "tags": [
           "Auth"
@@ -1852,11 +1946,33 @@
     },
     "/connections": {
       "get": {
+        "description": "Lists every OAuth2 service of the catalogue with the caller's connection status, the connected account, and the credential its nodes would run on. Nothing to send but the bearer token. A service with connectable false has no OAuth2 provider configured on this server, so it cannot be connected.",
         "operationId": "ListConnections",
         "responses": {
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Un service connecté, un autre à connecter",
+                    "value": [
+                      {
+                        "connectable": true,
+                        "credential": "user_grant",
+                        "externalAccount": "alice",
+                        "serviceId": "github",
+                        "status": "connected"
+                      },
+                      {
+                        "connectable": true,
+                        "credential": "none",
+                        "externalAccount": null,
+                        "serviceId": "gmail",
+                        "status": "not_connected"
+                      }
+                    ]
+                  }
+                },
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/ConnectionStatusResponse"
@@ -1884,6 +2000,7 @@
     },
     "/connections/callback": {
       "get": {
+        "description": "Opened by the provider's redirect, never called by a client: the provider supplies state, and code or error. No bearer token is needed because the one-time state, created by GET /connections/{serviceId}/start, says which user is connecting. It stores the tokens encrypted and returns the connected account, never a token.",
         "operationId": "CompleteConnection",
         "parameters": [
           {
@@ -1960,6 +2077,7 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [],
         "summary": "Where the provider sends the user back; stores the tokens of the connected account.",
         "tags": [
           "Connections"
@@ -1968,6 +2086,7 @@
     },
     "/connections/{serviceId}/start": {
       "get": {
+        "description": "Starts connecting the caller's account of the service named in the path, for example github or gmail. The client opens authorizationUrl in a browser before expiresAt; the provider then sends the user to GET /connections/callback. A service with no OAuth2 provider configured on this server answers 404.",
         "operationId": "StartConnection",
         "parameters": [
           {
@@ -2151,6 +2270,17 @@
             },
             "description": "The server answers and no dependency is down. A dependency can still be degraded or not configured."
           },
+          "405": {
+            "description": "The path was called with another method: only GET is served. The body is empty.",
+            "headers": {
+              "Allow": {
+                "description": "The method the path serves: GET.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "503": {
             "content": {
               "application/json": {
@@ -2283,6 +2413,7 @@
             "description": "A dependency is down, so the server is not ready. Its value is always down in this answer."
           }
         },
+        "security": [],
         "summary": "Server and per-dependency status.",
         "tags": [
           "Health"
@@ -2291,6 +2422,7 @@
     },
     "/me": {
       "get": {
+        "description": "Returns the account the bearer token belongs to: its id, email and locale. Nothing to send but the token; a token whose account no longer exists answers 401.",
         "operationId": "GetMe",
         "responses": {
           "200": {

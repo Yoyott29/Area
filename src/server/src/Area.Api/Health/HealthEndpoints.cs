@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Area.Api.Endpoints;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Area.Api.Health;
@@ -30,6 +32,22 @@ public static class HealthEndpoints
             .WithTags(HealthOpenApi.Tag)
             .WithSummary(HealthOpenApi.Summary);
         return app;
+    }
+
+    /// <summary>
+    /// Completes the operation AddHealthDocument writes by hand, which no route transformer sees: no bearer
+    /// token, and the 405 of the other methods. Call it after AddHealthDocument.
+    /// </summary>
+    public static OpenApiOptions AddHealthAccessDocument(this OpenApiOptions options)
+    {
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            var operation = document.Paths["/health"].Operations![HttpMethod.Get];
+            operation.Security ??= [];
+            operation.Responses!["405"] = PublicRoutes.MethodNotAllowed();
+            return Task.CompletedTask;
+        });
+        return options;
     }
 
     private static Task WriteAsync(HttpContext http, HealthReport report)
