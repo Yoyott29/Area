@@ -247,7 +247,7 @@ public sealed class GitHubConnectionTests : IClassFixture<ApiDatabaseFixture>, I
         var listed = await client.GetFromJsonAsync<List<ConnectionStatusResponse>>("/connections");
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(["github", "gmail", "notion"], listed!.Select(s => s.ServiceId).Order());
+        Assert.Equal(["github", "gmail", "notion", "slack"], listed!.Select(s => s.ServiceId).Order());
         var gmail = Assert.Single(listed!, s => s.ServiceId == "gmail");
         Assert.Equal("none", gmail.Credential);
     }

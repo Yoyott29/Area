@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Area.Connectors.Gmail", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Area.Connectors.Notion", "src\Area.Connectors.Notion\Area.Connectors.Notion.csproj", "{F9D1FD4D-2789-4720-80A1-910ADAD908BA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Area.Connectors.Slack", "src\Area.Connectors.Slack\Area.Connectors.Slack.csproj", "{81B2A118-34DE-4A90-A5F3-9F2D3C160731}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -255,6 +257,18 @@ Global
 		{F9D1FD4D-2789-4720-80A1-910ADAD908BA}.Release|x64.Build.0 = Release|Any CPU
 		{F9D1FD4D-2789-4720-80A1-910ADAD908BA}.Release|x86.ActiveCfg = Release|Any CPU
 		{F9D1FD4D-2789-4720-80A1-910ADAD908BA}.Release|x86.Build.0 = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|x64.Build.0 = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Debug|x86.Build.0 = Debug|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|Any CPU.Build.0 = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|x64.ActiveCfg = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|x64.Build.0 = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|x86.ActiveCfg = Release|Any CPU
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -277,5 +291,6 @@ Global
 		{52D85376-B95A-4048-B40E-86B147BF5CB8} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{E24595B0-371F-4EA8-B60D-F90942C81AC5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F9D1FD4D-2789-4720-80A1-910ADAD908BA} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{81B2A118-34DE-4A90-A5F3-9F2D3C160731} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

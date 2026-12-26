@@ -45,6 +45,7 @@ its nodes use: `user_grant`, `deployment_token` or `none`.
 | `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional fallback for users who have not connected Gmail: without either, the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 | `NOTION_OAUTH_*` | `notion.*` | Client id, secret and redirect URI of the Notion integration (provider `Area__OAuth__notion__*`). There is no environment token: without a connection the Notion nodes fail with `not_connected`. Notion issues no refresh token, so a connection that stops working must be made again on the Services page. |
+| `SLACK_OAUTH_*` | `slack.*` | Client id, secret and redirect URI of the Slack app (provider `Area__OAuth__slack__*`). The bot scopes asked are `channels:read`, `channels:history` and `chat:write`; a private channel also needs `groups:read` and `groups:history`, and the app must be invited to each channel. There is no environment token: without a connection the Slack nodes fail with `not_connected`, and a connection Slack revokes must be made again on the Services page. |
 
 ## Sign in with an identity provider (OpenID Connect)
 
@@ -199,6 +200,7 @@ fails if an attribute of a registered node has no `ErrorMessage` or if a message
 | `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification`, `ntfy.send_priority_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
 | `src/Area.Connectors.Notion` | Notion connector (OAuth2): `notion.new_page` (trigger), `notion.create_page` (reaction) |
+| `src/Area.Connectors.Slack` | Slack connector (OAuth2): `slack.new_message` (trigger), `slack.post_message` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 

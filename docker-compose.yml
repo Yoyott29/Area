@@ -70,6 +70,15 @@ services:
       Area__OAuth__notion__AuthorizationEndpoint: https://api.notion.com/v1/oauth/authorize
       Area__OAuth__notion__TokenEndpoint: https://api.notion.com/v1/oauth/token
       Area__OAuth__notion__AuthParameters__owner: user
+      # OAuth2 provider "slack" (per-user Slack connection). Empty = off: the slack.* nodes fail with not_connected.
+      # No built-in defaults for this provider, so its endpoints and the bot scopes are set here. A private
+      # channel also needs groups:read and groups:history.
+      Area__OAuth__slack__ClientId: ${SLACK_OAUTH_CLIENT_ID:-}
+      Area__OAuth__slack__ClientSecret: ${SLACK_OAUTH_CLIENT_SECRET:-}
+      Area__OAuth__slack__RedirectUri: ${SLACK_OAUTH_REDIRECT_URI:-}
+      Area__OAuth__slack__AuthorizationEndpoint: https://slack.com/oauth/v2/authorize
+      Area__OAuth__slack__TokenEndpoint: https://slack.com/api/oauth.v2.access
+      Area__OAuth__slack__Scopes: channels:read channels:history chat:write
       # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
       # the browser back to this page of the web client.
       Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback
