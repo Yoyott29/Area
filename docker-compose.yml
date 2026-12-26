@@ -62,6 +62,14 @@ services:
       Area__OAuth__github__ClientId: ${GITHUB_OAUTH_CLIENT_ID:-}
       Area__OAuth__github__ClientSecret: ${GITHUB_OAUTH_CLIENT_SECRET:-}
       Area__OAuth__github__RedirectUri: ${GITHUB_OAUTH_REDIRECT_URI:-}
+      # OAuth2 provider "notion" (per-user Notion connection). Empty = off: the notion.* nodes fail with not_connected.
+      # No built-in defaults for this provider, so its endpoints are set here; owner=user asks for a user's grant.
+      Area__OAuth__notion__ClientId: ${NOTION_OAUTH_CLIENT_ID:-}
+      Area__OAuth__notion__ClientSecret: ${NOTION_OAUTH_CLIENT_SECRET:-}
+      Area__OAuth__notion__RedirectUri: ${NOTION_OAUTH_REDIRECT_URI:-}
+      Area__OAuth__notion__AuthorizationEndpoint: https://api.notion.com/v1/oauth/authorize
+      Area__OAuth__notion__TokenEndpoint: https://api.notion.com/v1/oauth/token
+      Area__OAuth__notion__AuthParameters__owner: user
       # Sign in with Google (OpenID Connect), offered on the web login page. After Google, the API sends
       # the browser back to this page of the web client.
       Area__Web__LoginCallbackUrl: ${PUBLIC_WEB_URL:-http://localhost:8081}/login/callback
