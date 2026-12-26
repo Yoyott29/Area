@@ -8,6 +8,7 @@ using Area.Connectors.Discord;
 using Area.Connectors.GitHub;
 using Area.Connectors.Ntfy;
 using Area.Connectors.Gmail;
+using Area.Connectors.Notion;
 using Area.Connectors.Timer;
 using Area.Core;
 using Area.Core.Catalog;
@@ -61,6 +62,7 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddAreaHealth();
 builder.Services.AddAreaCors(builder.Configuration);
 builder.Services.AddAreaAuth(builder.Configuration);
+builder.Services.AddAreaRateLimiting(builder.Configuration);
 builder.Services.AddAreaCore();
 builder.Services.AddAreaData(builder.Configuration);
 builder.Services.AddAreaOAuth(builder.Configuration);
@@ -72,6 +74,7 @@ builder.Services.AddGitHubConnector(builder.Configuration);
 builder.Services.AddDiscordConnector();
 builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
 builder.Services.AddGmailConnector(builder.Configuration);
+builder.Services.AddNotionConnector();
 
 var app = builder.Build();
 
@@ -95,6 +98,8 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseCors();
+// After CORS, so the browser can read a 429; before authentication, so a refused request costs nothing.
+app.UseRateLimiter();
 app.UseValidationProblems();
 // Read the token first (who?), then apply the route's rules (allowed?).
 app.UseAuthentication();

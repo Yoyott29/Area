@@ -37,9 +37,11 @@ public static class OidcEndpoints
             .WithSummary("Begin signing in with an identity provider; returns the provider URL to open.")
             .WithDescription(
                 "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. "
-                + "The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back.")
+                + "The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // Opened by the provider's redirect. It always answers with a redirect to the web client: a one-time
         // code on success, an error code otherwise, both in the fragment so no server logs them.
@@ -49,19 +51,23 @@ public static class OidcEndpoints
             .WithDescription(
                 "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. "
                 + "It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. "
-                + "It answers 400 only when no identity provider is configured on this server.")
+                + "It answers 400 only when no identity provider is configured on this server. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
             .Produces(StatusCodes.Status302Found)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         oidc.MapPost("/token", Token)
             .WithName("LoginToken")
             .WithSummary("Trade the one-time code of a finished sign-in for an access token.")
             .WithDescription(
                 "Ends a sign-in: send the one-time code and the state of that sign-in, and get an access token like the one of POST /auth/login. "
-                + "A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401.")
+                + "A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         return app;
     }
@@ -133,7 +139,8 @@ public static class OidcEndpoints
     private static string Fragment(string url, params (string Name, string Value)[] values) =>
         url + "#" + string.Join('&', values.Select(v => $"{Uri.EscapeDataString(v.Name)}={Uri.EscapeDataString(v.Value)}"));
 
-    private static ProblemHttpResult Problem(int status, string code, string detail) =>
+    // Also the shape of the 429 of the rate limiter (AuthRateLimiting), so every rejection reads the same.
+    internal static ProblemHttpResult Problem(int status, string code, string detail) =>
         TypedResults.Problem(
             detail: detail,
             statusCode: status,

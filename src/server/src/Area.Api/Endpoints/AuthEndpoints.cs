@@ -35,16 +35,20 @@ public static class AuthEndpoints
             .WithSummary("Create an account with an email and a password.")
             .WithDescription(
                 "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. "
-                + "It does not log in: call POST /auth/login next. An email that already has an account answers 409.")
-            .WithoutBearer();
+                + "It does not log in: call POST /auth/login next. An email that already has an account answers 409. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
+            .WithoutBearer()
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
         auth.MapPost("/login", Login)
             .WithName("Login")
             .WithSummary("Log in with an email and a password.")
             .WithDescription(
                 "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. "
-                + "An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist.")
+                + "An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // The logged-in user (needs the token).
         app.MapGet("/me", Me)

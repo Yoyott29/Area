@@ -1607,7 +1607,7 @@
     },
     "/auth/login": {
       "post": {
-        "description": "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist.",
+        "description": "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "Login",
         "requestBody": {
           "content": {
@@ -1661,7 +1661,7 @@
     },
     "/auth/oidc/callback": {
       "get": {
-        "description": "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. It answers 400 only when no identity provider is configured on this server.",
+        "description": "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. It answers 400 only when no identity provider is configured on this server. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "CompleteLogin",
         "parameters": [
           {
@@ -1754,7 +1754,7 @@
     },
     "/auth/oidc/token": {
       "post": {
-        "description": "Ends a sign-in: send the one-time code and the state of that sign-in, and get an access token like the one of POST /auth/login. A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401.",
+        "description": "Ends a sign-in: send the one-time code and the state of that sign-in, and get an access token like the one of POST /auth/login. A code lives one minute and works once; an unknown, spent or expired code, or a state that does not match, answers 401. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "LoginToken",
         "requestBody": {
           "content": {
@@ -1799,7 +1799,7 @@
     },
     "/auth/oidc/{providerId}/start": {
       "get": {
-        "description": "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back.",
+        "description": "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "StartLogin",
         "parameters": [
           {
@@ -1842,7 +1842,7 @@
     },
     "/auth/register": {
       "post": {
-        "description": "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. It does not log in: call POST /auth/login next. An email that already has an account answers 409.",
+        "description": "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. It does not log in: call POST /auth/login next. An email that already has an account answers 409. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "Register",
         "requestBody": {
           "content": {
