@@ -5,7 +5,27 @@ namespace Area.Engine.Runs;
 /// <summary>A run taken from the queue, with what its poll needs.</summary>
 /// <param name="Cursor">Where the last poll of the area stopped; null before the first one.</param>
 /// <param name="Attempts">Attempts already made, 0 for a run that never ran.</param>
-public sealed record QueuedRun(Guid RunId, Guid AreaId, Guid UserId, JsonElement Definition, JsonElement? Cursor, int Attempts);
+/// <param name="Resume">Set when the run's trigger already acted on an event: the run continues with its
+/// reactions instead of polling again.</param>
+public sealed record QueuedRun(
+    Guid RunId, Guid AreaId, Guid UserId, JsonElement Definition, JsonElement? Cursor, int Attempts, ResumeState? Resume = null);
+
+/// <summary>
+/// Where a run whose poll already succeeded stands: the event it acts on, the outputs of the steps that
+/// succeeded (never run again), and the attempts already made by the steps that did not.
+/// </summary>
+public sealed record ResumeState(
+    JsonElement TriggerOutput,
+    IReadOnlyDictionary<string, JsonElement> Succeeded,
+    IReadOnlyDictionary<string, int> Attempts);
+
+/// <summary>How a run ends once its reactions have been walked.</summary>
+/// <param name="Status">'succeeded', 'failed', 'waiting_retry' or 'dead_letter'.</param>
+/// <param name="RetryAt">Set for 'waiting_retry' only.</param>
+public sealed record RunOutcome(string Status, string? ErrorCode, DateTimeOffset? RetryAt)
+{
+    public static readonly RunOutcome Succeeded = new("succeeded", null, null);
+}
 
 /// <summary>The trigger step of a run, as it is written to run_steps.</summary>
 public sealed record PollStep(string NodeId, string NodeType, JsonElement Input, int Attempt);
@@ -14,7 +34,7 @@ public sealed record PollStep(string NodeId, string NodeType, JsonElement Input,
 /// A step after the trigger as it is written to run_steps: a reaction once it has run or failed, or
 /// the core.condition once it has been evaluated (its output is { result, branch }).
 /// </summary>
-/// <param name="Attempts">1: the engine does not retry a step after the trigger.</param>
+/// <param name="Attempts">The attempt this record is, 1 for the first; a retry updates the same row.</param>
 /// <param name="Input">The parameters after {{ }} resolution; null when they could not be resolved.</param>
 /// <param name="Failure">Null for a step that succeeded.</param>
 public sealed record ReactionStep(
@@ -62,12 +82,24 @@ public interface IClaimedRun : IAsyncDisposable
     /// gets its trigger step, which lists every polled event.
     /// </para>
     /// </summary>
+    /// <para>
+    /// With <paramref name="reactionsFollow"/>, a run that acted is left 'running' with a lease in
+    /// next_attempt_at instead: <see cref="FinishRunAsync"/> closes it once its reactions have run, and a
+    /// worker that dies before that hands it back to the queue when the lease ends.
+    /// </para>
     Task<IReadOnlyList<string>> SucceedAsync(
         PollStep step,
         IReadOnlyList<PolledEvent> events,
         JsonElement? nextCursor,
         DateTimeOffset now,
-        CancellationToken ct);
+        CancellationToken ct,
+        bool reactionsFollow = false);
+
+    /// <summary>
+    /// Takes a run whose poll already acted (<see cref="QueuedRun.Resume"/> is set): marks it 'running'
+    /// with a lease, the same way <see cref="SucceedAsync"/> does, and commits, without polling again.
+    /// </summary>
+    Task ResumeAsync(DateTimeOffset now, CancellationToken ct);
 
     /// <summary>Writes the failed step, when there is a node to attribute it to, and either
     /// schedules the next attempt or dead-letters the run.</summary>
@@ -80,11 +112,10 @@ public interface IClaimedRun : IAsyncDisposable
     Task RecordReactionAsync(ReactionStep step, DateTimeOffset now, CancellationToken ct);
 
     /// <summary>
-    /// Makes the run's status say what its steps say, once the reactions have run: failed, with the
-    /// error_code of the earliest failed step (started_at, then id), when any step failed; left
-    /// succeeded otherwise. Like <see cref="RecordReactionAsync"/> it is a save of its own, the run's
-    /// transaction having been committed by <see cref="SucceedAsync"/>. finished_at stays the moment
-    /// the poll was recorded, so <paramref name="now"/> is not stored.
+    /// Closes the run once its reactions have been walked: succeeded, failed (a permanent error),
+    /// waiting_retry until <see cref="RunOutcome.RetryAt"/> (a transient error with attempts left) or
+    /// dead_letter (a transient error that used its last attempt). Like <see cref="RecordReactionAsync"/>
+    /// it is a save of its own, the run's transaction having been committed already.
     /// </summary>
-    Task FinishRunAsync(DateTimeOffset now, CancellationToken ct);
+    Task FinishRunAsync(RunOutcome outcome, DateTimeOffset now, CancellationToken ct);
 }

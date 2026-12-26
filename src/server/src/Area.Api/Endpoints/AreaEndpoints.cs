@@ -85,7 +85,7 @@ public static class AreaEndpoints
     private const int DefaultRunLimit = 20;
     private const int MaxRunLimit = 50;
 
-    // Code of the 409 a replay gets when the run is not in dead_letter.
+    // Code of the 409 a replay gets when the run is neither dead_letter nor failed.
     public const string RunNotDeadLetter = "run_not_dead_letter";
 
     public static IEndpointRouteBuilder MapAreaEndpoints(this IEndpointRouteBuilder app)
@@ -161,9 +161,10 @@ public static class AreaEndpoints
             .Produces(StatusCodes.Status401Unauthorized);
         areas.MapPost("/{id:guid}/runs/{runId:guid}/replay", ReplayRun)
             .WithName("ReplayAreaRun")
-            .WithSummary("Queue a dead-lettered execution again, as the same run.")
+            .WithSummary("Queue a dead-lettered or failed execution again, as the same run, from the step that failed.")
             .WithDescription(
-                "Puts a dead_letter run back in the queue under the same id, with the automation's current workflow and a full retry budget. "
+                "Puts a dead_letter or failed run back in the queue under the same id, with the automation's current workflow and a full retry budget. "
+                + "The steps that succeeded are kept, so the replay starts at the step that failed and never repeats an effect that was already recorded. "
                 + "Supply the automation id and the run id in the path, no body. A run in any other status answers 409 with the code run_not_dead_letter.")
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -394,8 +395,8 @@ public static class AreaEndpoints
         return TypedResults.Ok((await ToResponsesAsync(db, [run]))[0]);
     }
 
-    // Only a dead letter is replayed: a run in any other status is still in the worker's hands or done,
-    // and running a done one again could repeat its reactions. The worker then takes it like any queued run.
+    // Only a dead letter or a failed run is replayed: a run in any other status is still in the worker's
+    // hands or succeeded, and running a succeeded one again could repeat its reactions. The worker then takes it like any queued run.
     private static async Task<Results<Accepted<RunQueuedResponse>, NotFound, ProblemHttpResult>> ReplayRun(
         Guid id,
         Guid runId,
@@ -416,7 +417,7 @@ public static class AreaEndpoints
             // Read again: when two replays race, the loser saw dead_letter and the run is queued by now.
             var status = await db.Runs.Where(r => r.Id == runId).Select(r => r.Status).SingleOrDefaultAsync(ct);
             return TypedResults.Problem(
-                detail: "Seule une exécution en dead_letter peut être rejouée : celle-ci est encore en cours ou déjà terminée.",
+                detail: "Seule une exécution en dead_letter ou en échec peut être rejouée : celle-ci est encore en cours ou a réussi.",
                 statusCode: StatusCodes.Status409Conflict,
                 extensions: new Dictionary<string, object?> { ["code"] = RunNotDeadLetter, ["runStatus"] = status ?? run.Status });
         }

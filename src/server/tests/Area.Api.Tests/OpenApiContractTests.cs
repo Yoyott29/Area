@@ -95,8 +95,8 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
 
     private static readonly string[] PublicOperations =
     [
-        "CompleteConnection", "CompleteLogin", "GetAbout", "GetHealth", "ListLoginProviders", "Login",
-        "LoginToken", "Register", "StartLogin",
+        "CompleteConnection", "CompleteLogin", "ConfirmEmail", "GetAbout", "GetHealth", "ListLoginProviders",
+        "Login", "LoginToken", "Register", "ResendConfirmation", "StartLogin",
     ];
 
     private static readonly string[] ListOperations =
@@ -155,12 +155,15 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
             operations.Where(o => !o.Value["responses"]!.AsObject().Any(r => r.Key.StartsWith('4'))).Select(o => o.Key));
     }
 
-    // These three always answer a GET, so their only 4xx is the one of another method.
+    // These paths always answer a GET, so the routing itself refuses another method. A path that serves
+    // nothing else owes the 405 as its only 4xx; /auth/confirm answers a 400 of its own, the text of a link
+    // that is unknown, already used or expired.
     [Theory]
-    [InlineData("/about.json")]
-    [InlineData("/auth/oidc/providers")]
-    [InlineData("/health")]
-    public async Task A_path_that_only_serves_get_answers_405_as_documented(string path)
+    [InlineData("/about.json", "405")]
+    [InlineData("/auth/confirm", "400,405")]
+    [InlineData("/auth/oidc/providers", "405")]
+    [InlineData("/health", "405")]
+    public async Task A_path_that_only_serves_get_answers_405_as_documented(string path, string documentedFourXx)
     {
         var answer = await factory.CreateClient().PostAsync(path, content: null);
 
@@ -169,7 +172,7 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Empty(await answer.Content.ReadAsByteArrayAsync());
 
         var responses = (await ServedAsync())["paths"]![path]!["get"]!["responses"]!.AsObject();
-        Assert.Equal(["405"], responses.Select(r => r.Key).Where(status => status.StartsWith('4')));
+        Assert.Equal(documentedFourXx.Split(','), responses.Select(r => r.Key).Where(status => status.StartsWith('4')));
         Assert.Equal(["Allow"], responses["405"]!["headers"]!.AsObject().Select(h => h.Key));
         Assert.Null(responses["405"]!["content"]);
     }

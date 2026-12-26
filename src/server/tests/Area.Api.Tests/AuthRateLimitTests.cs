@@ -51,6 +51,8 @@ public sealed class AuthRateLimitTests(ApiDatabaseFixture api) : IClassFixture<A
     [Theory]
     [InlineData("POST", "/auth/login", Login)]
     [InlineData("POST", "/auth/register", BadRegistration)]
+    // Public and it sends a mail on every call, so the same budget as register applies to it.
+    [InlineData("POST", "/auth/confirm/resend", """{"email":"nobody@example.com"}""")]
     [InlineData("POST", "/auth/oidc/token", """{"code":"unknown","state":"unknown"}""")]
     [InlineData("GET", "/auth/oidc/nope/start", null)]
     [InlineData("GET", "/auth/oidc/callback?error=access_denied", null)]

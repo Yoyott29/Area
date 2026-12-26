@@ -31,6 +31,8 @@ public sealed class ApiDatabaseFixture : IAsyncLifetime
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString())
                 .UseSetting(TokenProtector.KeyConfigKey, TestKey)
+                // Most tests register and log in at once; EmailConfirmationTests turn it back on.
+                .UseSetting(AuthEndpoints.RequireConfirmationKey, "false")
                 // The tests of a class share this host and all come from one address: they register and log in
                 // far more than the shipped limit allows. AuthRateLimitTests sets its own.
                 .UseSetting(AuthRateLimiting.PermitLimitKey, "100000"));

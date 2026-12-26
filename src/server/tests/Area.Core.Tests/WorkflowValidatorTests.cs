@@ -242,6 +242,27 @@ public class WorkflowValidatorTests
     }
 
     [Fact]
+    public void With_a_condition_one_empty_branch_is_valid_but_no_reaction_at_all_is_not()
+    {
+        const string template = """
+            {
+              "schemaVersion": 1,
+              "trigger": { "id": "trigger", "type": "fake.tick", "params": { "every": 5 } },
+              "steps": [],
+              "condition": { "id": "check", "type": "core.condition",
+                             "params": { "left": "{{ trigger.title }}", "operator": "contains", "right": "urgent" } },
+              "then": THEN,
+              "else": []
+            }
+            """;
+        var reaction = """[{ "id": "loud", "type": "fake.echo", "params": { "text": "hello" } }]""";
+
+        Assert.Empty(Validate(template.Replace("THEN", reaction)));
+        var error = Assert.Single(Validate(template.Replace("THEN", "[]")));
+        Assert.Equal(("definition.then", "empty_value"), (error.Path, error.Code));
+    }
+
+    [Fact]
     public void A_document_that_is_not_an_object_is_rejected()
     {
         var error = Assert.Single(Validate("[]"));
