@@ -46,6 +46,8 @@ its nodes use: `user_grant`, `deployment_token` or `none`.
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 | `NOTION_OAUTH_*` | `notion.*` | Client id, secret and redirect URI of the Notion integration (provider `Area__OAuth__notion__*`). There is no environment token: without a connection the Notion nodes fail with `not_connected`. Notion issues no refresh token, so a connection that stops working must be made again on the Services page. |
 | `SLACK_OAUTH_*` | `slack.*` | Client id, secret and redirect URI of the Slack app (provider `Area__OAuth__slack__*`). The bot scopes asked are `channels:read`, `channels:history` and `chat:write`; a private channel also needs `groups:read` and `groups:history`, and the app must be invited to each channel. There is no environment token: without a connection the Slack nodes fail with `not_connected`, and a connection Slack revokes must be made again on the Services page. |
+| `GITLAB_BASE_URL` | `gitlab.*` | Root of the GitLab instance, `https://gitlab.com` when empty, without a trailing slash. The API calls go to `<root>/api/v4`, and `docker-compose.yml` builds the OAuth endpoints (`/oauth/authorize`, `/oauth/token`, `/api/v4/user`) from the same value, so a token is only ever sent to that host. |
+| `GITLAB_OAUTH_*` | `gitlab.*` | Client id, secret, redirect URI and scopes of the GitLab application (provider `Area__OAuth__gitlab__*`). Reading issues needs the `read_api` scope, posting a note needs `api`, and the account label needs `read_user`; `GITLAB_OAUTH_SCOPES` defaults to `api read_user`. A `403` from GitLab tells the user to connect again with the scope granted. There is no environment token: without a connection the GitLab nodes fail with `not_connected`, and a token GitLab rejects with `401` must be replaced by connecting again on the Services page. |
 
 ## Sign in with an identity provider (OpenID Connect)
 
@@ -201,6 +203,7 @@ fails if an attribute of a registered node has no `ErrorMessage` or if a message
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
 | `src/Area.Connectors.Notion` | Notion connector (OAuth2): `notion.new_page` (trigger), `notion.create_page` (reaction) |
 | `src/Area.Connectors.Slack` | Slack connector (OAuth2): `slack.new_message` (trigger), `slack.post_message` (reaction) |
+| `src/Area.Connectors.GitLab` | GitLab connector (OAuth2): `gitlab.new_issue` (trigger), `gitlab.comment_on_issue` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 

@@ -4,6 +4,7 @@ using Area.Api.Endpoints;
 using Area.Api.Health;
 using Area.Connectors.Discord;
 using Area.Connectors.GitHub;
+using Area.Connectors.GitLab;
 using Area.Connectors.Ntfy;
 using Area.Connectors.Gmail;
 using Area.Connectors.Notion;
@@ -36,6 +37,7 @@ builder.Services.AddNtfyConnector(builder.Configuration["NTFY_SERVER"]);
 builder.Services.AddGmailConnector(builder.Configuration);
 builder.Services.AddNotionConnector();
 builder.Services.AddSlackConnector();
+builder.Services.AddGitLabConnector(builder.Configuration);
 
 var app = builder.Build();
 

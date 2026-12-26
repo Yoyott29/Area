@@ -21,6 +21,7 @@ COPY src/Area.Connectors.Ntfy/Area.Connectors.Ntfy.csproj src/Area.Connectors.Nt
 COPY src/Area.Connectors.Gmail/Area.Connectors.Gmail.csproj src/Area.Connectors.Gmail/
 COPY src/Area.Connectors.Notion/Area.Connectors.Notion.csproj src/Area.Connectors.Notion/
 COPY src/Area.Connectors.Slack/Area.Connectors.Slack.csproj src/Area.Connectors.Slack/
+COPY src/Area.Connectors.GitLab/Area.Connectors.GitLab.csproj src/Area.Connectors.GitLab/
 COPY src/Area.Api/Area.Api.csproj src/Area.Api/
 RUN dotnet restore src/Area.Api/Area.Api.csproj
 
