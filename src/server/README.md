@@ -46,6 +46,17 @@ its nodes use: `user_grant`, `deployment_token` or `none`.
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
 | `NOTION_OAUTH_*` | `notion.*` | Client id, secret and redirect URI of the Notion integration (provider `Area__OAuth__notion__*`). There is no environment token: without a connection the Notion nodes fail with `not_connected`. Notion issues no refresh token, so a connection that stops working must be made again on the Services page. |
 
+### Token encryption key
+
+The OAuth tokens a user links are stored as AES-256-GCM ciphertext. The key is `TOKEN_ENCRYPTION_KEY` (or
+`Area:TokenEncryption:Key`): base64 of 32 bytes, generated with `openssl rand -base64 32`. With Docker it is read
+from `.env` and passed to the `server` container only, never to the database. The server refuses to start without
+it when a database is configured, and there is no default or random key. `.env.example` ships a **demo key that is
+public**: replace it on any machine others can reach. To rotate, keep the current value as version 1 and add the new
+key as `Area__TokenEncryption__Keys__2` (`docker-compose.yml` does not pass it yet, so add that line to the `server`
+environment); overwriting `TOKEN_ENCRYPTION_KEY` instead makes the stored tokens unreadable and every user has to
+connect their services again. Details and limits: `documentation/security/token-encryption-evidence.md`.
+
 ## Sign in with an identity provider (OpenID Connect)
 
 Besides email and password, a user can sign in with an identity provider. The login page lists the providers

@@ -62,7 +62,7 @@ Any altered byte, truncated blob, unknown version or blob from another key raise
 
 `src/server/tests/Area.Api.Tests/TokenProtectorTests.cs` (unit) and `TokenEncryptionDatabaseTests.cs`
 (Integration, real PostgreSQL 19): round trip, two encryptions of one token differ, every single
-flipped byte is refused, truncated or foreign-key blobs are refused, errors name service and user,
+flipped byte is refused, truncated blobs and blobs written by another key are refused, errors name service and user,
 v1 rows read after rotation and rewritten as v2, keys configured by version, missing/malformed key stops
 startup, and the raw `bytea` read with plain SQL contains neither token. `TokenLogTests` runs a reaction
 and checks that no token value is logged. What was observed, and what is not covered, is in
