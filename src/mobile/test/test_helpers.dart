@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:area_mobile/app.dart';
 import 'package:area_mobile/data/api/server_probe.dart';
 import 'package:area_mobile/data/areas/area_repository.dart';
@@ -65,9 +67,17 @@ class FakeAreas implements AreaRepository {
     if (toggleError != null) throw toggleError!;
   }
 
+  /// When set, the next [runs] calls fail with it.
+  AreaException? runsError;
+
+  /// When set, [runs] waits for it: lets a test look at the loading state.
+  Completer<void>? runsGate;
+
   @override
   Future<List<Run>> runs(String areaId) async {
     calls.add('runs $areaId');
+    await runsGate?.future;
+    if (runsError != null) throw runsError!;
     return runList;
   }
 

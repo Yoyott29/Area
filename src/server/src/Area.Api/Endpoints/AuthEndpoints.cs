@@ -47,12 +47,14 @@ public static class AuthEndpoints
 
         auth.MapPost("/register", Register)
             .WithName("Register")
-            .WithSummary("Create an account with an email and a password.");
+            .WithSummary("Create an account with an email and a password.")
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
         auth.MapPost("/login", Login)
             .WithName("Login")
             .WithSummary("Log in with an email and a password. 403 with code email_not_confirmed until the e-mail is confirmed.")
             .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // Opened from the mail, in a browser: no bearer token, the one-shot token is the proof.
         auth.MapGet("/confirm", Confirm)
@@ -61,9 +63,12 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status302Found)
             .Produces<string>(StatusCodes.Status200OK, "text/plain")
             .Produces<string>(StatusCodes.Status400BadRequest, "text/plain");
+        // Public, and it sends a mail on every call: the same limit as register holds a script from
+        // filling a mailbox.
         auth.MapPost("/confirm/resend", ResendConfirmation)
             .WithName("ResendConfirmation")
-            .WithSummary("Send a new confirmation link. Always 202, so the answer never tells whether the address has an account.");
+            .WithSummary("Send a new confirmation link. Always 202, so the answer never tells whether the address has an account.")
+            .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // The logged-in user (needs the token).
         app.MapGet("/me", Me)

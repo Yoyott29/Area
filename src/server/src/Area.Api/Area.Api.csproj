@@ -15,5 +15,6 @@
     <ProjectReference Include="..\Area.Connectors.Timer\Area.Connectors.Timer.csproj" />
     <ProjectReference Include="..\Area.Connectors.Ntfy\Area.Connectors.Ntfy.csproj" />
     <ProjectReference Include="..\Area.Connectors.Gmail\Area.Connectors.Gmail.csproj" />
+    <ProjectReference Include="..\Area.Connectors.Notion\Area.Connectors.Notion.csproj" />
   </ItemGroup>
 </Project>

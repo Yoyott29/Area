@@ -145,7 +145,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </tr>
 </tbody>
 </table>
-<p>OIDC vs OAuth2 (the requirements keep the two apart): <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>).</p>
+<p>OIDC vs OAuth2 (the requirements keep the two apart): <strong>OIDC</strong> answers <em>who the user is</em> (log in to AREA with Google). <strong>OAuth2</strong> answers <em>what AREA may do on the user’s behalf</em> (read their GitHub issues). The same provider (Google) can appear in both, but they are two different flows and two different tables (<code>user_identities</code> vs <code>user_services</code>). How an OIDC identity becomes a local user, and the lifecycle of the stored OAuth2 tokens from consent to deletion, are written on <a href="/developer/identity">Identity linking and delegated credentials</a>.</p>
 <hr>
 <h2 id="2-how-an-area-works-end-to-end">2. How an AREA works end to end</h2>
 <h3 id="the-mvp-example">The MVP example</h3>

@@ -32,6 +32,16 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 | `GET /openapi.json` | OpenAPI document of the API |
 | `GET /about.json` | Services, actions and reactions, generated from the node registry |
 
+### Deployment
+
+The server image is built from this directory (`src/server/Dockerfile`, context `src/server`) by the
+**Images** workflow on every push to `main` or `dev`, tagged `<branch>-<short SHA>`, and deployed from
+`main` by the **Deploy** workflow. It starts the same way as with `docker compose up`: the migrations
+are applied before the first request, and `GET /health` is what both the compose healthcheck and the
+deployment wait on. A new project under `src/` must be added to the `COPY` list of the Dockerfile, as
+CI already checks. How to deploy, roll back and configure the secrets: [deployment section of the root
+README](../../README.md#deployment).
+
 ### Connector credentials
 
 A node uses the account the user connected on the Services page (`/connections/{service}/start`)
@@ -44,6 +54,18 @@ its nodes use: `user_grant`, `deployment_token` or `none`.
 | `GITHUB_TOKEN` | `github.*` | Deployment token for users who have not connected GitHub. A user's grant (`GITHUB_OAUTH_*` in `.env`, provider `Area__OAuth__github__*`) always wins; a grant that must be reconnected stops the step instead of switching to this token. Empty: those calls are anonymous, 60 per hour for the whole stack. |
 | `GMAIL_ACCESS_TOKEN` | `gmail.*` | OAuth access token with the `gmail.send` and `gmail.readonly` scopes. Optional fallback for users who have not connected Gmail: without either, the Gmail nodes fail with `no_credentials`. |
 | `GMAIL_ACCOUNT` | `gmail.*` | Mailbox to use, `me` (the token's own account) when empty. Not passed by `docker-compose.yml`, so the container always uses `me`. |
+| `NOTION_OAUTH_*` | `notion.*` | Client id, secret and redirect URI of the Notion integration (provider `Area__OAuth__notion__*`). There is no environment token: without a connection the Notion nodes fail with `not_connected`. Notion issues no refresh token, so a connection that stops working must be made again on the Services page. |
+
+### Token encryption key
+
+The OAuth tokens a user links are stored as AES-256-GCM ciphertext. The key is `TOKEN_ENCRYPTION_KEY` (or
+`Area:TokenEncryption:Key`): base64 of 32 bytes, generated with `openssl rand -base64 32`. With Docker it is read
+from `.env` and passed to the `server` container only, never to the database. The server refuses to start without
+it when a database is configured, and there is no default or random key. `.env.example` ships a **demo key that is
+public**: replace it on any machine others can reach. To rotate, keep the current value as version 1 and add the new
+key as `Area__TokenEncryption__Keys__2` (`docker-compose.yml` does not pass it yet, so add that line to the `server`
+environment); overwriting `TOKEN_ENCRYPTION_KEY` instead makes the stored tokens unreadable and every user has to
+connect their services again. Details and limits: `documentation/security/token-encryption-evidence.md`.
 
 ## Sign in with an identity provider (OpenID Connect)
 
@@ -58,12 +80,57 @@ in `.env`. With no provider configured, the login page shows the password form o
    provider says the email is verified. An unverified email never joins an existing account (`account_exists`).
 3. The callback redirects to the web client (`Area__Web__LoginCallbackUrl`, default
    `http://localhost:8081/login/callback`) with a one-time code in the URL fragment, never the JWT.
+   The address comes from the server's configuration only: no query parameter of the request is read as a
+   return address.
 4. The web client trades that code, with the state it started from, at `POST /auth/oidc/token` for the usual
    access token. A code works once and lives one minute.
 
 Providers are configured under `Area__Login__{provider}__*`, with the same keys as `Area__OAuth__*`. A provider
 with an empty `ClientId` stays off. To sign in with Google, the Google client must also list
 `http://localhost:8080/auth/oidc/callback` among its authorized redirect URIs.
+
+### Which web pages the callback may return to
+
+`Area__Web__LoginCallbackUrl` is the page the browser is sent to. `Area__Web__LoginCallbackUrls` (`LOGIN_CALLBACK_URLS`
+in `.env`) lists more, comma-separated. Every entry is checked when the server starts, for as long as a login
+provider is on: it must be an absolute URL that is `https`, or `http` on `localhost` or `127.0.0.1`. Duplicates are
+collapsed. A bad entry stops the start, and the message names the provider, the setting and the value:
+
+```text
+Login provider 'google': web callback URL 'http://app.example.com/login/callback' (Area:Web:LoginCallbackUrls) must use https, or http on localhost or 127.0.0.1.
+```
+
+The single setting keeps working alone. When both are set, the single one is the target and the list adds to
+the allowed set; with the list alone, its first entry is the target. The target is the only address the
+callback redirects to.
+
+A machine reached over plain `http` by its network address (`http://192.168.1.20:8081`) is refused: serve the web
+client over https, or reach it as `localhost`.
+
+## Rate limit on sign-in
+
+`POST /auth/login`, `POST /auth/register`, `POST /auth/oidc/token`, `GET /auth/oidc/{provider}/start` and
+`GET /auth/oidc/callback` are limited to a number of requests per fixed window, **per client address and per
+endpoint**. Nothing else is limited (`/areas`, `/about.json`, `/health`, `/auth/oidc/providers`, `/me`). A request
+over the limit gets `429` with a `Retry-After` header (seconds) and the usual problem body, with `"code": "rate_limited"`:
+
+```json
+{ "status": 429, "detail": "Too many attempts. Try again in 42 seconds.", "code": "rate_limited" }
+```
+
+| Setting (`.env`) | Key | Default |
+| --- | --- | --- |
+| `AUTH_RATE_LIMIT_PERMITS` | `RateLimiting:Auth:PermitLimit` | `10` |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | `RateLimiting:Auth:WindowSeconds` | `60` |
+| `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR` | `RateLimiting:TrustForwardedFor` | `false` |
+
+A value that is not a whole number of at least 1 stops the start and names the key.
+
+**Behind a reverse proxy**, every request arrives from the proxy's address, so by default all users share one
+limit. Set `AUTH_RATE_LIMIT_TRUST_FORWARDED_FOR=true` and the server counts the **last** `X-Forwarded-For` entry,
+the one a single proxy in front of it appends. Do this only if the API cannot be reached except through that
+proxy: otherwise a client writes the header itself and picks its own address. Without a proxy, leave it `false`.
+An IPv6 client counts as its `/64`.
 
 ## Test and format
 
@@ -197,6 +264,7 @@ fails if an attribute of a registered node has no `ErrorMessage` or if a message
 | `src/Area.Connectors.Discord` | Discord connector (webhook URL): `discord.send_webhook_message`, `discord.send_embed_message` |
 | `src/Area.Connectors.Ntfy` | Push notifications through ntfy: `ntfy.send_notification`, `ntfy.send_priority_notification` (server set by `NTFY_SERVER`) |
 | `src/Area.Connectors.Gmail` | Gmail connector: `gmail.new_message` (trigger), `gmail.send_email` (reaction) |
+| `src/Area.Connectors.Notion` | Notion connector (OAuth2): `notion.new_page` (trigger), `notion.create_page` (reaction) |
 | `src/Area.Api` | Composition root (`Program.cs`), endpoints, OpenAPI |
 | `tests/*` | xUnit tests, one project per layer |
 

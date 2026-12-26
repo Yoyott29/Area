@@ -446,6 +446,24 @@ abstract class AppLocalizations {
   /// **'No new event'**
   String get noNewEvent;
 
+  /// No description provided for @checkNowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this automation now and check for new events'**
+  String get checkNowAction;
+
+  /// No description provided for @retryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry loading the list'**
+  String get retryAction;
+
+  /// No description provided for @runEntryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution {status}, {when}, {count, plural, =0{no step} =1{1 step} other{{count} steps}}'**
+  String runEntryLabel(String status, String when, int count);
+
   /// No description provided for @lastRun.
   ///
   /// In en, this message translates to:
