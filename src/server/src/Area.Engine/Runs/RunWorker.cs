@@ -40,6 +40,12 @@ public sealed class RunWorker(
         }
 
         var run = claimed.Run;
+        if (run.Resume is { } resume)
+        {
+            await ResumeAsync(claimed, resume, ct);
+            return true;
+        }
+
         var node = TriggerNode.From(run.Definition);
         var step = node is null ? null : new PollStep(node.Id, node.Type, node.Parameters, run.Attempts + 1);
 
@@ -76,7 +82,7 @@ public sealed class RunWorker(
 
         // Outside the try on purpose: a database error while recording is not the trigger's
         // failure. It reaches the loop, the transaction rolls back and the run is taken again.
-        var acted = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct);
+        var acted = await claimed.SucceedAsync(step!, events, nextCursor, clock.GetUtcNow(), ct, reactionsFollow: !plan.IsEmpty);
 
         logger.Log(
             acted.Count > 0 ? LogLevel.Information : LogLevel.Debug,
@@ -93,17 +99,42 @@ public sealed class RunWorker(
         // drop it. The other unseen events are not marked seen and the cursor stays where it was: the
         // trigger reports them again and a later tick's run acts on each, one per run.
         //
-        // The run is already committed as succeeded; each later step is saved as it finishes, and
-        // FinishRunAsync turns the run to failed when one of them did.
+        // The run is already committed as running; each later step is saved as it finishes, and
+        // FinishRunAsync says how the run ended: succeeded, failed, waiting for a retry or dead-lettered.
         var first = events.FirstOrDefault(e => acted.Contains(e.Key));
         if (!plan.IsEmpty && first is not null)
         {
             var executor = new ReactionExecutor(registry, scopes, clock, options.Value, logger);
-            await executor.RunAsync(claimed, node!.Id, plan, first, ct);
-            await claimed.FinishRunAsync(clock.GetUtcNow(), ct);
+            var outcome = await executor.RunAsync(claimed, node!.Id, plan, first.Output, resume: null, ct);
+            await claimed.FinishRunAsync(outcome, clock.GetUtcNow(), ct);
         }
 
         return true;
+    }
+
+    // A retry (or a replay) of a run whose trigger already acted: the event is the one recorded on the
+    // run, never a new poll, and the steps that succeeded are skipped.
+    private async Task ResumeAsync(IClaimedRun claimed, ResumeState resume, CancellationToken ct)
+    {
+        var run = claimed.Run;
+        await claimed.ResumeAsync(clock.GetUtcNow(), ct);
+
+        RunOutcome outcome;
+        try
+        {
+            var plan = ReactionPlan.From(run.Definition);
+            var triggerId = TriggerNode.From(run.Definition)!.Id;
+            var executor = new ReactionExecutor(registry, scopes, clock, options.Value, logger);
+            outcome = await executor.RunAsync(claimed, triggerId, plan, resume.TriggerOutput, resume, ct);
+        }
+        catch (PermanentNodeException exception)
+        {
+            // A replay takes the workflow as it is now, which may no longer be readable.
+            outcome = new RunOutcome("failed", exception.Code, null);
+        }
+
+        await claimed.FinishRunAsync(outcome, clock.GetUtcNow(), ct);
+        logger.LogInformation("Run {RunId} of area {AreaId} resumed: {Status}.", run.RunId, run.AreaId, outcome.Status);
     }
 
     private async Task<(List<PolledEvent> Events, JsonElement? NextCursor)> PollAsync(QueuedRun run, TriggerNode? node, CancellationToken ct)

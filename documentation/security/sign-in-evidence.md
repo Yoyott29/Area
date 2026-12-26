@@ -65,7 +65,7 @@ already required to be an absolute http(s) URL but could be plain `http` on any 
 
 After the change, in `src/server/tests/Area.Api.Tests`, through the real pipeline on PostgreSQL 19:
 
-- With the limit set to 3, each of the five endpoints answered its first three requests with something other
+- With the limit set to 3, each of the six endpoints answered its first three requests with something other
   than 429 and the fourth with `429` (`AuthRateLimitTests`).
 - The refusal had content type `application/problem+json`, `"status": 429` and `"code": "rate_limited"`.
   `Retry-After` was present once, a whole number between 1 and the 60-second window, and the `detail` text
@@ -93,9 +93,10 @@ After the change, in `src/server/tests/Area.Api.Tests`, through the real pipelin
   site, redirected to the configured page every time, with no query string and nothing of the other site in
   the address, both on success and on an error. A `return_to` on the start request, naming an address that is
   in the allow list, changed nothing either (`LoginCallbackRedirectTests`).
-- Current result: `Area.Api.Tests` 365 passed, 0 failed, the five other test projects at 0 failed (Discord 42,
-  GitHub 79, Connectors 97, Core 84, Engine 141), `dotnet build Area.sln -c Release -warnaserror` at 0
-  warnings and `dotnet format Area.sln --verify-no-changes` clean, all in the SDK image the Dockerfile uses.
+- Current result, on the branch that adds the confirmation resend: `Area.Api.Tests` 377 passed, 0 failed, the
+  five other test projects at 0 failed (Discord 42, GitHub 79, Connectors 169, Core 85, Engine 144),
+  `dotnet build Area.sln -c Release -warnaserror` at 0 warnings and `dotnet format Area.sln
+  --verify-no-changes` clean, all in the SDK image the Dockerfile uses.
 
 ## Protection mechanism
 
@@ -103,7 +104,7 @@ After the change, in `src/server/tests/Area.Api.Tests`, through the real pipelin
   (`AuthRateLimitOptions` and `AuthRateLimiting` in `src/server/src/Area.Api/AuthRateLimiting.cs`). Ten a
   minute is far above a person mistyping a password and holds a script to 600 attempts an hour per address. A
   queue is not used: a request over the limit is refused at once.
-- **Where it applies.** `.RequireRateLimiting("auth")` on exactly five routes, in `AuthEndpoints.cs` and
+- **Where it applies.** ``.RequireRateLimiting("auth")` on exactly six routes, in `AuthEndpoints.cs` and
   `OidcEndpoints.cs`. The middleware is added by `Program.cs`, after CORS (so the browser can read the
   refusal) and before authentication (so a refused request costs no token read). Routes without the mark are
   not looked at.
@@ -145,7 +146,7 @@ dotnet test src/server/Area.sln -c Release --filter \
 
 | Attack | Replayed by | Result |
 |---|---|---|
-| A1, guess at any of the five endpoints | `Each_authentication_endpoint_is_refused_after_the_configured_number_of_requests` | refused with 429 once the budget is spent |
+| A1, guess at any of the six endpoints | `Each_authentication_endpoint_is_refused_after_the_configured_number_of_requests` | refused with 429 once the budget is spent |
 | A1, what the guesser is told | `A_refused_request_carries_the_problem_body_the_code_and_a_retry_after`, `The_web_client_can_read_the_refusal_and_its_retry_after_across_origins` | 429, `rate_limited`, `Retry-After`, readable cross-origin |
 | A1, a legitimate user next door | `Another_client_address_is_not_affected_when_the_proxy_header_is_trusted`, `Each_endpoint_has_its_own_budget`, `The_other_routes_are_never_limited` | other addresses, other endpoints and other routes keep working |
 | A1, waiting it out | `The_budget_comes_back_when_the_window_ends` | served again after the window |
@@ -170,7 +171,7 @@ No test was run against a build with the limiter removed. The refusals are asser
   request came from the proxy. If the API's port is reachable directly, the last entry is whatever the client
   wrote and the limit can be bypassed. Exactly one proxy is assumed: with two in a row the last entry is the
   inner proxy's address, so all clients share one budget. There is no list of known proxies and no hop count.
-- **Only five routes.** `/auth/oidc/providers`, `/me`, the connection routes (`/connections/...`) and
+- **Only six routes.** `/auth/oidc/providers`, `/me`, the connection routes (`/connections/...`) and
   everything behind a token are not limited. `/about.json` and `/health` are untouched on purpose.
 - **The list does not choose.** The callback always returns to the first allowed entry. The other entries are
   accepted and checked but nothing selects them: no request may carry a return address, so there is nothing to
