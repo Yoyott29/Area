@@ -8,15 +8,21 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Area.Api.Endpoints;
 
-// Answer of GET /connections/{serviceId}/start: the page the browser must open.
+/// <summary>
+/// The provider page the browser must open, to connect a service or to sign in, and the time after which
+/// that attempt is refused.
+/// </summary>
 public sealed record AuthorizationStartResponse(string AuthorizationUrl, DateTimeOffset ExpiresAt);
 
-// Answer of GET /connections/callback: the connected account, never a token.
+/// <summary>The account that was just connected to a service, with the scopes it granted. Never carries a token.</summary>
 public sealed record ConnectionResponse(
     string ServiceId, string ExternalAccount, string? Scopes, DateTimeOffset? ExpiresAt, string Status);
 
-// One item of GET /connections. Status: connected, needs_reconnect or not_connected. Credential: the token the
-// service's nodes run on for this user, user_grant, deployment_token or none.
+/// <summary>
+/// One OAuth2 service and the caller's connection to it. status is connected, needs_reconnect or
+/// not_connected. credential names the token the service's nodes run on for this user: user_grant,
+/// deployment_token or none.
+/// </summary>
 public sealed record ConnectionStatusResponse(
     string ServiceId, bool Connectable, string Status, string? ExternalAccount, string Credential);
 
@@ -30,6 +36,9 @@ public static class ConnectionEndpoints
             .RequireAuthorization()
             .WithName("ListConnections")
             .WithSummary("Connection status of every OAuth2 service, and which credential its nodes use.")
+            .WithDescription(
+                "Lists every OAuth2 service of the catalogue with the caller's connection status, the connected account, and the credential its nodes would run on. "
+                + "Nothing to send but the bearer token. A service with connectable false has no OAuth2 provider configured on this server, so it cannot be connected.")
             .Produces(StatusCodes.Status401Unauthorized);
 
         // The bearer token travels in a header, which a browser navigation cannot set. So start
@@ -38,6 +47,10 @@ public static class ConnectionEndpoints
             .RequireAuthorization()
             .WithName("StartConnection")
             .WithSummary("Begin the OAuth2 authorization of a service; returns the provider URL to open.")
+            .WithDescription(
+                "Starts connecting the caller's account of the service named in the path, for example github or gmail. "
+                + "The client opens authorizationUrl in a browser before expiresAt; the provider then sends the user to GET /connections/callback. "
+                + "A service with no OAuth2 provider configured on this server answers 404.")
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -46,6 +59,11 @@ public static class ConnectionEndpoints
         connections.MapGet("/callback", Callback)
             .WithName("CompleteConnection")
             .WithSummary("Where the provider sends the user back; stores the tokens of the connected account.")
+            .WithDescription(
+                "Opened by the provider's redirect, never called by a client: the provider supplies state, and code or error. "
+                + "No bearer token is needed because the one-time state, created by GET /connections/{serviceId}/start, says which user is connecting. "
+                + "It stores the tokens encrypted and returns the connected account, never a token.")
+            .WithoutBearer()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status502BadGateway)

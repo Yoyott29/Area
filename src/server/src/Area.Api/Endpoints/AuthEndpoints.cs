@@ -11,19 +11,19 @@ using Npgsql;
 
 namespace Area.Api.Endpoints;
 
-// Body of POST /auth/register.
+/// <summary>Body of POST /auth/register: the email address and the password of the new account.</summary>
 public sealed record RegisterRequest(string Email, string Password);
 
-// A user as the API shows it (never the password hash).
+/// <summary>A user account as the API shows it, never with its password.</summary>
 public sealed record UserResponse(Guid Id, string Email, string Locale);
 
-// Body of POST /auth/login.
+/// <summary>Body of POST /auth/login: the email address and the password of an existing account.</summary>
 public sealed record LoginRequest(string Email, string Password);
 
-// Login response: the token for protected routes.
+/// <summary>The access token to send as a bearer token on the protected routes, and when it stops working.</summary>
 public sealed record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
-// Body of POST /auth/confirm/resend.
+/// <summary>Body of POST /auth/confirm/resend: the email address a new confirmation link is sent to.</summary>
 public sealed record ResendConfirmationRequest(string Email);
 
 public static class AuthEndpoints
@@ -48,10 +48,21 @@ public static class AuthEndpoints
         auth.MapPost("/register", Register)
             .WithName("Register")
             .WithSummary("Create an account with an email and a password.")
+            .WithDescription(
+                "Creates an account from an email address and a password of 8 to 128 characters, and returns the new user. "
+                + "It does not log in: call POST /auth/login next. An email that already has an account answers 409. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
+            .WithoutBearer()
             .RequireRateLimiting(AuthRateLimiting.PolicyName);
         auth.MapPost("/login", Login)
             .WithName("Login")
             .WithSummary("Log in with an email and a password. 403 with code email_not_confirmed until the e-mail is confirmed.")
+            .WithDescription(
+                "Trades an email and a password for an access token, to send in the header Authorization: Bearer on the protected routes until expiresAt. "
+                + "An unknown email and a wrong password both answer 401, so the answer never reveals which accounts exist. "
+                + "An account whose e-mail is not confirmed yet answers 403 with the code email_not_confirmed: open the link of the confirmation mail first. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
+            .WithoutBearer()
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireRateLimiting(AuthRateLimiting.PolicyName);
@@ -60,14 +71,29 @@ public static class AuthEndpoints
         auth.MapGet("/confirm", Confirm)
             .WithName("ConfirmEmail")
             .WithSummary("The link of the confirmation mail: confirms the account, then sends the browser to the web client's login page with confirmed=true or confirmed=false.")
+            .WithDescription(
+                "Opened in a browser from the link of the confirmation mail; nothing is sent but the token query parameter, which is the proof, so no bearer token is asked for. "
+                + "It confirms the account the token belongs to: a token is valid once and for 24 hours, and the address of the page is kept, so a user can reload it. "
+                + "The browser then lands on the login page with confirmed=true, or confirmed=false when the token is unknown, already used or expired. "
+                + "A server with no web address configured answers the same news as plain text: 200 when the account is confirmed, 400 when the link is not. "
+                + "The path only serves GET: another method answers 405 with an Allow header and an empty body.")
+            .WithoutBearer()
             .Produces(StatusCodes.Status302Found)
             .Produces<string>(StatusCodes.Status200OK, "text/plain")
-            .Produces<string>(StatusCodes.Status400BadRequest, "text/plain");
+            .Produces<string>(StatusCodes.Status400BadRequest, "text/plain")
+            .DocumentMethodNotAllowed();
         // Public, and it sends a mail on every call: the same limit as register holds a script from
         // filling a mailbox.
         auth.MapPost("/confirm/resend", ResendConfirmation)
             .WithName("ResendConfirmation")
             .WithSummary("Send a new confirmation link. Always 202, so the answer never tells whether the address has an account.")
+            .WithDescription(
+                "Sends a new confirmation link to an email address, for a user who lost the first mail: send the address and get 202, with an empty body. "
+                + "The answer is the same for an address that has no account, or one already confirmed: in both cases no mail leaves the server, and the answer never reveals which accounts exist. "
+                + "The link it sends replaces nothing: the older link still works until it is opened or expires. "
+                + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
+            .WithoutBearer()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
         // The logged-in user (needs the token).
@@ -76,6 +102,9 @@ public static class AuthEndpoints
             .WithName("GetMe")
             .WithTags("Auth")
             .WithSummary("The logged-in user, read from the bearer token.")
+            .WithDescription(
+                "Returns the account the bearer token belongs to: its id, email and locale. "
+                + "Nothing to send but the token; a token whose account no longer exists answers 401.")
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;

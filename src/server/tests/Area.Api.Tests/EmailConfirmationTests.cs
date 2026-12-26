@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Area.Api.Auth;
 using Area.Api.Endpoints;
@@ -77,6 +78,19 @@ public sealed class EmailConfirmationTests(ApiDatabaseFixture api) : IClassFixtu
         var second = _mailer.LinkFor(email);
         Assert.NotEqual(first, second);
         Assert.EndsWith("confirmed=true", (await client.GetAsync(PathOf(second))).Headers.Location!.ToString());
+    }
+
+    // The published behavior of the route, pinned here so a later change to a 400 is a decision and not a
+    // surprise: the answer never tells anything about the address, not even when there is none to read.
+    [Fact]
+    public async Task Resend_answers_202_even_when_the_body_has_no_email()
+    {
+        var client = Client();
+
+        var refused = await client.PostAsync("/auth/confirm/resend",
+            new StringContent("""{"email":null}""", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.Accepted, refused.StatusCode);
     }
 
     private HttpClient Client() =>

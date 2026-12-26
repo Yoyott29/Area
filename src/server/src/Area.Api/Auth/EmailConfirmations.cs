@@ -83,7 +83,9 @@ public sealed class EmailConfirmations(AreaDb db, IAccountMailer mailer, TimePro
 
     /// <summary>Stores a new token for the user and mails the link. A mail that fails is logged, not thrown:
     /// the account exists and the user can ask for another link.</summary>
+    /// <param name="user">The account the link is sent to.</param>
     /// <param name="apiBaseUrl">The public address of this API, which the link points to.</param>
+    /// <param name="ct">Cancels the save of the token and the mail that follows it.</param>
     public async Task SendAsync(User user, string apiBaseUrl, CancellationToken ct)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
