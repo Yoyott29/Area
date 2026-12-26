@@ -5,7 +5,9 @@ AREA connects services: when an **action** happens in one service (for example a
 Epitech project, team of four. **Status: MVP.** The API (accounts, automations, run history), the engine (scheduler, condition, reactions, retries), the web client and the Android app exist; OAuth2 service connections are in progress. The catalogue has 5 services: Timer, GitHub, Discord, ntfy and Gmail.
 
 - [Documentation](#documentation)
+- [Run it locally (developers)](#run-it-locally-developers)
 - [Run AREA on a clean machine](#run-area-on-a-clean-machine)
+- [Deployment](#deployment)
 - [Repository layout](#repository-layout)
 
 ## Stack
@@ -17,6 +19,19 @@ Epitech project, team of four. **Status: MVP.** The API (accounts, automations, 
 | Web client | SvelteKit + Svelte 5 + JavaScript + Paraglide | Shared components, French and English interface |
 | Mobile client | Flutter (Android `.apk`) | One codebase, simplest path for a team new to mobile |
 | Launch | Docker Compose | One command starts everything |
+| Deploy | GitHub Actions, SSH, Docker Compose | A merge on `main` builds the images and restarts the API and the web client on one host, see [Deployment](#deployment) |
+
+## Run it locally (developers)
+
+Nothing about deployment changes how you work. Docker and Git installed, then, from the repository root:
+
+```bash
+cp .env.example .env              # once
+docker compose up --build         # database + API (8080) + web client (8081); add -d for the background
+docker compose down               # stop, keep the data (add -v to also wipe the database)
+```
+
+`docker-compose.yml` still builds from your working tree: it is never pointed at a registry, and the files used for deployment (`deploy/`) are not read by it. The sections below start from a machine with nothing on it.
 
 ## Run AREA on a clean machine
 
@@ -173,6 +188,120 @@ docker compose down        # stop and remove the containers, keep the data
 docker compose down -v     # also delete the database volume (every account and automation)
 ```
 
+## Deployment
+
+A merge on `main` is enough: the pipeline builds the images, checks everything it can before touching the host, and restarts the API and the web client on it. The database container is never recreated, so the data survives every deployment.
+
+```text
+push on main ──> Images (.github/workflows/images.yml)    build server + web, push main-<sha7> and main
+                      │ succeeded
+                      ▼
+                 Deploy (.github/workflows/deploy.yml)
+                      1. pre-flight   deploy/preflight.sh   compose parses · image tags exist · health answers
+                      2. ship         deploy/ship.sh        copy docker-compose.yml + deploy/ over SSH
+                      3. restart      deploy/deploy.sh      on the host: pull, db untouched, server, then web
+                      4. verify       the public health endpoint answers
+```
+
+The host needs one unprivileged SSH user that can run Docker, the compose file and a `.env`. It never builds anything and holds no source code.
+
+### Image tags
+
+Both images (`area-server` and `area-web`, built from `src/server` and `src/web-client`, the contexts of `docker-compose.yml`) get two tags, for a push of `main` at commit `1a2b3c4…`:
+
+| Tag | Meaning |
+| --- | --- |
+| `main-1a2b3c4` | **Immutable.** Branch or tag name, then the short commit SHA. This is what a host runs and what a rollback names. |
+| `main` | Moves with the branch. For people; never deployed. |
+
+There is no `latest`. `dev` pushes and `v*` tags are built the same way (`dev-<sha7>`, `v1.4-<sha7>`) but only `main` is deployed. Every image also carries the commit in its labels: `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' <image>`. The mobile image is not built here: it sits behind the `mobile` profile and is not part of a deployment.
+
+### Where the secrets and settings are configured
+
+Nothing below is in the repository. In GitHub: **Settings → Secrets and variables → Actions** (or the `production` environment, if you want required reviewers on deployments).
+
+| Kind | Name | Used for |
+| --- | --- | --- |
+| Variable | `IMAGE_PREFIX` | `<registry>/<namespace>` the images are pushed under, registry host first, e.g. `<registry>/<organisation>` |
+| Secret | `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` | Push the images, and read them in the pre-flight |
+| Variable | `PUBLIC_API_URL` | Optional. API address **as a browser reaches it**, baked into the web image at build time. Unset: `http://localhost:8080`, which only works for a browser on the host itself. |
+| Variable | `DEPLOY_HEALTH_URL` | Public URL of the API's `/health`, checked before and after a deployment |
+| Secret | `DEPLOY_HOST`, `DEPLOY_USER` | Where to connect, and as which unprivileged user |
+| Secret | `DEPLOY_SSH_KEY` | Private key of that user (a key made for this and nothing else) |
+| Secret | `DEPLOY_KNOWN_HOSTS` | The host's public key, from `ssh-keyscan -t ed25519 <host>`. Compare its fingerprint with the host's own before saving it: the connection is refused for any other key. |
+| Variable | `DEPLOY_DIR` | Optional. Directory on the host, relative to the user's home. Default `area`. |
+
+With `IMAGE_PREFIX` or the registry secrets absent, **Images** still builds both images (a broken Dockerfile still turns the branch red), prints a notice and pushes nothing: the job is green. With any of the settings above absent, **Deploy** prints which ones are needed and does nothing: also green. A repository without a host yet never fails because of this.
+
+`PUBLIC_API_URL` is also asked by the host's `.env` (the server uses it to build its sign-in callback): set the same value in both places. Changing it means running **Images** again (Actions → Images → Run workflow) and deploying the new tag.
+
+### One-time setup of the host
+
+1. Docker with Compose 2.24.4 or later, and a user that is **not** root, has no `sudo`, and is in the `docker` group. Its `~/.ssh/authorized_keys` holds the public half of `DEPLOY_SSH_KEY`.
+2. Log in to the registry once as that user, with a **read-only** token: `docker login <registry>`.
+3. Create the directory and the `.env`. The `.env` stays on the host: the pipeline never sends or overwrites it.
+
+   ```bash
+   mkdir -p ~/area
+   # copy .env.example from the repository to ~/area/.env, then replace the demo values:
+   # POSTGRES_PASSWORD, JWT_SECRET (openssl rand -base64 48), TOKEN_ENCRYPTION_KEY (openssl rand -base64 32),
+   # PUBLIC_API_URL, PUBLIC_WEB_URL and CORS_ALLOWED_ORIGINS for the address people use
+   ```
+
+4. The database lives in the volume `<project>_db_data`, and the pipeline runs the stack as the compose project `area` unless `~/area/.env` says otherwise. If a stack already runs on this host from a manual `docker compose up`, the project is the name of the directory it was started from: add `COMPOSE_PROJECT_NAME=<that name>` to `~/area/.env`, or the first deployment starts on an empty database next to the old one. `docker volume ls` shows the existing `…_db_data`.
+5. First deployment only: nothing answers on the health URL yet, so start **Deploy** by hand with the box *first_deploy* ticked and a tag that **Images** has pushed (Actions → Deploy → Run workflow). Every later one is automatic.
+
+### Deploy
+
+Merge into `main`. That is all: **Images** then **Deploy** run by themselves, and the run page shows the tag that was deployed. To deploy by hand, start **Deploy** from the Actions tab with a tag, or from a terminal:
+
+```bash
+gh workflow run deploy.yml -f tag=main-1a2b3c4
+```
+
+### Roll back
+
+Every release stays in the registry under its immutable tag, so going back is a deployment of the previous tag: nothing is rebuilt and the database is not touched. One command, on the host:
+
+```bash
+ssh <deploy-user>@<deploy-host> 'cd area && bash deploy/rollback.sh'                    # the release before the current one
+ssh <deploy-user>@<deploy-host> 'cd area && bash deploy/rollback.sh main-1a2b3c4'       # a given tag
+```
+
+Or without a terminal on the host, the same workflow with the older tag: `gh workflow run deploy.yml -f tag=main-1a2b3c4`. The tags that ran on a host, oldest first, are in `~/area/.deploy-state/history`. `bash deploy/rollback.sh --dry-run` prints what it would run.
+
+A deployment that does not become healthy puts the previous release back by itself and fails the run, so the host is not left half-way; the rollback command is for a release that is healthy but wrong.
+
+Rolling back restarts the code only. A database migration that the newer server applied stays applied: the server applies the migrations of the code it runs at every start, and does not undo them.
+
+### The pre-flight check
+
+`deploy/preflight.sh` runs on the runner before anything is sent. It runs every check, names each one that failed and stops the deployment:
+
+| Check | Fails when |
+| --- | --- |
+| `compose` | the compose files do not parse together, do not define `db`, `server` and `web`, do not resolve to exactly the two images of this tag, or a service still has a `build:` |
+| `tags` | either image of the tag is missing in the registry (never pushed, or no read access) |
+| `health` | the health URL of the stack running now does not answer 2xx, so a deployment never starts on top of a host that is already unhealthy |
+
+```bash
+bash deploy/preflight.sh --tag main-1a2b3c4 --prefix <registry>/<namespace> --health-url http://localhost:8080/health
+```
+
+### What has been exercised, and what is only written
+
+Written and syntax-checked on a machine with no deployment target. **No deployment has run yet**: the first real one is the first time the SSH path, the registry and the host-side script meet.
+
+| Part | Status |
+| --- | --- |
+| `docker-compose.yml` + `deploy/compose.images.yml` | **Run for real**: `docker compose config` resolves the two images of a tag, no `build:` left, `db` unchanged |
+| `deploy/preflight.sh` | **Run for real**: `compose` passes, `health` passes and fails as expected against a local stack, `tags` fails with the right message against a registry that does not exist. A `tags` check that *passes* has not been seen. |
+| `deploy/images.sh`, `deploy/deploy.sh`, `deploy/ship.sh`, `deploy/rollback.sh` | **Dry run only**: the commands they print are the commands they run, but none of them has touched Docker or SSH. `deploy/rollback.sh` picks its target from a history file, tested with a made-up one. |
+| `images.yml`, `deploy.yml` | **Not run.** YAML syntax checked, `shellcheck` clean on the scripts; GitHub has never executed them. |
+| Registry push, SSH, the host's `.env`, the health wait, the automatic rollback after an unhealthy start | **Not exercised**: they need the host. |
+
+Not covered by design: the pipeline does not check that CI is green on the commit it deploys. Protect `main` so that only pull requests with a green CI reach it.
+
 ## Repository layout
 
 ```text
@@ -183,6 +312,8 @@ documentation/AREA/        documentation site (cd documentation/AREA && npm ci &
 documentation/security/    evidence notes of the security features
 explorations/              Plan-milestone experiments (not the product)
 docker-compose.yml         the whole stack
+deploy/                    deployment: image build, pre-flight, host script, rollback, compose override for built images
+.github/workflows/         ci.yml (checks), images.yml (build + push), deploy.yml (deployment), and the repository automations
 .env.example               configuration template
 HOWTOCONTRIBUTE.md         commit norm, branches, pull requests, adding a connector
 ```

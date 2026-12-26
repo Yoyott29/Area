@@ -32,6 +32,16 @@ cp .env.example .env && docker compose up --build    # http://localhost:8080
 | `GET /openapi.json` | OpenAPI document of the API |
 | `GET /about.json` | Services, actions and reactions, generated from the node registry |
 
+### Deployment
+
+The server image is built from this directory (`src/server/Dockerfile`, context `src/server`) by the
+**Images** workflow on every push to `main` or `dev`, tagged `<branch>-<short SHA>`, and deployed from
+`main` by the **Deploy** workflow. It starts the same way as with `docker compose up`: the migrations
+are applied before the first request, and `GET /health` is what both the compose healthcheck and the
+deployment wait on. A new project under `src/` must be added to the `COPY` list of the Dockerfile, as
+CI already checks. How to deploy, roll back and configure the secrets: [deployment section of the root
+README](../../README.md#deployment).
+
 ### Connector credentials
 
 A node uses the account the user connected on the Services page (`/connections/{service}/start`)
