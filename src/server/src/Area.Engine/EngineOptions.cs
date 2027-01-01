@@ -39,4 +39,9 @@ public sealed class RetryOptions
 
     /// <summary>Share by which a wait may move either way, so runs that failed together do not retry together.</summary>
     public double Jitter { get; set; } = 0.2;
+
+    /// <summary>These options with the number of attempts an automation chose; the delays stay the server's.</summary>
+    public RetryOptions For(int? maxAttempts) => maxAttempts is not { } chosen
+        ? this
+        : new RetryOptions { MaxAttempts = chosen, BaseDelaySeconds = BaseDelaySeconds, Factor = Factor, Jitter = Jitter };
 }

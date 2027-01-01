@@ -39,6 +39,10 @@ public sealed class Run
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset? FinishedAt { get; set; }
+
+    /// <summary>When the failure mail of this run was handed to the mail service; null while none was. Set
+    /// before the mail leaves, so neither a replay nor a second worker sends another.</summary>
+    public DateTimeOffset? FailureNotifiedAt { get; set; }
 }
 
 /// <summary>One node (condition or reaction) inside a run.</summary>

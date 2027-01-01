@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Area.Abstractions;
 using Area.Api.Auth;
 using Area.Core.Registry;
@@ -20,11 +21,24 @@ namespace Area.Api.Endpoints;
 // The summaries of these records are the schema descriptions of /openapi.json, so they use the JSON names.
 // The workflow document (definition) is specified in ADR 02.
 
-/// <summary>Body of POST /areas: the name of the automation and its workflow document.</summary>
-public sealed record CreateAreaRequest(string Name, JsonElement Definition);
+/// <summary>
+/// Body of POST /areas: the name of the automation, its workflow document and its settings. retryMaxAttempts is
+/// the number of attempts a run gets, from 1 (never retried) to 6, or the server's own setting when absent;
+/// notifyOnFailure mails the owner when a run fails, and is false when absent.
+/// </summary>
+public sealed record CreateAreaRequest(
+    string Name, JsonElement Definition, int? RetryMaxAttempts = null, bool? NotifyOnFailure = null);
 
-/// <summary>Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged.</summary>
-public sealed record UpdateAreaRequest(bool? Enabled = null, string? Name = null, JsonElement? Definition = null);
+/// <summary>
+/// Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged. retryMaxAttempts is the
+/// number of attempts a run gets, from 1 (never retried) to 6; notifyOnFailure mails the owner when a run fails.
+/// </summary>
+public sealed record UpdateAreaRequest(
+    bool? Enabled = null,
+    string? Name = null,
+    JsonElement? Definition = null,
+    int? RetryMaxAttempts = null,
+    bool? NotifyOnFailure = null);
 
 /// <summary>
 /// One automation in a list, without its workflow document. lastRunStatus and lastRunAt describe the
@@ -41,7 +55,9 @@ public sealed record AreaSummary(
 
 /// <summary>
 /// One automation with its full workflow document. lastRunStatus and lastRunAt describe the most recent
-/// run, whatever its status; both are null while the automation has no run.
+/// run, whatever its status; both are null while the automation has no run. retryMaxAttempts is absent while
+/// the automation follows the server's own retry setting, and notifyOnFailure is absent while it is off.
+/// hookUrl is the address to show the user: a POST to it starts the automation.
 /// </summary>
 public sealed record AreaResponse(
     Guid Id,
@@ -51,7 +67,10 @@ public sealed record AreaResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string? LastRunStatus,
-    DateTimeOffset? LastRunAt);
+    DateTimeOffset? LastRunAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RetryMaxAttempts = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NotifyOnFailure = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HookUrl = null);
 
 /// <summary>One node of a run: its attempts and how it ended. The error fields are null unless the step failed.</summary>
 public sealed record RunStepResponse(
@@ -77,7 +96,7 @@ public sealed record RunResponse(
     string? ErrorCode,
     RunStepResponse[] Steps);
 
-/// <summary>The run that was queued, by a manual trigger or by a replay. The answer does not wait for it to execute.</summary>
+/// <summary>The run that was queued, by a manual trigger, a replay or an incoming webhook. The answer does not wait for it to execute.</summary>
 public sealed record RunQueuedResponse(Guid Id, string Status);
 
 public static class AreaEndpoints
@@ -169,6 +188,8 @@ public static class AreaEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // The public address other services call to start an automation.
+        app.MapHookEndpoints();
         return app;
     }
 
@@ -201,7 +222,9 @@ public static class AreaEndpoints
         ClaimsPrincipal user,
         [FromServices] AreaDb db,
         [FromServices] WorkflowValidator validator,
-        [FromServices] INodeRegistry registry)
+        [FromServices] INodeRegistry registry,
+        [FromServices] IConfiguration configuration,
+        HttpRequest request)
     {
         // The token is valid, but the account may have been deleted since.
         var userId = user.UserId();
@@ -215,6 +238,10 @@ public static class AreaEndpoints
         if (CheckName(name) is { } nameError)
         {
             errors.Add(nameError);
+        }
+        if (CheckRetry(body.RetryMaxAttempts) is { } retryError)
+        {
+            errors.Add(retryError);
         }
         if (errors.Count > 0)
         {
@@ -238,24 +265,31 @@ public static class AreaEndpoints
             TriggerType = triggerType,
             PollIntervalSeconds = Math.Max(60, (int)trigger.DefaultPollInterval.TotalSeconds), // the database refuses less than 60
             NextPollAt = now,
+            RetryMaxAttempts = body.RetryMaxAttempts,
+            NotifyOnFailure = body.NotifyOnFailure ?? false,
             CreatedAt = now,
             UpdatedAt = now,
         };
         db.Areas.Add(area);
         await db.SaveChangesAsync();
 
-        return TypedResults.Created($"/areas/{area.Id}", ToResponse(area));
+        return TypedResults.Created($"/areas/{area.Id}", WithHookUrl(ToResponse(area), request, configuration));
     }
 
     // Another user's automation gets 404 (not 403), so nobody can tell that the id exists.
-    private static async Task<Results<Ok<AreaResponse>, NotFound>> Get(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
+    private static async Task<Results<Ok<AreaResponse>, NotFound>> Get(
+        Guid id,
+        ClaimsPrincipal user,
+        [FromServices] AreaDb db,
+        [FromServices] IConfiguration configuration,
+        HttpRequest request)
     {
         var area = await ReadAsync(db, id, user.UserId());
         if (area == null)
         {
             return TypedResults.NotFound();
         }
-        return TypedResults.Ok(area);
+        return TypedResults.Ok(WithHookUrl(area, request, configuration));
     }
 
     private static async Task<Results<Ok<AreaResponse>, NotFound, ValidationProblem>> Update(
@@ -264,7 +298,9 @@ public static class AreaEndpoints
         ClaimsPrincipal user,
         [FromServices] AreaDb db,
         [FromServices] WorkflowValidator validator,
-        [FromServices] INodeRegistry registry)
+        [FromServices] INodeRegistry registry,
+        [FromServices] IConfiguration configuration,
+        HttpRequest request)
     {
         var userId = user.UserId();
         var area = await db.Areas.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId);
@@ -283,6 +319,10 @@ public static class AreaEndpoints
         {
             errors.AddRange(validator.Validate(definition));
         }
+        if (CheckRetry(body.RetryMaxAttempts) is { } retryError)
+        {
+            errors.Add(retryError);
+        }
         if (errors.Count > 0)
         {
             return ValidationProblems.From(errors);
@@ -297,6 +337,8 @@ public static class AreaEndpoints
         {
             area.Name = name;
         }
+        area.RetryMaxAttempts = body.RetryMaxAttempts ?? area.RetryMaxAttempts;
+        area.NotifyOnFailure = body.NotifyOnFailure ?? area.NotifyOnFailure;
         var now = DateTimeOffset.UtcNow;
         if (body.Definition is JsonElement updatedDefinition)
         {
@@ -311,7 +353,7 @@ public static class AreaEndpoints
         await db.SaveChangesAsync();
 
         // Read back with the last run, so PATCH says the same as GET.
-        return TypedResults.Ok((await ReadAsync(db, id, userId))!);
+        return TypedResults.Ok(WithHookUrl((await ReadAsync(db, id, userId))!, request, configuration));
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(Guid id, ClaimsPrincipal user, [FromServices] AreaDb db)
@@ -508,9 +550,26 @@ public static class AreaEndpoints
                 "Le nom doit contenir entre 1 et 100 caractères (espaces de début et de fin non comptés).",
                 ValidationParams.Of((ValidationParams.Min, 1), (ValidationParams.Max, 100)));
 
+    // The rule for the retry setting, shared by POST and PATCH. Null when it is valid or absent.
+    private static ValidationError? CheckRetry(int? attempts) =>
+        attempts is null or (>= AreaRow.MinRetryAttempts and <= AreaRow.MaxRetryAttempts)
+            ? null
+            : new ValidationError("retryMaxAttempts", ValidationCodes.OutOfRange,
+                string.Format(CultureInfo.InvariantCulture, ValidationMessages.Range,
+                    "retryMaxAttempts", AreaRow.MinRetryAttempts, AreaRow.MaxRetryAttempts),
+                ValidationParams.Of(
+                    (ValidationParams.Field, "retryMaxAttempts"),
+                    (ValidationParams.Unit, ValidationParams.Number),
+                    (ValidationParams.Min, AreaRow.MinRetryAttempts),
+                    (ValidationParams.Max, AreaRow.MaxRetryAttempts)));
+
+    private static AreaResponse WithHookUrl(AreaResponse area, HttpRequest request, IConfiguration configuration) =>
+        area with { HookUrl = HookEndpoints.UrlOf(area.Id, request, configuration) };
+
     // A new automation has not run yet.
     private static AreaResponse ToResponse(AreaRow area) =>
-        new(area.Id, area.Name, area.Enabled, area.Definition, area.CreatedAt, area.UpdatedAt, null, null);
+        new(area.Id, area.Name, area.Enabled, area.Definition, area.CreatedAt, area.UpdatedAt, null, null,
+            area.RetryMaxAttempts, area.NotifyOnFailure);
 
     // One automation of this user, with its last run, in one query. Null when it is not theirs.
     private static Task<AreaResponse?> ReadAsync(AreaDb db, Guid id, Guid? userId) =>
@@ -530,6 +589,9 @@ public static class AreaEndpoints
                     .Select(r => r.Status).FirstOrDefault(),
                 db.Runs.Where(r => r.AreaId == a.Id)
                     .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
-                    .Select(r => (DateTimeOffset?)r.CreatedAt).FirstOrDefault()))
+                    .Select(r => (DateTimeOffset?)r.CreatedAt).FirstOrDefault(),
+                a.RetryMaxAttempts,
+                a.NotifyOnFailure,
+                null)) // the address depends on the request: WithHookUrl adds it
             .FirstOrDefaultAsync();
 }

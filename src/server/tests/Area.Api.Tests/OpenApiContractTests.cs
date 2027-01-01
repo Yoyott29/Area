@@ -96,7 +96,7 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     private static readonly string[] PublicOperations =
     [
         "CompleteConnection", "CompleteLogin", "ConfirmEmail", "GetAbout", "GetHealth", "ListLoginProviders",
-        "Login", "LoginToken", "Register", "ResendConfirmation", "StartLogin",
+        "Login", "LoginToken", "ReceiveHook", "Register", "ResendConfirmation", "StartLogin",
     ];
 
     private static readonly string[] ListOperations =
