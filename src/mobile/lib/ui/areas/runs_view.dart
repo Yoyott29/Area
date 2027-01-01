@@ -167,13 +167,15 @@ class _StepTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final (icon, label, color) = runStatus(l10n, step.status);
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(nodeName(l10n, step.nodeType)),
-      subtitle: Text([
-        label,
-        if (step.errorMessage != null) step.errorMessage!,
-      ].join('\n')),
+    return MergeSemantics(
+      child: ListTile(
+        leading: Icon(icon, color: color),
+        title: Text(nodeName(l10n, step.nodeType)),
+        subtitle: Text([
+          label,
+          if (step.errorMessage != null) step.errorMessage!,
+        ].join('\n')),
+      ),
     );
   }
 }

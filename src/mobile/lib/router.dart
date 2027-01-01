@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import 'data/api/api_client.dart';
 import 'data/api/server_probe.dart';
 import 'data/areas/area_repository.dart';
 import 'data/auth/auth_repository.dart';
@@ -13,8 +14,12 @@ import 'ui/auth/auth_form_view_model.dart';
 import 'ui/auth/login_view.dart';
 import 'ui/auth/register_view.dart';
 import 'ui/home/home_view.dart';
+import 'ui/settings/account_source.dart';
 import 'ui/settings/server_address_view.dart';
 import 'ui/settings/server_address_view_model.dart';
+import 'ui/settings/settings_view.dart';
+import 'ui/settings/settings_view_model.dart';
+import 'ui/widgets/top_menu.dart';
 
 /// Screens that can be opened without being logged in.
 const _openRoutes = {'/server', '/login', '/register'};
@@ -26,6 +31,7 @@ GoRouter buildRouter({
   required AuthRepository auth,
   required AreaRepository areas,
 }) {
+  final account = HttpAccountSource(createApiClient(settings, session));
   return GoRouter(
     refreshListenable: Listenable.merge([settings, session]),
     initialLocation: '/',
@@ -44,12 +50,34 @@ GoRouter buildRouter({
       return null;
     },
     routes: [
+      // The app opens on the workflows.
+      GoRoute(path: '/', redirect: (context, state) => '/workflows'),
       GoRoute(
-        path: '/',
-        builder: (context, state) => HomeView(
+        path: '/dashboard',
+        builder: (context, state) =>
+            const PlaceholderView(page: AppPage.dashboard),
+      ),
+      GoRoute(
+        path: '/workflows',
+        builder: (context, state) => HomeView(viewModel: AreasViewModel(areas)),
+      ),
+      GoRoute(
+        path: '/services',
+        builder: (context, state) =>
+            const PlaceholderView(page: AppPage.services),
+      ),
+      GoRoute(
+        path: '/logs',
+        builder: (context, state) => const PlaceholderView(page: AppPage.logs),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => SettingsView(
           settings: settings,
           session: session,
-          viewModel: AreasViewModel(areas),
+          viewModel: SettingsViewModel(
+            AccountScope.maybeOf(context) ?? account,
+          ),
         ),
       ),
       GoRoute(

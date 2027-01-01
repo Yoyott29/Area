@@ -2,26 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/areas/area_repository.dart';
-import '../../data/storage/session_store.dart';
-import '../../data/storage/settings_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../areas/areas_view_model.dart';
 import '../areas/load_body.dart';
 import '../theme.dart';
-import '../widgets/language_switcher.dart';
 import '../widgets/status.dart';
+import '../widgets/top_menu.dart';
 
 /// The user's automations: switch them on or off, open their executions.
 class HomeView extends StatefulWidget {
-  const HomeView({
-    super.key,
-    required this.settings,
-    required this.session,
-    required this.viewModel,
-  });
+  const HomeView({super.key, required this.viewModel});
 
-  final SettingsStore settings;
-  final SessionStore session;
   final AreasViewModel viewModel;
 
   @override
@@ -69,19 +60,13 @@ class _HomeViewState extends State<HomeView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.homeTitle),
+      appBar: TopBar(
+        current: AppPage.workflows,
         actions: [
           IconButton(
             tooltip: l10n.refresh,
             icon: const Icon(Icons.refresh),
             onPressed: vm.load,
-          ),
-          IconButton(
-            tooltip: l10n.logout,
-            icon: const Icon(Icons.logout),
-            // The router sends the user back to the login screen.
-            onPressed: widget.session.clear,
           ),
         ],
       ),
@@ -112,19 +97,6 @@ class _HomeViewState extends State<HomeView> {
                     ? null
                     : (value) => _toggle(area, value),
               ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.homeConnectedTo(widget.settings.serverUrl ?? ''),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AreaColors.muted),
-            ),
-            const SizedBox(height: 8),
-            const LanguageSwitcher(),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => context.go('/server'),
-              child: Text(l10n.changeServer),
-            ),
           ],
         ),
       ),
@@ -148,47 +120,62 @@ class _AreaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final last = area.lastRunStatus;
+    // The tile is announced as one thing, in the order it is drawn.
+    final spoken = [
+      area.name,
+      nodeName(l10n, area.triggerType),
+      area.enabled ? l10n.areaOn : l10n.areaOff,
+      if (last != null) l10n.lastRun(runStatus(l10n, last).$2),
+    ].join(', ');
     return Card(
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
+            child: Semantics(
+              container: true,
+              button: true,
+              label: spoken,
+              excludeSemantics: true,
+              // Excluding the children also drops the InkWell's tap action.
               onTap: onOpen,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      area.name,
-                      style: const TextStyle(
-                        color: AreaColors.heading,
-                        fontFamily: displayFont,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      nodeName(l10n, area.triggerType),
-                      style: const TextStyle(color: AreaColors.muted),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        StatusPill(
-                          icon: area.enabled ? Icons.bolt : Icons.pause,
-                          label: area.enabled ? l10n.areaOn : l10n.areaOff,
-                          color: area.enabled
-                              ? AreaColors.success
-                              : AreaColors.muted,
+              child: InkWell(
+                onTap: onOpen,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        area.name,
+                        style: const TextStyle(
+                          color: AreaColors.heading,
+                          fontFamily: displayFont,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
-                        if (last != null) _lastRun(l10n, last),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nodeName(l10n, area.triggerType),
+                        style: const TextStyle(color: AreaColors.muted),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          StatusPill(
+                            icon: area.enabled ? Icons.bolt : Icons.pause,
+                            label: area.enabled ? l10n.areaOn : l10n.areaOff,
+                            color: area.enabled
+                                ? AreaColors.success
+                                : AreaColors.muted,
+                          ),
+                          if (last != null) _lastRun(l10n, last),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

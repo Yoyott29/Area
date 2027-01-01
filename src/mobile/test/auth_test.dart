@@ -1,6 +1,7 @@
 import 'package:area_mobile/data/auth/auth_repository.dart';
 import 'package:area_mobile/data/storage/session_store.dart';
 import 'package:area_mobile/ui/auth/auth_form_view_model.dart';
+import 'package:area_mobile/ui/home/home_view.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,7 +152,7 @@ void main() {
       await pumpApp(tester, h);
       await fillAndSubmit(tester, email: 'a@b.co', password: 'secret');
       expect(h.auth.calls, ['login a@b.co secret']);
-      expect(find.text('Connected to http://s:8080'), findsOneWidget);
+      expect(find.byType(HomeView), findsOneWidget);
       expect((await h.storage.read())?.accessToken, 'token-123');
     });
 
@@ -216,14 +217,15 @@ void main() {
       await tester.tap(find.text('Create an account'));
       await tester.pumpAndSettle();
       await fillAndSubmit(tester, email: 'a@b.co', password: 'secret');
-      expect(find.text('Connected to http://s:8080'), findsOneWidget);
+      expect(find.byType(HomeView), findsOneWidget);
     });
 
     testWidgets('logout returns to the login screen', (tester) async {
       final h = await makeHarness(
           serverUrl: 'http://s:8080', savedSession: validSession());
       await pumpApp(tester, h);
-      await tester.tap(find.byTooltip('Log out'));
+      await openPage(tester, 'Settings');
+      await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(find.text('Log in'), findsWidgets);
       expect(await h.storage.read(), isNull);

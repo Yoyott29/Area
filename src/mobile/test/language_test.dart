@@ -35,12 +35,13 @@ void main() {
     expect(find.text('a@b.co'), findsOneWidget);
   });
 
-  testWidgets('the home screen has the buttons, and they are accessible',
+  testWidgets('the settings screen has the buttons, and they are accessible',
       (tester) async {
     final semantics = tester.ensureSemantics();
     final h = await makeHarness(
         serverUrl: 'http://x:8080', savedSession: validSession());
     await pumpApp(tester, h);
+    await openPage(tester, 'Settings');
 
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
