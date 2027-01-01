@@ -112,6 +112,7 @@ public sealed class ConnectionStartTests(ApiDatabaseFixture api) : IClassFixture
         var google = Assert.IsType<OAuthProvider>(providers.ForService("gmail"));
         Assert.Equal("https://accounts.google.com/o/oauth2/v2/auth", google.AuthorizationEndpoint);
         Assert.Equal("https://oauth2.googleapis.com/token", google.TokenEndpoint);
+        Assert.Equal("https://oauth2.googleapis.com/revoke", google.RevocationEndpoint);
         Assert.Equal("offline", google.AuthorizationParameters["access_type"]);
         Assert.Contains("https://www.googleapis.com/auth/gmail.readonly", google.Scopes);
     }
@@ -131,6 +132,8 @@ public sealed class ConnectionStartTests(ApiDatabaseFixture api) : IClassFixture
         Assert.Equal("https://github.com/login/oauth/access_token", github.TokenEndpoint);
         Assert.Equal("https://api.github.com/user", github.UserInfoEndpoint);
         Assert.Equal("public_repo", github.Scopes);
+        // An OAuth App cannot revoke a grant, so disconnecting a GitHub account only removes it here.
+        Assert.Null(github.RevocationEndpoint);
         Assert.Null(providers.ForService("gmail"));
     }
 

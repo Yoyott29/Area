@@ -28,6 +28,7 @@ public static class OAuthSetup
         services.AddScoped<LoginFlow>();
         services.AddScoped<ConnectionTokens>();
         services.AddScoped<ConnectionStatuses>();
+        services.AddScoped<ConnectionRemovals>();
         return services;
     }
 }
