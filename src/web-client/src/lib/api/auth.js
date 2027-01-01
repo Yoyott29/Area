@@ -149,6 +149,15 @@ export async function registerWithPassword(email, password) {
 	return postAuth('/auth/register', email, password);
 }
 
+/** Asks for a new confirmation link. The API answers 202 whether or not the address has an account. */
+export async function resendConfirmation(email) {
+	return request('/auth/confirm/resend', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ email })
+	});
+}
+
 export async function getCurrentUser() {
 	if (!accessToken) {
 		throw new AuthResponseError(new Error('No access token is available'));
