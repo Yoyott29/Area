@@ -3,8 +3,9 @@
 Evidence for the feature "sign-in is rate limited and returns only to a configured page", server half. The
 routes, the settings and the callback keys are described in
 [the server README](../../src/server/README.md); this note does not repeat them, it says what was observed and
-what is not covered. Observed on 2026-12-20, PostgreSQL 19 in the tests. The mobile half of the subject — the
-same login on the phone, its PKCE and its token storage — is another ticket and is not touched here.
+what is not covered. Observed on 2026-12-20, PostgreSQL 19 in the tests, and completed on 2027-01-01 by the app's
+return address (card S23). What belongs to the phone itself - how it opens the provider page, its PKCE and its
+token storage - stays in the mobile ticket and is not touched here.
 
 ## Claim
 
@@ -16,10 +17,14 @@ same login on the phone, its PKCE and its token storage — is another ticket an
    operator turns it on, so a client cannot give itself a fresh limit by writing that header.
 3. The page the browser returns to after an identity provider is server configuration, checked when the server
    starts, and no request can supply or change it.
+4. A sign-in asked for as `GET /auth/oidc/{provider}/start?client=mobile` ends at the app address the server has
+   configured (`Area:Mobile:LoginCallbackUrl`, checked at start like a web entry), and nothing else moves: the web
+   flow keeps its page, PKCE and `state` are untouched, and `POST /auth/oidc/token` stays the route for both
+   clients. With no app address configured that start answers `409`, an unknown client name `400`.
 
 What the claim does not say is under [Limits](#limits). In particular, "no request chooses the return address"
-means the callback always goes to the configured page: the extra entries of the list are checked, never
-selected.
+means the callback always goes to a configured address: the extra entries of the list are checked, never
+selected, and a request picks only between the web page and the app address, by name and never by URL.
 
 ## Attack scenario
 
@@ -86,7 +91,7 @@ After the change, in `src/server/tests/Area.Api.Tests`, through the real pipelin
   plain-`http` entry on a real host name stopped the start, and the exception chain named the provider
   (`'fake'`) and the value. Eleven bad entries (among them text that is not a URL, a relative path, no host,
   `javascript:`, `ftp:`, `http` on a network address, `localhost.example.com`, `127.0.0.1.example.com` and a
-  userinfo part that makes `http://localhost@evil.example` look local) each stopped the start from the single
+  userinfo part that makes `http://***@evil.example` look local) each stopped the start from the single
   setting and from the list, with the provider, the setting and the value in the message
   (`LoginCallbackAllowListTests`).
 - The callback, sent `return_to`, `returnUrl`, `redirect_uri`, `next` or `web_callback` pointing at another
@@ -133,6 +138,14 @@ After the change, in `src/server/tests/Area.Api.Tests`, through the real pipelin
   start, with a message that names the providers, the setting and the value. The callback redirects to
   `LoginProviders.WebCallbackUrl`, the first allowed entry, and its handler reads only `code`, `state` and
   `error` from the request.
+- **The app's address, for a sign-in the app asked for.** `Area:Mobile:LoginCallbackUrl` is a fourth setting,
+  optional, and checked at start with one addition over a web page: a scheme of its own is accepted when it has a
+  host and carries no user info and no fragment, so `area://login/callback` passes and `javascript:alert(1)` does
+  not. An app scheme stays refused in the web list, so the web rule is not loosened. `StartLogin` records the
+  client with the state (`oauth_states.client`, a nullable column added by the `MobileLoginClient` migration) and
+  `CompleteLogin` sends the result to that client's address; a state that is unknown, spent, or a service
+  connection counts as web. Nothing in the request carries an address (`LoginClients.Normalize` reads `web` and
+  `mobile` only, blank means web, anything else is refused before a state is written).
 
 ## Verification
 
@@ -141,7 +154,7 @@ Docker):
 
 ```sh
 dotnet test src/server/Area.sln -c Release --filter \
-  "FullyQualifiedName~AuthRateLimit|FullyQualifiedName~LoginCallback"
+  "FullyQualifiedName~AuthRateLimit|FullyQualifiedName~LoginCallback|FullyQualifiedName~MobileLogin"
 ```
 
 | Attack | Replayed by | Result |
@@ -153,6 +166,9 @@ dotnet test src/server/Area.sln -c Release --filter \
 | A2, write a fresh address each time | `By_default_a_client_cannot_escape_the_limit_by_writing_its_own_forwarded_address`, `With_the_proxy_header_trusted_only_the_entry_the_proxy_appended_counts`, and the `ClientKey` cases of `AuthRateLimitOptionsTests` (including an IPv6 `/64`) | refused by default; with the knob on, only the proxy's entry is counted |
 | A3, a return address in the request | `A_return_address_in_the_request_is_ignored_on_success`, `A_return_address_in_the_request_is_ignored_on_an_error_too`, `A_return_address_in_the_start_request_changes_nothing_either` | the redirect points at the configured page, whatever the request carries |
 | A3, an unsafe configured address | `A_bad_entry_stops_the_start_with_a_message_naming_the_provider_the_setting_and_the_value`, `A_malformed_list_refuses_the_start_with_a_message_that_names_the_provider_and_the_value` | the server does not start, and says which value |
+| A3, the app asks for its own address | `An_app_scheme_an_https_link_and_a_local_http_address_are_accepted`, `An_app_scheme_stays_refused_for_a_web_page_so_the_existing_rule_is_not_loosened` (unit) | the app address is accepted, checked at start, and a web page keeps the stricter rule |
+| A3, where the app lands | `A_mobile_sign_in_ends_at_the_app_address_and_its_code_buys_a_token`, `A_mobile_sign_in_that_failed_lands_on_the_app_address_too`, `A_web_state_and_a_mobile_never_take_each_others_address`, `A_sign_in_started_without_a_client_still_ends_at_the_web_page` (need Docker) | a sign-in started with `client=mobile` returns to the app address on success and on failure, a web sign-in is unchanged, and neither takes the other's address |
+| A3, what a request may name | `An_unknown_client_is_refused_and_starts_nothing`, `A_server_with_no_app_address_answers_mobile_with_409_and_serves_web_as_usual`, `Only_two_client_names_are_read_and_an_empty_one_means_web` | an unknown client is a 400, a server without an app address answers 409 for mobile and serves web as before |
 | Existing deployments | `The_single_setting_alone_still_works_and_is_the_only_entry`, `A_valid_list_of_two_urls_starts_the_server`, `Blank_settings_give_ten_requests_per_minute_which_is_what_docker_compose_passes_by_default` | the single key alone, a list of two, and empty compose variables all start and behave |
 
 No test was run against a build with the limiter removed. The refusals are asserted as positive results (a
@@ -174,8 +190,10 @@ No test was run against a build with the limiter removed. The refusals are asser
 - **Only six routes.** `/auth/oidc/providers`, `/me`, the connection routes (`/connections/...`) and
   everything behind a token are not limited. `/about.json` and `/health` are untouched on purpose.
 - **The list does not choose.** The callback always returns to the first allowed entry. The other entries are
-  accepted and checked but nothing selects them: no request may carry a return address, so there is nothing to
-  pick them with. This branch does not add anything that would.
+  accepted and checked but nothing selects them: a request names a client (`web` or `mobile`), never an address,
+  so the web list stays a set of checked pages with one target, and the app has one address of its own.
+- **One app address, not a list.** There is one `Area:Mobile:LoginCallbackUrl`, and a stack serving two flavors
+  of the app (debug and release schemes, say) picks one. It is a check at start, not a registry of devices.
 - **The check runs only when it can matter.** It runs when a database is configured (login providers are not
   registered otherwise) and at least one login provider is on. With no provider, a malformed `PUBLIC_WEB_URL`
   does not stop the start.
@@ -187,5 +205,6 @@ No test was run against a build with the limiter removed. The refusals are asser
 - **Shared test host.** The tests of the other classes run on a host with a limit of 100000, because they
   register and log in dozens of times from one address; `AuthRateLimitTests` sets its own. The window test
   waits for real time (about 2.5 seconds).
-- **Not covered here.** How the mobile app presents sign-in, and its PKCE and token storage, belong to another
-  ticket. Nothing in this note says anything about them.
+- **Not covered here.** How the phone opens the provider page, what it does with the one-time code it is sent
+  back, and its token storage belong to the mobile ticket. This note measures the server half only: the address
+  it hands out, and where it sends each client.
