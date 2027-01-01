@@ -91,7 +91,7 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     [
         "CreateArea", "DeleteArea", "DeleteMe", "DisconnectService", "GetArea", "GetAreaRun", "GetMe",
         "ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ReplayAreaRun",
-        "StartConnection", "TriggerAreaRun", "UpdateArea",
+        "StartConnection", "StoreServiceKey", "TriggerAreaRun", "UpdateArea",
     ];
 
     private static readonly string[] PublicOperations =
