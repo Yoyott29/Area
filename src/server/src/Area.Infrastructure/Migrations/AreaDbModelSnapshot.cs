@@ -140,6 +140,10 @@ namespace Area.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("state");
 
+                    b.Property<string>("Client")
+                        .HasColumnType("text")
+                        .HasColumnName("client");
+
                     b.Property<string>("CodeVerifier")
                         .IsRequired()
                         .HasColumnType("text")
