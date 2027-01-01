@@ -5,6 +5,8 @@ namespace Area.Infrastructure.OAuth;
 /// <summary>
 /// One OAuth2 provider: where to send the user, where to trade the code, and who we are to it.
 /// ServiceId is the AREA service the grant belongs to (the google provider connects "gmail").
+/// RevocationEndpoint is null when the provider publishes none, which is the case of GitHub: a grant
+/// given back there stops being used here and stays valid at the provider until it expires.
 /// </summary>
 public sealed record OAuthProvider(
     string Id,
@@ -12,6 +14,7 @@ public sealed record OAuthProvider(
     string AuthorizationEndpoint,
     string TokenEndpoint,
     string? UserInfoEndpoint,
+    string? RevocationEndpoint,
     string ClientId,
     string ClientSecret,
     string RedirectUri,
@@ -21,8 +24,9 @@ public sealed record OAuthProvider(
 /// <summary>
 /// The providers that are configured. Configuration lives under Area:OAuth:{provider}:
 /// ClientId, ClientSecret, RedirectUri (all three needed to switch it on), and optionally
-/// ServiceId, AuthorizationEndpoint, TokenEndpoint, UserInfoEndpoint, Scopes (space separated),
-/// and AuthParameters:{name}. Endpoints are plain settings so a test can aim at a fake server.
+/// ServiceId, AuthorizationEndpoint, TokenEndpoint, UserInfoEndpoint, RevocationEndpoint,
+/// Scopes (space separated), and AuthParameters:{name}. Endpoints are plain settings so a test
+/// can aim at a fake server.
 /// </summary>
 public sealed class OAuthProviders
 {
@@ -85,6 +89,9 @@ public sealed class OAuthProviders
             Url(id, "TokenEndpoint", Pick(section["TokenEndpoint"], known.TokenEndpoint)),
             Pick(section["UserInfoEndpoint"], known.UserInfoEndpoint) is { Length: > 0 } info
                 ? Url(id, "UserInfoEndpoint", info)
+                : null,
+            Pick(section["RevocationEndpoint"], known.RevocationEndpoint) is { Length: > 0 } revoke
+                ? Url(id, "RevocationEndpoint", revoke)
                 : null,
             clientId!.Trim(),
             secret!.Trim(),
