@@ -65,7 +65,7 @@ This page is written from the commit history up to 14/12 and the pull requests m
 <li><strong>SEC-AUTH:</strong> only part of it exists. PKCE protects the connection flow and the sign-in with Google is merged; rate limits and the redirect allow list are not (<a href="/developer/additional-features">additional features</a>).</li>
 <li><strong>ENG-RETRY:</strong> transient trigger failures are retried and each event key runs once, but replaying a failed run is not served yet.</li>
 <li><strong>Drive and Calendar connectors:</strong> not started. The server registers 5 services, 3 actions and 4 reactions, below the 10 actions plus reactions the subject asks for.</li>
-<li><strong>Plan analysis (#47):</strong> still open at the end of sprint 2; the roadmap still described the plan from before 08/12 and is updated with this milestone.</li>
+<li><strong>Plan analysis (#47):</strong> still open at the end of sprint 2; the roadmap still described the plan from before 08/12 and is updated with this milestone. The analysis is in <a href="/developer/plan-changes">changes since the plan</a>.</li>
 </ul>
 
 <h2 id="review-state-on-1412">Review (state on 14/12, completed at the 18/12 meeting)</h2>

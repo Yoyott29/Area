@@ -6,7 +6,7 @@
 <h1 id="roadmap">Roadmap</h1>
 <p>3 weeks, from the Plan defense to the <strong>MVP</strong> (end of week 4 of the project). Tasks are tracked in the <strong>GitHub Project</strong>; this file is the reference, and it says what happened, not only what was planned.</p>
 <p><strong>MVP workflow:</strong> GitHub new issue → Discord message through a webhook and, only if the title contains <code>urgent</code>, a push notification through ntfy.</p>
-<p>The first plan was “GitHub new issue → if label is “bug” → Discord message + Gmail mail (otherwise Discord only)”. It was changed on 08/12 so that the Defense 2 does not depend on OAuth2: the public GitHub repository, the Discord webhook and ntfy need no OAuth2 connection. Gmail (F10) and OAuth2 (F4) moved after the Defense 2 and were finished in sprint 2 and 3 (<a href="/developer/sprint-02">sprint 2</a>, <a href="/developer/sprint-03">sprint 3</a>).</p>
+<p>The first plan was “GitHub new issue → if label is “bug” → Discord message + Gmail mail (otherwise Discord only)”. It was changed on 08/12 so that the Defense 2 does not depend on OAuth2: the public GitHub repository, the Discord webhook and ntfy need no OAuth2 connection. Gmail (F10) and OAuth2 (F4) moved after the Defense 2 and were finished in sprint 2 and 3 (<a href="/developer/sprint-02">sprint 2</a>, <a href="/developer/sprint-03">sprint 3</a>). The evidence and cost of each change are in <a href="/developer/plan-changes">changes since the plan</a>.</p>
 <h2 id="method-and-tools">Method and tools</h2>
 <ul>
 <li>One-week sprints (Monday to Friday) with a team meeting every Friday: review, retro, planning. One file per sprint in <a
@@ -68,14 +68,14 @@
 <tr>
 <td>Timer</td>
 <td>none</td>
-<td>Every X minutes (“at a time” is not built)</td>
+<td>Every X minutes, every day at a time</td>
 <td>none</td>
 <td>MVP, done</td>
 </tr>
 <tr>
 <td>GitHub</td>
 <td>OAuth2 connection declared, a server token for polling</td>
-<td>New issue (new pull request is not built)</td>
+<td>New issue, new pull request</td>
 <td>Comment on an issue (create an issue is not built)</td>
 <td>MVP, done</td>
 </tr>
@@ -83,14 +83,14 @@
 <td>Discord</td>
 <td>Webhook</td>
 <td>none</td>
-<td>Send a message</td>
+<td>Send a message, send an embed</td>
 <td>MVP, done</td>
 </tr>
 <tr>
 <td>ntfy</td>
 <td>none (a topic)</td>
 <td>none</td>
-<td>Send a push notification</td>
+<td>Send a push notification, with or without a priority</td>
 <td>Added on 08/12 for the MVP, done</td>
 </tr>
 <tr>
@@ -99,6 +99,13 @@
 <td>New mail (mail with attachment is not built)</td>
 <td>Send a mail</td>
 <td>Moved after the MVP on 08/12, done on 12/12</td>
+</tr>
+<tr>
+<td>Notion</td>
+<td>OAuth2</td>
+<td>New page</td>
+<td>Create a page</td>
+<td>Not in the first plan, done on 20/12</td>
 </tr>
 <tr>
 <td>Google Drive</td>
@@ -116,8 +123,9 @@
 </tr>
 </tbody>
 </table>
-<p>Planned for the final product: <strong>S = 6</strong> (4 OAuth2), <strong>A = 7</strong>, <strong>R = 5</strong>, <strong>A + R = 12</strong>.</p>
+<p>First plan for the final product: <strong>S = 6</strong> (4 OAuth2), <strong>A = 7</strong>, <strong>R = 5</strong>, <strong>A + R = 12</strong>.</p>
 <p>Registered in the server on 14/12: <strong>S = 5</strong> (Timer, GitHub, Discord, ntfy, Gmail), <strong>A = 3</strong>, <strong>R = 4</strong>, <strong>A + R = 7</strong>. Drive and Calendar are the missing part to reach S ≥ 5 with half of them on OAuth2 and A + R ≥ 10.</p>
+<p>Registered at <code>55614f4</code> (26/12): <strong>S = 6</strong> (3 OAuth2: GitHub, Gmail, Notion), <strong>A = 6</strong>, <strong>R = 7</strong>, <strong>A + R = 13</strong>. Drive and Calendar are not built. Since 16/12 the target is 10 services (<a href="/developer/sprint-03">sprint 3</a>), so 4 are missing.</p>
 <h2 id="tasks">Tasks</h2>
 <h3 id="server">Server</h3>
 <table>
@@ -381,7 +389,11 @@
 <li><strong>08/12:</strong> four tasks were added to sprint 2: S12 (CORS policy), W11 (serve the real web client in Docker Compose), W12 (ADRs moved to Accepted) and F16 (ntfy connector, which takes the place of Gmail in the MVP).</li>
 <li><strong>Ahead of plan:</strong> F4, F10 and F11 (tokens encrypted at rest) were merged on 12/12, before the Defense 2.</li>
 <li><strong>Taken over:</strong> F6 (<code>about.json</code>) by Arthur P, F1 (CI) by Eliott.</li>
-<li><strong>Sprint 3:</strong> OIDC login (S6) with Google, the OAuth2 screens of the web client (W5) and nodes that receive the user's stored connection. The mobile OAuth2 screen (M7) has no commit yet. Details in <a href="/developer/sprint-03">sprint 3</a>.</li>
+<li><strong>Sprint 3:</strong> OIDC login (S6) with Google, the OAuth2 screens of the web client (W5) and nodes that receive the user's stored connection. The mobile OAuth2 screen (M7) is still not built. Details in <a href="/developer/sprint-03">sprint 3</a>.</li>
+<li><strong>15/12:</strong> Timer, GitHub, Discord and ntfy each gained a second node.</li>
+<li><strong>16/12:</strong> decided: 10 services for the final product, without the Code step and the utility nodes.</li>
+<li><strong>20/12:</strong> Notion connector; rate limits and return page allow list on sign-in.</li>
+<li><strong>21/12:</strong> account confirmation by mail, retries and replay of failed runs on the server; a four-reaction demo example that uses Gmail.</li>
 </ul>
 <h2 id="checkpoints">Checkpoints</h2>
 <table>
@@ -438,5 +450,5 @@
 </tbody>
 </table>
 <h2 id="after-the-mvp">After the MVP</h2>
-<p>Drive and Calendar connectors, remaining additional features (ENG-RETRY is in progress, SEC-AUTH is not finished), accessibility audit report, post-mortem, final defense. <code>README.md</code> and <code>HOWTOCONTRIBUTE.md</code> exist already and are kept up to date with each change.</p>
+<p>Drive and Calendar connectors, the other services up to 10, the mobile OAuth2 screen (M7), remaining additional features, accessibility audit report, post-mortem, final defense. <code>README.md</code> and <code>HOWTOCONTRIBUTE.md</code> exist already and are kept up to date with each change.</p>
 </article>
