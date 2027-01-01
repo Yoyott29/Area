@@ -26,16 +26,44 @@
 <tr>
 <td><a href="/developer/adr-workflow-storage">02</a></td>
 <td>How a workflow is stored</td>
-<td>Accepted</td>
+<td>Superseded by 07</td>
 <td>2026-12-01</td>
 <td>2026-12-10</td>
 </tr>
 <tr>
 <td><a href="/developer/adr-engine">03</a></td>
 <td>How the engine detects and runs events</td>
-<td>Accepted</td>
+<td>Superseded by 04</td>
 <td>2026-12-01</td>
 <td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="/developer/adr-engine-graph">04</a></td>
+<td>How the engine detects events and runs a workflow</td>
+<td>Proposed</td>
+<td>2027-01-01</td>
+<td>-</td>
+</tr>
+<tr>
+<td><a href="/developer/adr-builder-form">05</a></td>
+<td>The form of the workflow builder</td>
+<td>Proposed</td>
+<td>2027-01-01</td>
+<td>-</td>
+</tr>
+<tr>
+<td><a href="/developer/adr-catalogue">06</a></td>
+<td>The catalogue stops at 10 services (not fully landed)</td>
+<td>Accepted</td>
+<td>2027-01-01</td>
+<td>2026-12-16</td>
+</tr>
+<tr>
+<td><a href="/developer/adr-workflow-storage-validation">07</a></td>
+<td>How a workflow is stored and checked</td>
+<td>Proposed</td>
+<td>2027-01-01</td>
+<td>-</td>
 </tr>
 </tbody>
 </table>
