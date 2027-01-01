@@ -16,6 +16,25 @@ public sealed class LoginRefusedException(string code, string message) : OAuthEx
 }
 
 /// <summary>
+/// The clients a sign-in can be started for. A name selects a return address the server has in its
+/// configuration; a request carries a name, never an address.
+/// </summary>
+public static class LoginClients
+{
+    public const string Web = "web";
+    public const string Mobile = "mobile";
+
+    /// <summary>The names a start accepts, in the order the refusal lists them.</summary>
+    public static readonly IReadOnlyList<string> Known = [Web, Mobile];
+
+    /// <summary>Blank is web, a known name is itself, an unknown name is null so the endpoint refuses it.</summary>
+    public static string? Normalize(string? client) =>
+        string.IsNullOrWhiteSpace(client)
+            ? Web
+            : Known.FirstOrDefault(name => name.Equals(client.Trim(), StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>
 /// The identity providers a user can sign in with (OpenID Connect). Configuration lives under
 /// Area:Login:{provider}, with the same keys as Area:OAuth: ClientId, ClientSecret, RedirectUri (the API's
 /// /auth/oidc/callback), and optionally the endpoints and Scopes ("openid email profile" for google).
@@ -24,16 +43,22 @@ public sealed class LoginRefusedException(string code, string message) : OAuthEx
 /// server configuration only: Area:Web:LoginCallbackUrl, and optionally more entries in Area:Web:LoginCallbackUrls
 /// (comma-separated, or a list). Every entry is checked when the providers are built, so a bad one stops the
 /// start: https, or http on localhost or 127.0.0.1. No request ever supplies a return address.
+/// MobileCallbackUrl is the address the phone app is sent back to instead, for a sign-in started with
+/// client=mobile: Area:Mobile:LoginCallbackUrl. It is optional: a stack with no mobile app starts without
+/// it, and a start that asks for client=mobile answers 409. When it is set it is checked at start like a
+/// web entry: https, http on localhost or 127.0.0.1, or an app scheme with a host, area://login/callback.
 /// </summary>
 public sealed class LoginProviders
 {
     public const string Section = "Area:Login";
     public const string WebCallbackKey = "Area:Web:LoginCallbackUrl";
     public const string WebCallbackListKey = "Area:Web:LoginCallbackUrls";
+    public const string MobileCallbackKey = "Area:Mobile:LoginCallbackUrl";
 
     private readonly Dictionary<string, OAuthProvider> _byId;
 
-    public LoginProviders(IEnumerable<OAuthProvider> providers, string? webCallbackUrl, string? webCallbackUrls = null)
+    public LoginProviders(IEnumerable<OAuthProvider> providers, string? webCallbackUrl, string? webCallbackUrls = null,
+        string? mobileCallbackUrl = null)
     {
         _byId = providers.ToDictionary(p => p.Id, StringComparer.Ordinal);
         foreach (var provider in _byId.Values.Where(p => p.UserInfoEndpoint is null))
@@ -59,8 +84,13 @@ public sealed class LoginProviders
         }
         // With no provider on, the value is never used, so it is not checked: a stack that does not sign in
         // with a provider keeps starting whatever PUBLIC_WEB_URL says.
-        WebCallbackUrls = _byId.Count > 0 ? Validate(entries, Ids) : [];
+        WebCallbackUrls = _byId.Count > 0 ? Validate(entries, false, "web callback URL", Ids) : [];
         WebCallbackUrl = WebCallbackUrls.Count > 0 ? WebCallbackUrls[0] : null;
+        // The app address is optional, so that a stack without the phone app keeps starting. Set, it owes the
+        // same check as a web entry, and a bad one stops the start.
+        MobileCallbackUrl = _byId.Count > 0 && !string.IsNullOrWhiteSpace(mobileCallbackUrl)
+            ? Validate([(MobileCallbackKey, mobileCallbackUrl.Trim())], true, "mobile callback URL", Ids)[0]
+            : null;
     }
 
     /// <summary>The provider ids, sorted, for the login page buttons.</summary>
@@ -74,23 +104,54 @@ public sealed class LoginProviders
     /// <summary>Every allowed web callback, checked, without duplicates, in configuration order.</summary>
     public IReadOnlyList<string> WebCallbackUrls { get; }
 
-    // Absolute, https, or http on localhost / 127.0.0.1 only (a development machine). The message names the
-    // providers the value is for, the setting it came from and the value itself.
-    private static List<string> Validate(IEnumerable<(string Key, string Value)> entries, IReadOnlyList<string> providerIds)
+    /// <summary>The address the phone app is sent back to for a sign-in started with client=mobile, checked at
+    /// start. Null when the setting is empty: the app then cannot sign in here and a start says so.</summary>
+    public string? MobileCallbackUrl { get; }
+
+    /// <summary>The address a sign-in started for that client ends at, or null when this server has none for
+    /// it. Never an address read from a request.</summary>
+    public string? CallbackFor(string client) => client == LoginClients.Mobile ? MobileCallbackUrl : WebCallbackUrl;
+
+    private const string WebRule = "must use https, or http on localhost or 127.0.0.1";
+
+    private const string MobileRule =
+        "must use https, http on localhost or 127.0.0.1, or an app scheme with a host, such as area://login/callback";
+
+    // Absolute, https, or http on localhost / 127.0.0.1 (a development machine). An app entry adds a private
+    // scheme of its own: area://login/callback is the app asking to be opened, with a host like any URL, no
+    // user info, and no fragment, because the one-time code is written into the fragment. javascript:alert(1)
+    // has no host, so it stays refused for both. The message names the providers the value is for, the
+    // setting it came from and the value itself.
+    private static string? ProblemOf(string value, bool mobile)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            return "is not an absolute URL";
+        }
+        if (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.Host is "localhost" or "127.0.0.1"))
+        {
+            return null;
+        }
+        var appScheme = mobile
+                        && uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps
+                        && uri.Host.Length > 0 && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0;
+        return appScheme ? null : mobile ? MobileRule : WebRule;
+    }
+
+    private static List<string> Validate(
+        IEnumerable<(string Key, string Value)> entries, bool mobile, string setting, IReadOnlyList<string> providerIds)
     {
         var allowed = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, value) in entries)
         {
             var uri = Uri.TryCreate(value, UriKind.Absolute, out var parsed) ? parsed : null;
-            var problem = uri is null
-                ? "is not an absolute URL"
-                : IsAllowed(uri) ? null : "must use https, or http on localhost or 127.0.0.1";
+            var problem = ProblemOf(value, mobile);
             if (problem is not null)
             {
                 throw new InvalidOperationException(
                     $"Login {(providerIds.Count == 1 ? "provider" : "providers")} "
-                    + $"{string.Join(", ", providerIds.Select(id => $"'{id}'"))}: web callback URL '{value}' ({key}) {problem}.");
+                    + $"{string.Join(", ", providerIds.Select(id => $"'{id}'"))}: {setting} '{value}' ({key}) {problem}.");
             }
             if (seen.Add(uri!.AbsoluteUri))
             {
@@ -99,10 +160,6 @@ public sealed class LoginProviders
         }
         return allowed;
     }
-
-    private static bool IsAllowed(Uri uri) =>
-        uri.Scheme == Uri.UriSchemeHttps
-        || (uri.Scheme == Uri.UriSchemeHttp && uri.Host is "localhost" or "127.0.0.1");
 
     public OAuthProvider? ById(string id) => _byId.GetValueOrDefault(id);
 
@@ -119,7 +176,8 @@ public sealed class LoginProviders
                 .Select(section => OAuthProviders.Parse(section, OAuthProviderDefaults.ForLogin(section.Key.ToLowerInvariant())))
                 .OfType<OAuthProvider>(),
             configuration[WebCallbackKey],
-            string.Join(',', listed.Where(value => !string.IsNullOrWhiteSpace(value))));
+            string.Join(',', listed.Where(value => !string.IsNullOrWhiteSpace(value))),
+            configuration[MobileCallbackKey]);
     }
 }
 
@@ -136,8 +194,9 @@ public sealed class LoginFlow(AreaDb db, LoginProviders providers, OAuthTokenCli
 
     public static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
 
-    /// <summary>Null when no login provider has this id.</summary>
-    public async Task<StartedAuthorization?> StartAsync(string providerId, CancellationToken ct)
+    /// <summary>Null when no login provider has this id. The client ('web' or 'mobile') is recorded with the
+    /// state, so the callback knows where to send the result without a request ever naming an address.</summary>
+    public async Task<StartedAuthorization?> StartAsync(string providerId, string client, CancellationToken ct)
     {
         if (providers.ById(providerId) is not { } provider)
         {
@@ -152,12 +211,28 @@ public sealed class LoginFlow(AreaDb db, LoginProviders providers, OAuthTokenCli
             ServiceId = StatePrefix + provider.Id,
             CodeVerifier = OAuthFlow.RandomToken(),
             RedirectUri = provider.RedirectUri,
+            Client = client,
             ExpiresAt = now + StateLifetime,
         };
         await db.OAuthStates.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(ct);
         db.OAuthStates.Add(state);
         await db.SaveChangesAsync(ct);
         return new StartedAuthorization(OAuthFlow.AuthorizationUrl(provider, state), state.ExpiresAt);
+    }
+
+    /// <summary>Which client a state was started for. Web for a state that is unknown, already spent, or a
+    /// service connection, and for a login made before the app client existed.</summary>
+    public async Task<string> ClientOfAsync(string? state, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(state))
+        {
+            return LoginClients.Web;
+        }
+        var stored = await db.OAuthStates.AsNoTracking()
+            .Where(s => s.State == state)
+            .Select(s => s.Client)
+            .FirstOrDefaultAsync(ct);
+        return stored == LoginClients.Mobile ? LoginClients.Mobile : LoginClients.Web;
     }
 
     /// <summary>Spends the state, reads the identity and returns the user it signs in, created on first login.</summary>
