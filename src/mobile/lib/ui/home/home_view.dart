@@ -148,47 +148,62 @@ class _AreaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final last = area.lastRunStatus;
+    // The tile is announced as one thing, in the order it is drawn.
+    final spoken = [
+      area.name,
+      nodeName(l10n, area.triggerType),
+      area.enabled ? l10n.areaOn : l10n.areaOff,
+      if (last != null) l10n.lastRun(runStatus(l10n, last).$2),
+    ].join(', ');
     return Card(
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
+            child: Semantics(
+              container: true,
+              button: true,
+              label: spoken,
+              excludeSemantics: true,
+              // Excluding the children also drops the InkWell's tap action.
               onTap: onOpen,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      area.name,
-                      style: const TextStyle(
-                        color: AreaColors.heading,
-                        fontFamily: displayFont,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      nodeName(l10n, area.triggerType),
-                      style: const TextStyle(color: AreaColors.muted),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        StatusPill(
-                          icon: area.enabled ? Icons.bolt : Icons.pause,
-                          label: area.enabled ? l10n.areaOn : l10n.areaOff,
-                          color: area.enabled
-                              ? AreaColors.success
-                              : AreaColors.muted,
+              child: InkWell(
+                onTap: onOpen,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        area.name,
+                        style: const TextStyle(
+                          color: AreaColors.heading,
+                          fontFamily: displayFont,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
-                        if (last != null) _lastRun(l10n, last),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nodeName(l10n, area.triggerType),
+                        style: const TextStyle(color: AreaColors.muted),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          StatusPill(
+                            icon: area.enabled ? Icons.bolt : Icons.pause,
+                            label: area.enabled ? l10n.areaOn : l10n.areaOff,
+                            color: area.enabled
+                                ? AreaColors.success
+                                : AreaColors.muted,
+                          ),
+                          if (last != null) _lastRun(l10n, last),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
