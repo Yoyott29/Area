@@ -67,7 +67,7 @@ public sealed class RunWorker(
                 ? Failure.Timeout(TimeSpan.FromSeconds(options.Value.NodeTimeoutSeconds))
                 : RetryPolicy.Classify(exception);
             var now = clock.GetUtcNow();
-            var decision = RetryPolicy.Decide(failure, run.Attempts + 1, now, options.Value.Retry, Random.Shared.NextDouble() * 2 - 1);
+            var decision = RetryPolicy.Decide(failure, run.Attempts + 1, now, options.Value.Retry.For(run.RetryMaxAttempts), Random.Shared.NextDouble() * 2 - 1);
 
             await claimed.FailAsync(plan is null ? null : step, decision, failure.Message, now, ct);
             logger.LogWarning(
@@ -77,6 +77,11 @@ public sealed class RunWorker(
                 run.AreaId,
                 decision.ErrorCode,
                 decision.RetryAt is { } at ? $"next attempt at {at:O}" : "dead-lettered");
+            if (decision.DeadLetter)
+            {
+                await WarnAsync(run, decision.ErrorCode, ct);
+            }
+
             return true;
         }
 
@@ -106,7 +111,7 @@ public sealed class RunWorker(
         {
             var executor = new ReactionExecutor(registry, scopes, clock, options.Value, logger);
             var outcome = await executor.RunAsync(claimed, node!.Id, plan, first.Output, resume: null, ct);
-            await claimed.FinishRunAsync(outcome, clock.GetUtcNow(), ct);
+            await FinishAsync(claimed, outcome, ct);
         }
 
         return true;
@@ -133,8 +138,39 @@ public sealed class RunWorker(
             outcome = new RunOutcome("failed", exception.Code, null);
         }
 
-        await claimed.FinishRunAsync(outcome, clock.GetUtcNow(), ct);
+        await FinishAsync(claimed, outcome, ct);
         logger.LogInformation("Run {RunId} of area {AreaId} resumed: {Status}.", run.RunId, run.AreaId, outcome.Status);
+    }
+
+    private async Task FinishAsync(IClaimedRun claimed, RunOutcome outcome, CancellationToken ct)
+    {
+        await claimed.FinishRunAsync(outcome, clock.GetUtcNow(), ct);
+        if (outcome.Status is "failed" or "dead_letter")
+        {
+            await WarnAsync(claimed.Run, outcome.ErrorCode, ct);
+        }
+    }
+
+    // The run is over and recorded: a warning that cannot be sent is logged and changes nothing about it.
+    private async Task WarnAsync(QueuedRun run, string? errorCode, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        if (scope.ServiceProvider.GetService<IFailureNotice>() is not { } notice)
+        {
+            return;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.NodeTimeoutSeconds), clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+        try
+        {
+            await notice.SendAsync(run.RunId, errorCode, linked.Token);
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                exception, "Run {RunId} of area {AreaId}: the failure warning could not be sent.", run.RunId, run.AreaId);
+        }
     }
 
     private async Task<(List<PolledEvent> Events, JsonElement? NextCursor)> PollAsync(QueuedRun run, TriggerNode? node, CancellationToken ct)

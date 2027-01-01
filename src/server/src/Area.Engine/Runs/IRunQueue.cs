@@ -7,8 +7,10 @@ namespace Area.Engine.Runs;
 /// <param name="Attempts">Attempts already made, 0 for a run that never ran.</param>
 /// <param name="Resume">Set when the run's trigger already acted on an event: the run continues with its
 /// reactions instead of polling again.</param>
+/// <param name="RetryMaxAttempts">The attempts the automation allows now, null for the server's own setting.</param>
 public sealed record QueuedRun(
-    Guid RunId, Guid AreaId, Guid UserId, JsonElement Definition, JsonElement? Cursor, int Attempts, ResumeState? Resume = null);
+    Guid RunId, Guid AreaId, Guid UserId, JsonElement Definition, JsonElement? Cursor, int Attempts, ResumeState? Resume = null,
+    int? RetryMaxAttempts = null);
 
 /// <summary>
 /// Where a run whose poll already succeeded stands: the event it acts on, the outputs of the steps that
@@ -77,8 +79,8 @@ public interface IClaimedRun : IAsyncDisposable
     /// poll, which acts on it. Otherwise the cursor is stored; a null one keeps the old.
     /// </para>
     /// <para>
-    /// A run that acted on nothing is deleted, with its steps, unless it is a manual run, which the
-    /// user was told about and stays in the history. A run that acted is marked succeeded and
+    /// A run that acted on nothing is deleted, with its steps, unless it is a manual or webhook
+    /// run, whose id the caller was given and which stays in the history. A run that acted is marked succeeded and
     /// gets its trigger step, which lists every polled event.
     /// </para>
     /// </summary>

@@ -56,9 +56,10 @@ public sealed class FakeRunQueue : IRunQueue
         return Task.FromResult<IClaimedRun?>(new ClaimedRun(this, run));
     }
 
-    public QueuedRun Queue(Guid areaId, JsonElement definition, int attempts = 0, JsonElement? cursor = null, ResumeState? resume = null)
+    public QueuedRun Queue(
+        Guid areaId, JsonElement definition, int attempts = 0, JsonElement? cursor = null, ResumeState? resume = null, int? retryMaxAttempts = null)
     {
-        var run = new QueuedRun(Guid.NewGuid(), areaId, Guid.NewGuid(), definition, cursor, attempts, resume);
+        var run = new QueuedRun(Guid.NewGuid(), areaId, Guid.NewGuid(), definition, cursor, attempts, resume, retryMaxAttempts);
         Due.Add(run);
         return run;
     }
