@@ -101,7 +101,7 @@ public sealed class TokenEncryptionDatabaseTests : IAsyncLifetime
         stored = await StoredAsync(row.Id);
         Assert.Equal((2, 2, 2), (stored.Access[0], stored.Refresh[0], stored.KeyVersion));
         Assert.DoesNotContain(AccessToken, Encoding.Latin1.GetString(stored.Access), StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => before.ReadAccessToken(
+        Assert.Throws<TokenUnreadableException>(() => before.ReadAccessToken(
             new UserService { ServiceId = "github", AccessTokenEnc = stored.Access }));
     }
 

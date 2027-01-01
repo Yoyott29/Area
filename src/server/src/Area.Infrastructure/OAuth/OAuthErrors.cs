@@ -26,6 +26,7 @@ public sealed class OAuthTransientException(string message, Exception? inner = n
 public sealed class ConnectionMissingException(string serviceId)
     : OAuthException($"No usable connection for service '{serviceId}'.");
 
-/// <summary>The row is flagged needs_reconnect: the user must run the authorization again.</summary>
-public sealed class ReconnectRequiredException(string serviceId)
-    : OAuthException($"Service '{serviceId}' needs to be reconnected.");
+/// <summary>The row is flagged needs_reconnect: the user must run the authorization again. The caller that
+/// knows why the grant is lost passes its own sentence, so the run reports the cause and not just the code.</summary>
+public sealed class ReconnectRequiredException(string serviceId, string? message = null)
+    : OAuthException(message ?? $"Service '{serviceId}' needs to be reconnected.");

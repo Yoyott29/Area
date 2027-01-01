@@ -23,7 +23,8 @@ public sealed class ConnectionTokens(
 
     /// <summary>Picks the user's oldest connection of this service. Throws ConnectionMissingException,
     /// ReconnectRequiredException, or an OAuthException when the provider fails; a transient failure
-    /// leaves the row as it was.</summary>
+    /// leaves the row as it was. A stored blob that will not open is reported the same way as a refused
+    /// refresh: the row goes to needs_reconnect and the caller is told to connect the service again.</summary>
     public async Task<string> GetValidAccessTokenAsync(Guid userId, string serviceId, CancellationToken ct = default)
     {
         var row = await LoadAsync(userId, serviceId, ct) ?? throw new ConnectionMissingException(serviceId);
@@ -33,15 +34,37 @@ public sealed class ConnectionTokens(
         }
         if (row.ExpiresAt is null || row.ExpiresAt > clock.GetUtcNow() + RefreshMargin)
         {
-            return protector.ReadAccessToken(row);
+            return await OpenAccessTokenAsync(row, ct);
         }
         return await RefreshAsync(row, ct);
+    }
+
+    // A row whose token is still in date is opened here; a blob that will not open cannot be repaired by
+    // retrying, so it flags the row and asks for a new consent.
+    private async Task<string> OpenAccessTokenAsync(UserService row, CancellationToken ct)
+    {
+        try
+        {
+            return protector.ReadAccessToken(row);
+        }
+        catch (TokenUnreadableException unreadable)
+        {
+            return await NeedsReconnectAsync(row, ct, unreadable.Message);
+        }
     }
 
     private async Task<string> RefreshAsync(UserService row, CancellationToken ct)
     {
         var provider = providers.ForService(row.ServiceId) ?? throw new ConnectionMissingException(row.ServiceId);
-        var refreshToken = protector.ReadRefreshToken(row);
+        string? refreshToken;
+        try
+        {
+            refreshToken = protector.ReadRefreshToken(row);
+        }
+        catch (TokenUnreadableException unreadable)
+        {
+            return await NeedsReconnectAsync(row, ct, unreadable.Message);
+        }
         if (refreshToken is null)
         {
             return await NeedsReconnectAsync(row, ct);
@@ -76,9 +99,10 @@ public sealed class ConnectionTokens(
         return written == 1 ? fresh.AccessToken : await AdoptCurrentAsync(row, ct);
     }
 
-    // The provider cannot refresh this grant: flag the row once so nobody keeps asking.
+    // The provider cannot refresh this grant, or its blob no longer opens: flag the row once so nobody
+    // keeps asking, and keep the blobs so the Services page can still name the account.
     // If the swap fails, a concurrent refresh changed the row first, and its result is the truth.
-    private async Task<string> NeedsReconnectAsync(UserService row, CancellationToken ct)
+    private async Task<string> NeedsReconnectAsync(UserService row, CancellationToken ct, string? reason = null)
     {
         var seen = row.AccessTokenEnc;
         var flagged = await db.UserServices
@@ -88,7 +112,7 @@ public sealed class ConnectionTokens(
         {
             logger.LogWarning("Service {ServiceId} of user {UserId} needs to be reconnected.",
                 row.ServiceId, row.UserId);
-            throw new ReconnectRequiredException(row.ServiceId);
+            throw new ReconnectRequiredException(row.ServiceId, reason);
         }
         return await AdoptCurrentAsync(row, ct);
     }
@@ -99,7 +123,7 @@ public sealed class ConnectionTokens(
         var current = await LoadAsync(row.UserId, row.ServiceId, ct, row.Id)
             ?? throw new ConnectionMissingException(row.ServiceId);
         return current.Status == "active"
-            ? protector.ReadAccessToken(current)
+            ? await OpenAccessTokenAsync(current, ct)
             : throw new ReconnectRequiredException(row.ServiceId);
     }
 
