@@ -2,26 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/areas/area_repository.dart';
-import '../../data/storage/session_store.dart';
-import '../../data/storage/settings_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../areas/areas_view_model.dart';
 import '../areas/load_body.dart';
 import '../theme.dart';
-import '../widgets/language_switcher.dart';
 import '../widgets/status.dart';
+import '../widgets/top_menu.dart';
 
 /// The user's automations: switch them on or off, open their executions.
 class HomeView extends StatefulWidget {
-  const HomeView({
-    super.key,
-    required this.settings,
-    required this.session,
-    required this.viewModel,
-  });
+  const HomeView({super.key, required this.viewModel});
 
-  final SettingsStore settings;
-  final SessionStore session;
   final AreasViewModel viewModel;
 
   @override
@@ -69,19 +60,13 @@ class _HomeViewState extends State<HomeView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.homeTitle),
+      appBar: TopBar(
+        current: AppPage.workflows,
         actions: [
           IconButton(
             tooltip: l10n.refresh,
             icon: const Icon(Icons.refresh),
             onPressed: vm.load,
-          ),
-          IconButton(
-            tooltip: l10n.logout,
-            icon: const Icon(Icons.logout),
-            // The router sends the user back to the login screen.
-            onPressed: widget.session.clear,
           ),
         ],
       ),
@@ -112,19 +97,6 @@ class _HomeViewState extends State<HomeView> {
                     ? null
                     : (value) => _toggle(area, value),
               ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.homeConnectedTo(widget.settings.serverUrl ?? ''),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AreaColors.muted),
-            ),
-            const SizedBox(height: 8),
-            const LanguageSwitcher(),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => context.go('/server'),
-              child: Text(l10n.changeServer),
-            ),
           ],
         ),
       ),

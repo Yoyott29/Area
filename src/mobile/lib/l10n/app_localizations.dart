@@ -158,12 +158,6 @@ abstract class AppLocalizations {
   /// **'This address does not look like an AREA server.'**
   String get errorNotAreaServer;
 
-  /// No description provided for @homeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Automations'**
-  String get homeTitle;
-
   /// No description provided for @homeConnectedTo.
   ///
   /// In en, this message translates to:
@@ -493,6 +487,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get languageLabel;
+
+  /// No description provided for @pageDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get pageDashboard;
+
+  /// No description provided for @pageWorkflows.
+  ///
+  /// In en, this message translates to:
+  /// **'Workflows'**
+  String get pageWorkflows;
+
+  /// No description provided for @pageServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get pageServices;
+
+  /// No description provided for @pageLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get pageLogs;
+
+  /// No description provided for @pageSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get pageSettings;
+
+  /// No description provided for @openMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the menu'**
+  String get openMenu;
+
+  /// No description provided for @pageEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet.'**
+  String get pageEmpty;
+
+  /// No description provided for @accountEmailUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The email could not be loaded.'**
+  String get accountEmailUnavailable;
 }
 
 class _AppLocalizationsDelegate

@@ -6,6 +6,8 @@ import 'package:area_mobile/data/areas/area_repository.dart';
 import 'package:area_mobile/data/auth/auth_repository.dart';
 import 'package:area_mobile/data/storage/session_store.dart';
 import 'package:area_mobile/data/storage/settings_store.dart';
+import 'package:area_mobile/ui/settings/account_source.dart';
+import 'package:area_mobile/ui/widgets/top_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,6 +97,17 @@ class FakeAreas implements AreaRepository {
   }
 }
 
+class FakeAccount implements AccountSource {
+  /// When set, [email] fails with it.
+  Exception? error;
+
+  @override
+  Future<String> email() async {
+    if (error != null) throw error!;
+    return 'alice@example.com';
+  }
+}
+
 class Harness {
   Harness(this.settings, this.session, this.storage, this.auth, this.probe);
 
@@ -104,13 +117,17 @@ class Harness {
   final FakeAuth auth;
   final FakeProbe probe;
   final areas = FakeAreas();
+  final account = FakeAccount();
 
-  Widget get app => AreaApp(
-        settings: settings,
-        session: session,
-        probe: probe,
-        auth: auth,
-        areas: areas,
+  Widget get app => AccountScope(
+        account: account,
+        child: AreaApp(
+          settings: settings,
+          session: session,
+          probe: probe,
+          auth: auth,
+          areas: areas,
+        ),
       );
 }
 
@@ -141,6 +158,14 @@ Session expiredSession() => Session(
 
 Future<void> pumpApp(WidgetTester tester, Harness h) async {
   await tester.pumpWidget(h.app);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the top menu and picks the page called [label].
+Future<void> openPage(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(TopMenu));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(PopupMenuItem<AppPage>, label));
   await tester.pumpAndSettle();
 }
 

@@ -42,9 +42,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This address does not look like an AREA server.';
 
   @override
-  String get homeTitle => 'Automations';
-
-  @override
   String homeConnectedTo(String url) {
     return 'Connected to $url';
   }
@@ -227,4 +224,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageLabel => 'Language';
+
+  @override
+  String get pageDashboard => 'Dashboard';
+
+  @override
+  String get pageWorkflows => 'Workflows';
+
+  @override
+  String get pageServices => 'Services';
+
+  @override
+  String get pageLogs => 'Logs';
+
+  @override
+  String get pageSettings => 'Settings';
+
+  @override
+  String get openMenu => 'Open the menu';
+
+  @override
+  String get pageEmpty => 'Nothing here yet.';
+
+  @override
+  String get accountEmailUnavailable => 'The email could not be loaded.';
 }
