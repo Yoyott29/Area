@@ -36,6 +36,12 @@ String nodeName(AppLocalizations l10n, String nodeType) => switch (nodeType) {
       'gmail.new_message' => l10n.stepNewMessage,
       'gmail.send_email' => l10n.stepSendEmail,
       'github.comment_issue' => l10n.stepCommentIssue,
+      'github.new_pull_request' => l10n.stepNewPullRequest,
+      'timer.every_day_at' => l10n.stepDailyTimer,
+      'discord.send_embed_message' => l10n.stepDiscordEmbed,
+      'ntfy.send_priority_notification' => l10n.stepNtfyPriority,
+      'notion.new_page' => l10n.stepNewNotionPage,
+      'notion.create_page' => l10n.stepCreateNotionPage,
       _ => nodeType,
     };
 

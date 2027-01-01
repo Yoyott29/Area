@@ -253,4 +253,91 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountEmailUnavailable => 'L\'e-mail n\'a pas pu être chargé.';
+
+  @override
+  String get stepNewPullRequest => 'GitHub : nouvelle pull request';
+
+  @override
+  String get stepDailyTimer => 'Minuterie quotidienne';
+
+  @override
+  String get stepDiscordEmbed => 'Carte enrichie Discord';
+
+  @override
+  String get stepNtfyPriority => 'Notification ntfy prioritaire';
+
+  @override
+  String get stepNewNotionPage => 'Notion : nouvelle page';
+
+  @override
+  String get stepCreateNotionPage => 'Page Notion';
+
+  @override
+  String get workflowsSearch => 'Rechercher par nom';
+
+  @override
+  String get workflowsNoMatch => 'Aucune automatisation ne correspond.';
+
+  @override
+  String get filterAll => 'Toutes';
+
+  @override
+  String get filterActive => 'Actives';
+
+  @override
+  String get filterPaused => 'En pause';
+
+  @override
+  String get filterFailing => 'En échec';
+
+  @override
+  String get workflowTrigger => 'Déclencheur';
+
+  @override
+  String get workflowAlways => 'Toujours';
+
+  @override
+  String get workflowThen => 'Alors';
+
+  @override
+  String get workflowElse => 'Sinon';
+
+  @override
+  String get workflowNoAction => 'Aucune action.';
+
+  @override
+  String get workflowRuns => 'Exécutions';
+
+  @override
+  String get runNow => 'Exécuter maintenant';
+
+  @override
+  String get operatorEquals => 'est égal à';
+
+  @override
+  String get operatorNotEquals => 'est différent de';
+
+  @override
+  String get operatorContains => 'contient';
+
+  @override
+  String get operatorNotContains => 'ne contient pas';
+
+  @override
+  String get operatorStartsWith => 'commence par';
+
+  @override
+  String get operatorEndsWith => 'se termine par';
+
+  @override
+  String get operatorGreaterThan => 'est supérieur à';
+
+  @override
+  String get operatorLessThan => 'est inférieur à';
+
+  @override
+  String get operatorIsEmpty => 'est vide';
+
+  @override
+  String get operatorIsNotEmpty => 'n’est pas vide';
 }

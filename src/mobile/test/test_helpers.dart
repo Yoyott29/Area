@@ -63,6 +63,26 @@ class FakeAreas implements AreaRepository {
     return areas;
   }
 
+  /// What [detail] answers. When null, a bare workflow made from [areas].
+  AreaDetail? areaDetail;
+
+  /// When set, the next [detail] calls fail with it.
+  AreaException? detailError;
+
+  @override
+  Future<AreaDetail> detail(String areaId) async {
+    calls.add('detail $areaId');
+    if (detailError != null) throw detailError!;
+    if (areaDetail != null) return areaDetail!;
+    final area = areas.firstWhere((a) => a.id == areaId);
+    return AreaDetail(
+      id: area.id,
+      name: area.name,
+      enabled: area.enabled,
+      triggerType: area.triggerType,
+    );
+  }
+
   @override
   Future<void> setEnabled(String areaId, bool enabled) async {
     calls.add('setEnabled $areaId $enabled');
@@ -167,6 +187,19 @@ Future<void> openPage(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(PopupMenuItem<AppPage>, label));
   await tester.pumpAndSettle();
+}
+
+/// Opens the automation called [name] from the list.
+Future<void> openWorkflow(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
+/// A phone tall enough to show a whole list: what is scrolled away is not found.
+void useTallScreen(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 1600);
+  addTearDown(tester.view.reset);
 }
 
 /// Fills the two fields of a login or register form and taps the main button.

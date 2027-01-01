@@ -1,6 +1,6 @@
 import 'package:area_mobile/data/api/server_probe.dart';
-import 'package:area_mobile/ui/home/home_view.dart';
 import 'package:area_mobile/ui/settings/server_address_view_model.dart';
+import 'package:area_mobile/ui/workflows/workflows_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,7 +75,7 @@ void main() {
     final h = await makeHarness(
         serverUrl: 'http://10.0.2.2:8080', savedSession: validSession());
     await pumpApp(tester, h);
-    expect(find.byType(HomeView), findsOneWidget);
+    expect(find.byType(WorkflowsView), findsOneWidget);
   });
 
   testWidgets('changing to another server logs out', (tester) async {
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(h.session.isLoggedIn, isTrue);
-    expect(find.byType(HomeView), findsOneWidget);
+    expect(find.byType(WorkflowsView), findsOneWidget);
   });
 
   testWidgets('the address screen meets the accessibility guidelines',

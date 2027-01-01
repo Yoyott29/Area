@@ -248,4 +248,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountEmailUnavailable => 'The email could not be loaded.';
+
+  @override
+  String get stepNewPullRequest => 'GitHub: new pull request';
+
+  @override
+  String get stepDailyTimer => 'Daily timer';
+
+  @override
+  String get stepDiscordEmbed => 'Discord rich card';
+
+  @override
+  String get stepNtfyPriority => 'ntfy priority notification';
+
+  @override
+  String get stepNewNotionPage => 'Notion: new page';
+
+  @override
+  String get stepCreateNotionPage => 'Notion page';
+
+  @override
+  String get workflowsSearch => 'Search by name';
+
+  @override
+  String get workflowsNoMatch => 'No automation matches.';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterActive => 'Active';
+
+  @override
+  String get filterPaused => 'Paused';
+
+  @override
+  String get filterFailing => 'Failing';
+
+  @override
+  String get workflowTrigger => 'Trigger';
+
+  @override
+  String get workflowAlways => 'Always';
+
+  @override
+  String get workflowThen => 'Then';
+
+  @override
+  String get workflowElse => 'Else';
+
+  @override
+  String get workflowNoAction => 'No action.';
+
+  @override
+  String get workflowRuns => 'Executions';
+
+  @override
+  String get runNow => 'Run now';
+
+  @override
+  String get operatorEquals => 'equals';
+
+  @override
+  String get operatorNotEquals => 'does not equal';
+
+  @override
+  String get operatorContains => 'contains';
+
+  @override
+  String get operatorNotContains => 'does not contain';
+
+  @override
+  String get operatorStartsWith => 'starts with';
+
+  @override
+  String get operatorEndsWith => 'ends with';
+
+  @override
+  String get operatorGreaterThan => 'is greater than';
+
+  @override
+  String get operatorLessThan => 'is less than';
+
+  @override
+  String get operatorIsEmpty => 'is empty';
+
+  @override
+  String get operatorIsNotEmpty => 'is not empty';
 }

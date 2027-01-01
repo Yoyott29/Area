@@ -36,9 +36,10 @@ Future<Harness> _openRuns(WidgetTester tester) async {
   return h;
 }
 
-/// Taps the area, without waiting for the runs to settle.
+/// Opens the executions of the area, without waiting for them to settle.
 Future<void> _enter(WidgetTester tester) async {
-  await tester.tap(find.text('Urgent issues'));
+  await openWorkflow(tester, 'Urgent issues');
+  await tester.tap(find.text('Executions'));
   await tester.pump();
   await tester.pump();
 }

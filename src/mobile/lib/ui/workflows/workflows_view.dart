@@ -3,25 +3,27 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/areas/area_repository.dart';
 import '../../l10n/app_localizations.dart';
-import '../areas/areas_view_model.dart';
 import '../areas/load_body.dart';
 import '../theme.dart';
 import '../widgets/status.dart';
 import '../widgets/top_menu.dart';
+import 'enabled_pill.dart';
+import 'workflow_filter.dart';
+import 'workflows_view_model.dart';
 
-/// The user's automations: switch them on or off, open their executions.
-class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.viewModel});
+/// The user's automations: find one, switch it on or off, open it.
+class WorkflowsView extends StatefulWidget {
+  const WorkflowsView({super.key, required this.viewModel});
 
-  final AreasViewModel viewModel;
+  final WorkflowsViewModel viewModel;
 
   @override
-  State<HomeView> createState() => _HomeViewState();
+  State<WorkflowsView> createState() => _WorkflowsViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _WorkflowsViewState extends State<WorkflowsView> {
   /// Kept here: the router may rebuild this screen with a new view model.
-  late final AreasViewModel vm = widget.viewModel;
+  late final WorkflowsViewModel vm = widget.viewModel;
 
   @override
   void initState() {
@@ -47,10 +49,10 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  /// Opens the executions, then reloads: the last status may have changed.
+  /// Opens the automation, then reloads: the last status may have changed.
   Future<void> _open(AreaSummary area) async {
     await context.push(Uri(
-      path: '/areas/${area.id}',
+      path: '/workflows/${area.id}',
       queryParameters: {'name': area.name},
     ).toString());
     if (mounted) await vm.load();
@@ -74,29 +76,55 @@ class _HomeViewState extends State<HomeView> {
         listenable: vm,
         builder: (context, _) => LoadBody<AreaSummary>(
           viewModel: vm,
-          children: (areas) => [
-            if (areas.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.bolt,
-                          size: 40, color: AreaColors.accent),
-                      const SizedBox(height: 12),
-                      Text(l10n.areasEmpty, textAlign: TextAlign.center),
-                    ],
-                  ),
-                ),
-              ),
-            for (final area in areas)
-              _AreaCard(
-                area: area,
-                onOpen: () => _open(area),
-                onToggle: vm.saving.contains(area.id)
-                    ? null
-                    : (value) => _toggle(area, value),
-              ),
+          children: (areas) => areas.isEmpty
+              ? [_Empty(l10n.areasEmpty)]
+              : _list(l10n, vm.visible),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _list(AppLocalizations l10n, List<AreaSummary> visible) => [
+        // The key keeps the typed text when the loading bar comes and goes.
+        _SearchField(
+          key: const ValueKey('workflow-search'),
+          onChanged: vm.search,
+        ),
+        const SizedBox(height: 8),
+        _StateFilter(selected: vm.state, onSelected: vm.show),
+        const SizedBox(height: 12),
+        if (visible.isEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Text(l10n.workflowsNoMatch, textAlign: TextAlign.center),
+          ),
+        for (final area in visible)
+          _AreaCard(
+            key: ValueKey(area.id),
+            area: area,
+            onOpen: () => _open(area),
+            onToggle: vm.saving.contains(area.id)
+                ? null
+                : (value) => _toggle(area, value),
+          ),
+      ];
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.bolt, size: 40, color: AreaColors.accent),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -104,9 +132,67 @@ class _HomeViewState extends State<HomeView> {
   }
 }
 
+/// Stays alive when scrolled away, so the text always says what is searched.
+class _SearchField extends StatefulWidget {
+  const _SearchField({super.key, required this.onChanged});
+
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return TextField(
+      onChanged: widget.onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        labelText: AppLocalizations.of(context).workflowsSearch,
+        prefixIcon: const Icon(Icons.search),
+      ),
+    );
+  }
+}
+
+class _StateFilter extends StatelessWidget {
+  const _StateFilter({required this.selected, required this.onSelected});
+
+  final WorkflowState selected;
+  final ValueChanged<WorkflowState> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final state in WorkflowState.values)
+          ChoiceChip(
+            label: Text(switch (state) {
+              WorkflowState.all => l10n.filterAll,
+              WorkflowState.active => l10n.filterActive,
+              WorkflowState.paused => l10n.filterPaused,
+              WorkflowState.failing => l10n.filterFailing,
+            }),
+            selected: state == selected,
+            onSelected: (_) => onSelected(state),
+          ),
+      ],
+    );
+  }
+}
+
 /// One automation: name, trigger, state, last run and its switch.
 class _AreaCard extends StatelessWidget {
   const _AreaCard({
+    super.key,
     required this.area,
     required this.onOpen,
     required this.onToggle,
@@ -164,13 +250,7 @@ class _AreaCard extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          StatusPill(
-                            icon: area.enabled ? Icons.bolt : Icons.pause,
-                            label: area.enabled ? l10n.areaOn : l10n.areaOff,
-                            color: area.enabled
-                                ? AreaColors.success
-                                : AreaColors.muted,
-                          ),
+                          EnabledPill(enabled: area.enabled),
                           if (last != null) _lastRun(l10n, last),
                         ],
                       ),

@@ -1,7 +1,6 @@
 import 'package:area_mobile/ui/settings/account_source.dart';
 import 'package:area_mobile/ui/widgets/language_switcher.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';

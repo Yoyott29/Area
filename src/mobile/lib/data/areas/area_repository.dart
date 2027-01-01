@@ -35,6 +35,79 @@ class AreaSummary {
       );
 }
 
+/// The test of a workflow: [left] is a reference such as `{{ trigger.author }}`.
+class AreaCondition {
+  const AreaCondition({
+    required this.left,
+    required this.comparison,
+    this.right,
+  });
+
+  factory AreaCondition.fromJson(Map<String, dynamic> json) {
+    final params = json['params'] as Map<String, dynamic>;
+    return AreaCondition(
+      left: params['left'] as String,
+      comparison: params['operator'] as String,
+      // A text, a number or a boolean.
+      right: params['right']?.toString(),
+    );
+  }
+
+  final String left;
+  final String comparison;
+
+  /// Null for the comparisons that take no value, such as `is_empty`.
+  final String? right;
+}
+
+/// One automation as read by `GET /areas/{id}`: what it does, by node type.
+class AreaDetail {
+  const AreaDetail({
+    required this.id,
+    required this.name,
+    required this.enabled,
+    required this.triggerType,
+    this.steps = const [],
+    this.condition,
+    this.thenActions = const [],
+    this.elseActions = const [],
+  });
+
+  factory AreaDetail.fromJson(Map<String, dynamic> json) {
+    final definition = json['definition'] as Map<String, dynamic>;
+    final condition = definition['condition'] as Map<String, dynamic>?;
+    return AreaDetail(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      enabled: json['enabled'] as bool,
+      triggerType:
+          (definition['trigger'] as Map<String, dynamic>)['type'] as String,
+      steps: _nodeTypes(definition['steps']),
+      condition: condition == null ? null : AreaCondition.fromJson(condition),
+      thenActions: _nodeTypes(definition['then']),
+      elseActions: _nodeTypes(definition['else']),
+    );
+  }
+
+  /// `then` and `else` are absent when the workflow has no condition.
+  static List<String> _nodeTypes(dynamic nodes) => [
+        for (final node in nodes as List<dynamic>? ?? const [])
+          (node as Map<String, dynamic>)['type'] as String,
+      ];
+
+  final String id;
+  final String name;
+  final bool enabled;
+  final String triggerType;
+
+  /// The reactions that always run, before the condition is tested.
+  final List<String> steps;
+
+  final AreaCondition? condition;
+  final List<String> thenActions;
+  final List<String> elseActions;
+}
+
 /// One node executed during a run.
 class RunStep {
   const RunStep({
@@ -106,6 +179,9 @@ class AreaException implements Exception {
 abstract class AreaRepository {
   Future<List<AreaSummary>> list();
 
+  /// One automation with its workflow.
+  Future<AreaDetail> detail(String areaId);
+
   Future<void> setEnabled(String areaId, bool enabled);
 
   /// Latest runs, newest first.
@@ -132,6 +208,12 @@ class HttpAreaRepository implements AreaRepository {
           for (final item in res.data!)
             AreaSummary.fromJson(item as Map<String, dynamic>),
         ];
+      });
+
+  @override
+  Future<AreaDetail> detail(String areaId) => _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/areas/$areaId');
+        return AreaDetail.fromJson(res.data!);
       });
 
   @override

@@ -7,19 +7,21 @@ import 'data/areas/area_repository.dart';
 import 'data/auth/auth_repository.dart';
 import 'data/storage/session_store.dart';
 import 'data/storage/settings_store.dart';
-import 'ui/areas/areas_view_model.dart';
 import 'ui/areas/runs_view.dart';
 import 'ui/areas/runs_view_model.dart';
 import 'ui/auth/auth_form_view_model.dart';
 import 'ui/auth/login_view.dart';
 import 'ui/auth/register_view.dart';
-import 'ui/home/home_view.dart';
 import 'ui/settings/account_source.dart';
 import 'ui/settings/server_address_view.dart';
 import 'ui/settings/server_address_view_model.dart';
 import 'ui/settings/settings_view.dart';
 import 'ui/settings/settings_view_model.dart';
 import 'ui/widgets/top_menu.dart';
+import 'ui/workflows/workflow_view.dart';
+import 'ui/workflows/workflow_view_model.dart';
+import 'ui/workflows/workflows_view.dart';
+import 'ui/workflows/workflows_view_model.dart';
 
 /// Screens that can be opened without being logged in.
 const _openRoutes = {'/server', '/login', '/register'};
@@ -59,7 +61,15 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/workflows',
-        builder: (context, state) => HomeView(viewModel: AreasViewModel(areas)),
+        builder: (context, state) =>
+            WorkflowsView(viewModel: WorkflowsViewModel(areas)),
+      ),
+      GoRoute(
+        path: '/workflows/:id',
+        builder: (context, state) => WorkflowView(
+          title: state.uri.queryParameters['name'] ?? '',
+          viewModel: WorkflowViewModel(areas, state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/services',

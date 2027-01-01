@@ -1,6 +1,6 @@
-import 'package:area_mobile/ui/home/home_view.dart';
 import 'package:area_mobile/ui/settings/settings_view.dart';
 import 'package:area_mobile/ui/widgets/top_menu.dart';
+import 'package:area_mobile/ui/workflows/workflows_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -23,12 +23,12 @@ void main() {
   testWidgets('the app opens on the workflows', (tester) async {
     await _open(tester);
     expect(_location(tester), '/workflows');
-    expect(find.byType(HomeView), findsOneWidget);
+    expect(find.byType(WorkflowsView), findsOneWidget);
   });
 
   const entries = [
     ('Dashboard', '/dashboard', PlaceholderView),
-    ('Workflows', '/workflows', HomeView),
+    ('Workflows', '/workflows', WorkflowsView),
     ('Services', '/services', PlaceholderView),
     ('Logs', '/logs', PlaceholderView),
     ('Settings', '/settings', SettingsView),
