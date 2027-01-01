@@ -98,10 +98,12 @@ After the change, in `src/server/tests/Area.Api.Tests`, through the real pipelin
   site, redirected to the configured page every time, with no query string and nothing of the other site in
   the address, both on success and on an error. A `return_to` on the start request, naming an address that is
   in the allow list, changed nothing either (`LoginCallbackRedirectTests`).
-- Current result, on the branch that adds the confirmation resend: `Area.Api.Tests` 377 passed, 0 failed, the
-  five other test projects at 0 failed (Discord 42, GitHub 79, Connectors 169, Core 85, Engine 144),
+- Current result, on the branch that gives the app its own return address: `Area.Api.Tests` 425 passed, 0 failed,
+  the five other test projects at 0 failed (Discord 42, GitHub 79, Connectors 169, Core 85, Engine 144),
   `dotnet build Area.sln -c Release -warnaserror` at 0 warnings and `dotnet format Area.sln
-  --verify-no-changes` clean, all in the SDK image the Dockerfile uses.
+  --verify-no-changes` clean, all in the SDK image the Dockerfile uses. Measured on a copy of the tree with no
+  build output in it, and once more with `--no-incremental`: same 0 warnings, so nothing is hidden by an
+  incremental build.
 
 ## Protection mechanism
 
