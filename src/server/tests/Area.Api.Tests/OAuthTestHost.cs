@@ -39,6 +39,8 @@ public sealed class OAuthTestHost
                     .UseSetting($"Area:OAuth:{id}:Scopes", "read write");
             }
             host.UseSetting("Area:OAuth:fake:UserInfoEndpoint", FakeOAuthServer.UserInfoUrl);
+            // "plain" has neither userinfo nor revocation endpoint, so both answers of a disconnect exist here.
+            host.UseSetting("Area:OAuth:fake:RevocationEndpoint", FakeOAuthServer.RevokeUrl);
             host.ConfigureTestServices(services => services.AddSingleton(Provider.Client()));
             configure?.Invoke(host);
         });

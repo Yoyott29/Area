@@ -37,6 +37,38 @@ public sealed partial class OAuthTokenClient(HttpClient http)
             ["refresh_token"] = refreshToken,
         }, ct);
 
+    /// <summary>Tells the provider the access token is given back, the RFC 7009 way. Nothing is sent when
+    /// the provider publishes no revocation endpoint. The answer says whether the provider took the grant
+    /// back: one that is down, or that does not know the token anymore, says no and costs nothing, since a
+    /// connection removed here leaves the database either way.</summary>
+    public async Task<bool> RevokeAccessTokenAsync(OAuthProvider provider, string accessToken, CancellationToken ct)
+    {
+        if (provider.RevocationEndpoint is not { } endpoint)
+        {
+            return false;
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["token"] = accessToken,
+                ["token_type_hint"] = "access_token",
+                ["client_id"] = provider.ClientId,
+                ["client_secret"] = provider.ClientSecret,
+            }),
+        };
+        try
+        {
+            await SendAsync(request, ct);
+            return true;
+        }
+        catch (OAuthException)
+        {
+            // Down, refusing, or the token is already dead: the caller drops the row the same way.
+            return false;
+        }
+    }
+
     /// <summary>Whether the endpoint answers at all. Any answer under 500 counts, a 400 or a 405 included:
     /// the question is whether the provider can be reached, not whether it would accept a grant. A call that
     /// outlives <paramref name="ct"/> throws, so the caller decides how long it waits.</summary>

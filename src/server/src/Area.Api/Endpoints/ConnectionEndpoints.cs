@@ -54,6 +54,19 @@ public static class ConnectionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // The user gives the service its grant back: the stored account is removed, and the provider is
+        // told first when it publishes a revocation endpoint.
+        connections.MapDelete("/{serviceId}", Disconnect)
+            .RequireAuthorization()
+            .WithName("DisconnectService")
+            .WithSummary("Disconnect one service: forget its stored account and revoke its grant when the provider can be told.")
+            .WithDescription(
+                "Removes the caller's stored account of the service named in the path, so its nodes fall back to the deployment's credential (github) or stop with not_connected (gmail). "
+                + "When the provider publishes a revocation endpoint, as Google does, the grant is revoked there before the row is dropped; a provider without one, like a GitHub OAuth App, keeps a token that stops being used here. "
+                + "The answer is 204 with an empty body, and the connection disappears from GET /connections. A service with no stored connection answers 404 with the code service_not_connected, which is also the answer of a second delete.")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         // Opened by the provider's redirect, so there is no bearer token: the one-shot state
         // created by start says which user this is.
         connections.MapGet("/callback", Callback)
@@ -105,6 +118,22 @@ public static class ConnectionEndpoints
             ? Problem(StatusCodes.Status404NotFound, "service_not_connectable",
                 $"No OAuth2 provider is configured for '{serviceId}'.")
             : TypedResults.Ok(new AuthorizationStartResponse(started.AuthorizationUrl, started.ExpiresAt));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult, UnauthorizedHttpResult>> Disconnect(
+        string serviceId,
+        ClaimsPrincipal user,
+        [FromServices] ConnectionRemovals removals,
+        CancellationToken ct)
+    {
+        if (user.UserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+        return await removals.DisconnectAsync(userId, serviceId, ct)
+            ? TypedResults.NoContent()
+            : Problem(StatusCodes.Status404NotFound, "service_not_connected",
+                $"No account is connected to '{serviceId}'.");
     }
 
     private static async Task<Results<Ok<ConnectionResponse>, ProblemHttpResult>> Callback(
