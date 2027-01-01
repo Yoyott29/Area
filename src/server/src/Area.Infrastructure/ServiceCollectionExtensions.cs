@@ -1,3 +1,4 @@
+using Area.Infrastructure.Runs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +51,7 @@ public static class ServiceCollectionExtensions
         // Built now, not on first use: a missing key stops the start instead of the first OAuth callback.
         services.AddSingleton(TokenProtector.FromConfiguration(configuration));
         services.AddDbContext<AreaDb>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<RunReadStore>();
         return services;
     }
 
