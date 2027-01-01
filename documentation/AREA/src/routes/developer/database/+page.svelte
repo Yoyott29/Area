@@ -215,7 +215,7 @@
 <h2
   id="following-one-area-through-the-tables"
 >Following one AREA through the tables</h2>
-<p>The MVP example: <em>new GitHub issue → if label “bug” → Discord message + Gmail mail, otherwise Discord only.</em></p>
+<p>The MVP example: <em>new GitHub issue → a message on Discord, plus an ntfy push when the title contains “urgent”. The Gmail mail was in the first plan and moved after the defence, so the demo needs no OAuth2 connection.</em></p>
 <ol>
 <li>
 <p><strong>Arthur signs up.</strong> One row in <code>users</code>, one in <code>email_confirmations</code>. He clicks the link: <code>email_confirmed_at</code> is set.</p>
