@@ -284,5 +284,22 @@
 	"validation_invalid_limit": "La limite doit être un nombre entier compris entre {min} et {max}.",
 	"validation_invalid_limit_generic": "La limite doit être un nombre entier.",
 	"validation_password_length": "Le mot de passe doit contenir entre {min} et {max} caractères.",
-	"validation_password_length_generic": "Le mot de passe est trop court ou trop long."
+	"validation_password_length_generic": "Le mot de passe est trop court ou trop long.",
+	"wf_settings_title": "Réglages",
+	"wf_settings_loading": "Chargement de l’automatisation…",
+	"wf_settings_retry_label": "Réessayer en cas d’échec",
+	"wf_settings_retry_hint": "Activé, une exécution en échec est tentée jusqu’à {count} fois au total.",
+	"wf_settings_notify_label": "Me prévenir en cas d’échec",
+	"wf_settings_notify_hint": "Envoie une notification quand une exécution échoue.",
+	"wf_settings_unavailable": "Le serveur n’a pas renvoyé les réglages de cette automatisation.",
+	"wf_settings_saving": "Enregistrement…",
+	"wf_settings_saved": "Réglage enregistré.",
+	"wf_settings_save_failed": "L’enregistrement du réglage n’a pas pu être confirmé. Rechargez la page pour voir sa valeur actuelle.",
+	"wf_settings_hook_label": "Adresse du webhook entrant",
+	"wf_settings_hook_hint": "Envoyez une requête POST à cette adresse pour appeler l’automatisation.",
+	"wf_settings_hook_paused": "Cette automatisation est en pause : les appels à cette adresse sont refusés.",
+	"wf_settings_copy": "Copier",
+	"wf_settings_copy_action": "Copier l’adresse du webhook",
+	"wf_settings_copied": "Adresse copiée.",
+	"wf_settings_copy_manual": "La copie automatique n’est pas disponible. L’adresse est sélectionnée : copiez-la au clavier."
 }

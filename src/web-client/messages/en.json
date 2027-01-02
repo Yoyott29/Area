@@ -284,5 +284,22 @@
 	"validation_invalid_limit": "The limit must be a whole number between {min} and {max}.",
 	"validation_invalid_limit_generic": "The limit must be a whole number.",
 	"validation_password_length": "The password must contain between {min} and {max} characters.",
-	"validation_password_length_generic": "The password is too short or too long."
+	"validation_password_length_generic": "The password is too short or too long.",
+	"wf_settings_title": "Settings",
+	"wf_settings_loading": "Loading the automation…",
+	"wf_settings_retry_label": "Retry on failure",
+	"wf_settings_retry_hint": "When on, a failed run is tried up to {count} times in total.",
+	"wf_settings_notify_label": "Notify me on failure",
+	"wf_settings_notify_hint": "Send a notification when a run fails.",
+	"wf_settings_unavailable": "The server did not return the settings of this automation.",
+	"wf_settings_saving": "Saving…",
+	"wf_settings_saved": "Setting saved.",
+	"wf_settings_save_failed": "The setting could not be confirmed as saved. Reload the page to see its current value.",
+	"wf_settings_hook_label": "Incoming webhook address",
+	"wf_settings_hook_hint": "Send a POST request to this address to call the automation.",
+	"wf_settings_hook_paused": "This automation is paused: calls to this address are refused.",
+	"wf_settings_copy": "Copy",
+	"wf_settings_copy_action": "Copy the webhook address",
+	"wf_settings_copied": "Address copied.",
+	"wf_settings_copy_manual": "Automatic copy is not available. The address is selected: copy it with your keyboard."
 }
