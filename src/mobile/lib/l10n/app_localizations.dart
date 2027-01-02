@@ -158,12 +158,6 @@ abstract class AppLocalizations {
   /// **'This address does not look like an AREA server.'**
   String get errorNotAreaServer;
 
-  /// No description provided for @homeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Automations'**
-  String get homeTitle;
-
   /// No description provided for @homeConnectedTo.
   ///
   /// In en, this message translates to:
@@ -493,6 +487,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get languageLabel;
+
+  /// No description provided for @pageDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get pageDashboard;
+
+  /// No description provided for @pageWorkflows.
+  ///
+  /// In en, this message translates to:
+  /// **'Workflows'**
+  String get pageWorkflows;
+
+  /// No description provided for @pageServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get pageServices;
+
+  /// No description provided for @pageLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get pageLogs;
+
+  /// No description provided for @pageSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get pageSettings;
+
+  /// No description provided for @openMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the menu'**
+  String get openMenu;
+
+  /// No description provided for @pageEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet.'**
+  String get pageEmpty;
+
+  /// No description provided for @accountEmailUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The email could not be loaded.'**
+  String get accountEmailUnavailable;
+
+  /// No description provided for @stepNewPullRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub: new pull request'**
+  String get stepNewPullRequest;
+
+  /// No description provided for @stepDailyTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily timer'**
+  String get stepDailyTimer;
+
+  /// No description provided for @stepDiscordEmbed.
+  ///
+  /// In en, this message translates to:
+  /// **'Discord rich card'**
+  String get stepDiscordEmbed;
+
+  /// No description provided for @stepNtfyPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'ntfy priority notification'**
+  String get stepNtfyPriority;
+
+  /// No description provided for @stepNewNotionPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Notion: new page'**
+  String get stepNewNotionPage;
+
+  /// No description provided for @stepCreateNotionPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Notion page'**
+  String get stepCreateNotionPage;
+
+  /// No description provided for @workflowsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get workflowsSearch;
+
+  /// No description provided for @workflowsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No automation matches.'**
+  String get workflowsNoMatch;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get filterActive;
+
+  /// No description provided for @filterPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get filterPaused;
+
+  /// No description provided for @filterFailing.
+  ///
+  /// In en, this message translates to:
+  /// **'Failing'**
+  String get filterFailing;
+
+  /// No description provided for @workflowTrigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger'**
+  String get workflowTrigger;
+
+  /// No description provided for @workflowAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get workflowAlways;
+
+  /// No description provided for @workflowThen.
+  ///
+  /// In en, this message translates to:
+  /// **'Then'**
+  String get workflowThen;
+
+  /// No description provided for @workflowElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Else'**
+  String get workflowElse;
+
+  /// No description provided for @workflowNoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'No action.'**
+  String get workflowNoAction;
+
+  /// No description provided for @workflowRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'Executions'**
+  String get workflowRuns;
+
+  /// No description provided for @runNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Run now'**
+  String get runNow;
+
+  /// No description provided for @operatorEquals.
+  ///
+  /// In en, this message translates to:
+  /// **'equals'**
+  String get operatorEquals;
+
+  /// No description provided for @operatorNotEquals.
+  ///
+  /// In en, this message translates to:
+  /// **'does not equal'**
+  String get operatorNotEquals;
+
+  /// No description provided for @operatorContains.
+  ///
+  /// In en, this message translates to:
+  /// **'contains'**
+  String get operatorContains;
+
+  /// No description provided for @operatorNotContains.
+  ///
+  /// In en, this message translates to:
+  /// **'does not contain'**
+  String get operatorNotContains;
+
+  /// No description provided for @operatorStartsWith.
+  ///
+  /// In en, this message translates to:
+  /// **'starts with'**
+  String get operatorStartsWith;
+
+  /// No description provided for @operatorEndsWith.
+  ///
+  /// In en, this message translates to:
+  /// **'ends with'**
+  String get operatorEndsWith;
+
+  /// No description provided for @operatorGreaterThan.
+  ///
+  /// In en, this message translates to:
+  /// **'is greater than'**
+  String get operatorGreaterThan;
+
+  /// No description provided for @operatorLessThan.
+  ///
+  /// In en, this message translates to:
+  /// **'is less than'**
+  String get operatorLessThan;
+
+  /// No description provided for @operatorIsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'is empty'**
+  String get operatorIsEmpty;
+
+  /// No description provided for @operatorIsNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'is not empty'**
+  String get operatorIsNotEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -54,6 +54,12 @@
 <li>The error message of a failed step is shown as the server wrote it, in one language.</li>
 <li>TalkBack was checked by hand on a real phone before the new look and the language buttons; large font sizes and keyboard navigation are not checked yet. Both go into the accessibility audit report.</li>
 </ul>
+<h3 id="current-state-screen-reader">Screen reader labels (1 January 2027)</h3>
+<ul>
+<li><strong>Labelled in the code:</strong> each automation tile is one button that reads its name, trigger, state and last run, followed by its own switch. Each execution entry reads its status, date and number of steps. Each step of an execution is merged into one announcement. The top bar buttons have tooltips, and the language buttons are named Français and English.</li>
+<li><strong>To confirm on a device with TalkBack:</strong> the reading order on the automations and executions screens; that an automation tile opens on double tap and its switch is reached separately; how an execution entry announces that it is expanded or collapsed; the language buttons and the selected one.</li>
+<li><strong>Not run:</strong> these changes were written on a machine with no Flutter or Dart toolchain and no device, so they were neither compiled, tested nor heard. The TalkBack pass remains a manual task.</li>
+</ul>
 <h2
   id="1-scope-what-the-mobile-app-must-do-in-area"
 >1. Scope: what the mobile app must do in AREA</h2>
