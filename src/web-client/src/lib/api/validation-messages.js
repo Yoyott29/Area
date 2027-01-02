@@ -126,6 +126,29 @@ export function describeValidationError({ code, params = {}, message }, translat
 	return translate(variant.key, values);
 }
 
+/**
+ * The dictionary message of a refused sign-in, register or resend request that has its own sentence,
+ * as { key, values }; null when the status alone does not name one.
+ */
+export function describeAuthRefusal({ response, error }) {
+	if (response.status === 403 && error?.code === 'email_not_confirmed') {
+		return { key: 'auth_email_not_confirmed', values: {} };
+	}
+	if (response.status === 429 && error?.code === 'rate_limited') {
+		const seconds = response.headers.get('Retry-After')?.trim();
+		return /^\d+$/.test(seconds ?? '')
+			? { key: 'auth_rate_limited', values: { seconds } }
+			: { key: 'auth_rate_limited_generic', values: {} };
+	}
+	return null;
+}
+
+/** What the "confirmed" query parameter of /login says: true, false, or null when it says nothing. */
+export function readConfirmation(value) {
+	if (value === 'true') return true;
+	return value === 'false' ? false : null;
+}
+
 /** The sentences of every error of a 400 body, in the user's language when the code is known. */
 export function describeValidationErrors(body, translate) {
 	return readValidationErrors(body)
