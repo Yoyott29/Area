@@ -67,7 +67,7 @@ public sealed class TokenProtectorTests
         protector.SetTokens(row, Secret, null);
         row.AccessTokenEnc[^1] ^= 0x01;
 
-        var error = Assert.Throws<InvalidOperationException>(() => protector.ReadAccessToken(row));
+        var error = Assert.Throws<TokenUnreadableException>(() => protector.ReadAccessToken(row));
 
         Assert.Contains("github", error.Message, StringComparison.Ordinal);
         Assert.Contains(row.UserId.ToString(), error.Message, StringComparison.Ordinal);
@@ -144,7 +144,7 @@ public sealed class TokenProtectorTests
         Assert.Equal(2, row.RefreshTokenEnc![0]);
         // The new key alone opens it: the blob was not written with the old one.
         Assert.Equal(Secret, TokenProtector.FromConfiguration(Config((Version(2), newKey))).ReadAccessToken(row));
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<TokenUnreadableException>(
             () => TokenProtector.FromConfiguration(Config((Version(1), oldKey))).ReadAccessToken(row));
     }
 
@@ -157,7 +157,7 @@ public sealed class TokenProtectorTests
 
         var retired = TokenProtector.FromConfiguration(Config((Version(2), newKey)));
 
-        var error = Assert.Throws<InvalidOperationException>(() => retired.ReadAccessToken(row));
+        var error = Assert.Throws<TokenUnreadableException>(() => retired.ReadAccessToken(row));
         Assert.Contains("No token key for version 1", error.InnerException!.Message, StringComparison.Ordinal);
     }
 
