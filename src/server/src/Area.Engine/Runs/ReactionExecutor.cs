@@ -83,7 +83,7 @@ public sealed class ReactionExecutor(INodeRegistry registry, IServiceScopeFactor
 
     private RunOutcome Decide(QueuedRun run, ReactionNode reaction, Failure failure, int attempt)
     {
-        var decision = RetryPolicy.Decide(failure, attempt, clock.GetUtcNow(), options.Retry, Random.Shared.NextDouble() * 2 - 1);
+        var decision = RetryPolicy.Decide(failure, attempt, clock.GetUtcNow(), options.Retry.For(run.RetryMaxAttempts), Random.Shared.NextDouble() * 2 - 1);
         var outcome = decision.RetryAt is { } at
             ? new RunOutcome("waiting_retry", failure.Code, at)
             : new RunOutcome(failure.Permanent ? "failed" : "dead_letter", failure.Code, null);

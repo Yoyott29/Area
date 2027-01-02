@@ -46,7 +46,8 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
             var attempts = steps.Count == 0 ? 0 : steps.Max(s => s.Attempts);
 
             var queued = new QueuedRun(
-                run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts, Resume(run, steps));
+                run.Id, run.AreaId, area.UserId, run.DefinitionSnapshot, Cursor(area.TriggerState), attempts, Resume(run, steps),
+                area.RetryMaxAttempts);
             return new ClaimedRun(db, transaction, run, area, queued);
         }
         catch
@@ -129,10 +130,10 @@ public sealed class RunQueue(AreaDb db) : IRunQueue
                 area.TriggerState = cursor;
             }
 
-            // A poll that found nothing to act on leaves no run. A manual run stays: its 202 named
-            // the run and the user is waiting for it in the history. The steps of an earlier failed
+            // A poll that found nothing to act on leaves no run. A manual or webhook run stays: its
+            // 202 named the run and the user looks for it in the history. The steps of an earlier failed
             // attempt go with the row (ON DELETE CASCADE), and the trigger step is not worth writing.
-            if (acted is null && !run.EventKey.StartsWith("manual:", StringComparison.Ordinal))
+            if (acted is null && !PollRun.WasRequested(run.EventKey))
             {
                 db.Runs.Remove(run);
             }

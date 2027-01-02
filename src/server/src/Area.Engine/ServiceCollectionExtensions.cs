@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.AddEngineOptions();
         services.AddScoped<ISchedulerStore, SchedulerStore>();
         services.AddScoped<IRunQueue, RunQueue>();
+        services.AddScoped<IFailureNotice, FailureNotice>();
         services.AddHostedService<HookScheduler>();
         services.AddHostedService<RunWorker>();
         return services;

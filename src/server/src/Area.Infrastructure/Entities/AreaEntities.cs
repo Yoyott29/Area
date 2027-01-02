@@ -39,6 +39,20 @@ public sealed class AreaRow
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Smallest value of <see cref="RetryMaxAttempts"/>: one attempt, never retried.</summary>
+    public const int MinRetryAttempts = 1;
+
+    /// <summary>Largest value of <see cref="RetryMaxAttempts"/>. With the default delays the sixth attempt
+    /// starts about ten minutes after the first.</summary>
+    public const int MaxRetryAttempts = 6;
+
+    /// <summary>Attempts a run of this automation gets, the first one included. Null follows the server's own
+    /// setting (Engine:Retry:MaxAttempts). The bounds above are checked by the database too.</summary>
+    public int? RetryMaxAttempts { get; set; }
+
+    /// <summary>Mail the owner, through their connected mail service, when a run ends in failure.</summary>
+    public bool NotifyOnFailure { get; set; }
 }
 
 /// <summary>
