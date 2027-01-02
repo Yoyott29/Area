@@ -77,7 +77,7 @@ reads, and fail if a value shows up.
 | 3 | Key outside source, repository and database | **Partly met.** Not in the database (measured) and not in the code. A **demo key is committed** in `.env.example`; a key the deployer generates is outside the repository. | live (database containers) + read |
 | 4 | No token in the logs of a full run | No value of the four involved is logged by a Gmail reaction that reads, refreshes and sends, nor when the provider refuses. **No service of the newer set is on this branch** (no Notion), so that path was not exercised. | test; live **not shown** |
 | 5 | Key rotation, with data written under the old key | With keys 1 and 2 configured an old row opens and is rewritten under key 2. If the old key is dropped or replaced, old rows are unreadable and the user must reconnect; nothing tells them so. | test + read |
-| 6 | A stored token with one altered byte is refused | Every single flipped byte of a blob is refused, and the read names the service and the user. The reaction then fails as `unexpected_error` and is retried before it is dead-lettered. Flipping a byte in PostgreSQL and running a reaction was **not shown**. **Scope:** an altered byte is refused; a whole blob copied from one row to another is **not**, because the row is not bound to the ciphertext (see [Limits](#limits)). | test (blob, row, copy) + read (engine) |
+| 6 | A stored token with one altered byte is refused | Every single flipped byte of a blob is refused, and the read names the service, the user and what to do. The reaction stops as `reconnect_required` and the row is flagged `needs_reconnect`. Flipping a byte of a stored blob and running a reaction is shown on a test PostgreSQL by `An_unreadable_access_token_stops_the_reaction_as_a_reconnection` (passed). **Scope:** an altered byte is refused; a whole blob copied from one row to another is **not**, because the row is not bound to the ciphertext (see [Limits](#limits)). | test (blob, row, copy) + read (engine) |
 
 #### Criterion 1: what a dump exposed before encryption
 
@@ -195,18 +195,22 @@ Read in `TokenProtector` and shown by tests:
   `A_payload_written_with_the_old_key_opens_once_a_second_key_is_configured`, both passed).
 - **The old key is dropped, or `TOKEN_ENCRYPTION_KEY` is overwritten with a new value** (the blob still says version
   1, the key behind version 1 is no longer the one that wrote it): the GCM tag does not verify, `Decrypt` throws
-  `CryptographicException`, and `ReadAccessToken` rethrows it as `InvalidOperationException`: `Cannot decrypt the access
-  token of service '<id>' for user <guid>.` (`Dropping_the_old_key_makes_the_old_payloads_unreadable`,
-  `A_truncated_blob_or_one_from_another_key_is_refused`, both passed). **Existing connections are lost.**
+  `CryptographicException`, and `ReadAccessToken` rethrows it as `TokenUnreadableException`: `The access token of
+  service '<id>' for user <guid> cannot be read; connect this service again from the Services page.`
+  (`Dropping_the_old_key_makes_the_old_payloads_unreadable`, `A_truncated_blob_or_one_from_another_key_is_refused`,
+  both passed). **Existing connections are lost.**
 - **What the user must do**, read in `OAuthFlow.SaveAsync` and not covered by a test: connect the service again on
   the Services page. The save is an upsert on user, service and account; `OldRefreshToken` swallows the unreadable
   refresh token instead of failing, and `SetTokens` rewrites the row under the newest key with `status` `active`.
-- **What the application does meanwhile**, read in `StoredConnection` and `RetryPolicy.Classify`: nothing flags the
-  row. `ConnectionTokens` only sets `needs_reconnect` when the *provider* refuses a refresh; a decrypt failure is not
-  caught by `StoredConnection`, so the step fails as `unexpected_error`, which is not permanent, and is retried up to
-  `RetryOptions.MaxAttempts` (4 by default) before the run is dead-lettered. The user is not told to reconnect; the
-  message they can read is the one above. **This is a gap, not a design choice stated anywhere**, and fixing it is
-  an engine change that this branch does not contain.
+- **What the application does meanwhile**, read in `ConnectionTokens`, `StoredConnection` and
+  `RetryPolicy.Classify`: an unreadable blob is treated like a refused grant. `ConnectionTokens` flags the row
+  `needs_reconnect` with the same compare-and-swap a refused refresh uses, keeps the blobs so the account can still
+  be named, and throws `ReconnectRequiredException`; `StoredConnection` reports it as the permanent node failure
+  `reconnect_required`, so the run stops on its first attempt instead of spending `RetryOptions.MaxAttempts`
+  (4 by default). Shown end to end on a real PostgreSQL by
+  `An_unreadable_access_token_stops_the_reaction_as_a_reconnection` and
+  `An_unreadable_refresh_token_asks_for_a_reconnection_before_calling_the_provider` (both passed): the run is
+  `failed` with `reconnect_required`, the row is `needs_reconnect`, and neither the provider nor GitHub is called.
 - **Compose cannot rotate unmodified**: it passes `TOKEN_ENCRYPTION_KEY` only (see Limits).
 
 #### Criterion 6: one altered byte
@@ -336,9 +340,9 @@ reach the provider call and that the capture is not empty.
   `A_blob_copied_from_another_row_opens_because_the_row_is_not_authenticated`, which writes one row's blob onto
   another row and reads the source token back. Binding the row to the ciphertext would mean putting the user and the
   service in the associated data, and that changes what is stored: not on this branch.
-- **A token that cannot be decrypted is not reported as a reconnection.** The step fails as `unexpected_error`, is
-  retried, then dead-lettered, and the row stays `active` (criterion 5). Marking the row `needs_reconnect` on a
-  decrypt failure would be an engine change and is not on this branch.
+- **A token that cannot be decrypted is reported as a reconnection.** The step fails once as `reconnect_required`,
+  the row goes to `needs_reconnect` and keeps its blobs, and the sentence the run carries names the service, the
+  user and the Services page (criterion 5).
 - **The demo key is in the history.** Changing the line in `.env.example` does not take the old value out of Git.
 - **No run on a live stack.** No API was running, so the criteria 2, 4 and 6 rest on tests on a throwaway
   PostgreSQL, not on a database of a running AREA stack, and the altered-byte procedure under

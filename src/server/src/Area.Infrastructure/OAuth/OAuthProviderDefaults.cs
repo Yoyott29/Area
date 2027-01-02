@@ -6,10 +6,11 @@ internal sealed record OAuthProviderDefaults(
     string? AuthorizationEndpoint,
     string? TokenEndpoint,
     string? UserInfoEndpoint,
+    string? RevocationEndpoint,
     string? Scopes,
     IReadOnlyDictionary<string, string> AuthorizationParameters)
 {
-    private static readonly OAuthProviderDefaults Unknown = new(null, null, null, null, null,
+    private static readonly OAuthProviderDefaults Unknown = new(null, null, null, null, null, null,
         new Dictionary<string, string>());
 
     // Google: https://developers.google.com/identity/protocols/oauth2/web-server
@@ -19,6 +20,8 @@ internal sealed record OAuthProviderDefaults(
         "https://accounts.google.com/o/oauth2/v2/auth",
         "https://oauth2.googleapis.com/token",
         "https://openidconnect.googleapis.com/v1/userinfo",
+        // Google's revoke takes the token in a form field and answers 200 when it accepts it.
+        "https://oauth2.googleapis.com/revoke",
         "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send",
         new Dictionary<string, string> { ["access_type"] = "offline", ["prompt"] = "consent" });
 
@@ -29,6 +32,7 @@ internal sealed record OAuthProviderDefaults(
         "https://accounts.google.com/o/oauth2/v2/auth",
         "https://oauth2.googleapis.com/token",
         "https://openidconnect.googleapis.com/v1/userinfo",
+        null,
         "openid email profile",
         new Dictionary<string, string> { ["prompt"] = "select_account" });
 
@@ -40,6 +44,8 @@ internal sealed record OAuthProviderDefaults(
         "https://github.com/login/oauth/authorize",
         "https://github.com/login/oauth/access_token",
         "https://api.github.com/user",
+        // An OAuth App publishes no revocation endpoint: only a GitHub App can revoke a grant.
+        null,
         "public_repo",
         new Dictionary<string, string>());
 

@@ -6,6 +6,8 @@ import 'package:area_mobile/data/areas/area_repository.dart';
 import 'package:area_mobile/data/auth/auth_repository.dart';
 import 'package:area_mobile/data/storage/session_store.dart';
 import 'package:area_mobile/data/storage/settings_store.dart';
+import 'package:area_mobile/ui/settings/account_source.dart';
+import 'package:area_mobile/ui/widgets/top_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -61,6 +63,26 @@ class FakeAreas implements AreaRepository {
     return areas;
   }
 
+  /// What [detail] answers. When null, a bare workflow made from [areas].
+  AreaDetail? areaDetail;
+
+  /// When set, the next [detail] calls fail with it.
+  AreaException? detailError;
+
+  @override
+  Future<AreaDetail> detail(String areaId) async {
+    calls.add('detail $areaId');
+    if (detailError != null) throw detailError!;
+    if (areaDetail != null) return areaDetail!;
+    final area = areas.firstWhere((a) => a.id == areaId);
+    return AreaDetail(
+      id: area.id,
+      name: area.name,
+      enabled: area.enabled,
+      triggerType: area.triggerType,
+    );
+  }
+
   @override
   Future<void> setEnabled(String areaId, bool enabled) async {
     calls.add('setEnabled $areaId $enabled');
@@ -95,6 +117,17 @@ class FakeAreas implements AreaRepository {
   }
 }
 
+class FakeAccount implements AccountSource {
+  /// When set, [email] fails with it.
+  Exception? error;
+
+  @override
+  Future<String> email() async {
+    if (error != null) throw error!;
+    return 'alice@example.com';
+  }
+}
+
 class Harness {
   Harness(this.settings, this.session, this.storage, this.auth, this.probe);
 
@@ -104,13 +137,17 @@ class Harness {
   final FakeAuth auth;
   final FakeProbe probe;
   final areas = FakeAreas();
+  final account = FakeAccount();
 
-  Widget get app => AreaApp(
-        settings: settings,
-        session: session,
-        probe: probe,
-        auth: auth,
-        areas: areas,
+  Widget get app => AccountScope(
+        account: account,
+        child: AreaApp(
+          settings: settings,
+          session: session,
+          probe: probe,
+          auth: auth,
+          areas: areas,
+        ),
       );
 }
 
@@ -142,6 +179,27 @@ Session expiredSession() => Session(
 Future<void> pumpApp(WidgetTester tester, Harness h) async {
   await tester.pumpWidget(h.app);
   await tester.pumpAndSettle();
+}
+
+/// Opens the top menu and picks the page called [label].
+Future<void> openPage(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(TopMenu));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(PopupMenuItem<AppPage>, label));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the automation called [name] from the list.
+Future<void> openWorkflow(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
+/// A phone tall enough to show a whole list: what is scrolled away is not found.
+void useTallScreen(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 1600);
+  addTearDown(tester.view.reset);
 }
 
 /// Fills the two fields of a login or register form and taps the main button.

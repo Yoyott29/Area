@@ -69,6 +69,92 @@ jobs:
       - name: Test
         run: dotnet test src/server/Area.sln -c Release --no-build --logger "console;verbosity=normal"
 
+  # Its own job: in "server", -warnaserror stops the build on NU1903 before any later step could
+  # write a report.
+  server-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore src/server/Area.sln
+
+      # "dotnet list" exits 0 even when it finds a vulnerability, so the threshold is applied here:
+      # high or critical fails the job, moderate and low are listed only. A scan that did not run
+      # (feed unreachable, no project listed) fails too, so it cannot pass for a clean one.
+      - name: Scan server dependencies
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/server-scan.json"
+          status=0
+          dotnet list src/server/Area.sln package --vulnerable --include-transitive --format json > "$report" || status=$?
+          if [ "$status" -ne 0 ] || ! jq -e '(.projects | length) > 0 and ([.problems[]? | select(.level == "error")] | length) == 0' "$report" > /dev/null; then
+            cat "$report"
+            echo "### Server dependency scan: NOT SCANNED, see the job log" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The server dependency scan did not complete"
+            exit 1
+          fi
+          findings=$(jq -r '.projects[] | (.path | split("/") | last) as $project | .frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | . as $package | .vulnerabilities[]? | "| \($project) | \($package.id) | \($package.resolvedVersion) | \(.severity) | \(.advisoryurl) |"' "$report")
+          blocking=$(grep -cE '\| (High|Critical) \|' <<< "$findings" || true)
+          {
+            echo "### Server dependency scan (fails on high or critical)"
+            echo "$(jq '.projects | length' "$report") projects listed, $blocking high or critical finding(s)."
+            if [ -n "$findings" ]; then
+              echo
+              echo "| Project | Package | Version | Severity | Advisory |"
+              echo "|---|---|---|---|---|"
+              echo "$findings"
+            else
+              echo "No vulnerable package."
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$blocking" -gt 0 ]; then
+            echo "::error::$blocking high or critical finding(s) in the server dependencies"
+            exit 1
+          fi
+
+  # Reads pubspec.lock only, so it needs neither Flutter nor Dart. osv-scanner has no severity
+  # threshold: any advisory fails this job.
+  mobile-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned release, checked against its published SHA-256. A failed download does not stop the
+      # job here: the next step says that nothing was scanned.
+      - name: Install osv-scanner
+        continue-on-error: true
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Scan mobile dependencies
+        shell: bash
+        run: |
+          if ! command -v osv-scanner > /dev/null; then
+            echo "### Mobile dependency scan: NOT SCANNED, osv-scanner is not installed" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::osv-scanner is not installed, the mobile dependencies were NOT scanned"
+            exit 0
+          fi
+          status=0
+          osv-scanner scan source --lockfile=src/mobile/pubspec.lock > "$RUNNER_TEMP/mobile-scan.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/mobile-scan.txt"
+          {
+            echo "### Mobile dependency scan (osv-scanner, fails on any advisory), exit $status"
+            echo '```'
+            cat "$RUNNER_TEMP/mobile-scan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -141,7 +227,19 @@ jobs:
 
       - name: Audit dependencies
         if: hashFiles('src/web-client/package.json') != ''
-        run: cd src/web-client && npm audit --audit-level=high
+        shell: bash
+        run: |
+          cd src/web-client
+          status=0
+          npm audit --audit-level=high > "$RUNNER_TEMP/web-scan.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/web-scan.txt"
+          {
+            echo "### Web dependency scan (npm audit, fails on high or critical), exit $status"
+            echo '```'
+            cat "$RUNNER_TEMP/web-scan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       # --if-present only on test, which a client branch may not have yet, so a missing one is not
       # an error. lint, check and build exist today, so they stay required: if the owner renames

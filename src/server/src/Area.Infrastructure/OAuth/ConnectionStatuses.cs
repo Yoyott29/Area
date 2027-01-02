@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Area.Infrastructure.OAuth;
 
 /// <summary>
-/// One OAuth2 service as the Services page shows it. Status and Credential are stable codes the clients
-/// translate; Credential names the token the service's nodes run on for this user. Never carries a token.
+/// One service as the Services page shows it. Status and Credential are stable codes the clients translate;
+/// Credential names what the service's nodes run on for this user. Never carries a token or a key.
 /// </summary>
 public sealed record ConnectionStatus(
     string ServiceId, bool Connectable, string Status, string? ExternalAccount, string Credential);
@@ -20,12 +20,13 @@ public static class ConnectionStatusCodes
 public static class ConnectionCredentialCodes
 {
     public const string UserGrant = "user_grant";
+    public const string ApiKey = "api_key";
     public const string DeploymentToken = "deployment_token";
     public const string None = "none";
 }
 
 /// <summary>
-/// Reads the user's connections with the rule the nodes follow: the user's grant when it is active, the
+/// Reads the user's connections with the rule the nodes follow: the user's grant or key when it is active, the
 /// deployment's credential when the user has none, nothing when the grant must be reconnected.
 /// </summary>
 public sealed class ConnectionStatuses(
@@ -47,14 +48,18 @@ public sealed class ConnectionStatuses(
             var row = rows.FirstOrDefault(r => r.ServiceId == serviceId);
             var (status, credential) = row switch
             {
+                { Status: "active", ExternalAccount: ApiKeyConnections.Account } =>
+                    (ConnectionStatusCodes.Connected, ConnectionCredentialCodes.ApiKey),
                 { Status: "active" } => (ConnectionStatusCodes.Connected, ConnectionCredentialCodes.UserGrant),
                 not null => (ConnectionStatusCodes.NeedsReconnect, ConnectionCredentialCodes.None),
                 null => (ConnectionStatusCodes.NotConnected, fallbacks.Contains(serviceId)
                     ? ConnectionCredentialCodes.DeploymentToken
                     : ConnectionCredentialCodes.None),
             };
+            // A key names no account: the marker of its row stays here.
+            var account = row?.ExternalAccount is ApiKeyConnections.Account ? null : row?.ExternalAccount;
             return new ConnectionStatus(
-                serviceId, providers.ForService(serviceId) is not null, status, row?.ExternalAccount, credential);
+                serviceId, providers.ForService(serviceId) is not null, status, account, credential);
         }).ToList();
     }
 }

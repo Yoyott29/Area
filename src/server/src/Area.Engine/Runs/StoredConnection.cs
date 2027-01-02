@@ -24,9 +24,10 @@ public sealed class StoredConnection(IServiceScopeFactory scopes, Guid userId, s
         {
             throw NotConnected();
         }
-        catch (ReconnectRequiredException)
+        catch (ReconnectRequiredException e)
         {
-            throw new PermanentNodeException("reconnect_required", $"The {serviceId} account must be connected again.");
+            // The message carries the cause: a refused refresh and an unreadable blob are not the same sentence.
+            throw new PermanentNodeException("reconnect_required", e.Message);
         }
         catch (OAuthTransientException e)
         {

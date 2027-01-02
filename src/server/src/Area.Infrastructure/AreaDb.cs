@@ -112,9 +112,12 @@ public class AreaDb(DbContextOptions<AreaDb> options) : DbContext(options)
 
         model.Entity<AreaRow>(e =>
         {
-            e.ToTable("areas",
-                t => t.HasCheckConstraint("areas_poll_interval_seconds_check",
-                    "poll_interval_seconds >= 60"));
+            e.ToTable("areas", t =>
+            {
+                t.HasCheckConstraint("areas_poll_interval_seconds_check", "poll_interval_seconds >= 60");
+                t.HasCheckConstraint("areas_retry_max_attempts_check",
+                    $"retry_max_attempts BETWEEN {AreaRow.MinRetryAttempts} AND {AreaRow.MaxRetryAttempts}");
+            });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.Property(x => x.Definition).HasColumnType("jsonb");
@@ -123,6 +126,7 @@ public class AreaDb(DbContextOptions<AreaDb> options) : DbContext(options)
             e.Property(x => x.DefinitionVersion).HasDefaultValue(1);
             e.Property(x => x.PollIntervalSeconds).HasDefaultValue(300);
             e.Property(x => x.NextPollAt).HasDefaultValueSql("now()");
+            e.Property(x => x.NotifyOnFailure).HasDefaultValue(false);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 

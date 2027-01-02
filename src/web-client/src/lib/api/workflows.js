@@ -196,6 +196,15 @@ export async function updateWorkflowEnabled(id, enabled) {
 	return body;
 }
 
+/** Patches retryMaxAttempts or notifyOnFailure; saveSettings reads the result back. */
+export async function patchWorkflowSettings(id, change) {
+	await request(`/areas/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(change)
+	});
+}
+
 export async function updateWorkflow(id, name, definition) {
 	const { body, response } = await request(`/areas/${encodeURIComponent(id)}`, {
 		method: 'PATCH',

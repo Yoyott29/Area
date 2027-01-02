@@ -23,6 +23,10 @@ public sealed class OAuthState
 
     public string RedirectUri { get; set; } = "";
 
+    /// <summary>'web' or 'mobile' for a sign-in, so the callback sends the result to the client that started
+    /// it. Null for a service connection, and for a sign-in recorded before the app client existed.</summary>
+    public string? Client { get; set; }
+
     public DateTimeOffset ExpiresAt { get; set; }
 }
 

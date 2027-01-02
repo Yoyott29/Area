@@ -25,6 +25,7 @@ export const developerPages = [
   { title: 'Technical choices', path: '/developer/technical-choices', section: 1 },
 
   { title: 'Roadmap', path: '/developer/roadmap', section: 2 },
+  { title: 'Changes since the plan', path: '/developer/plan-changes', section: 2 },
   { title: 'Sprints', path: '/developer/sprints', section: 2 },
   { title: 'Sprint 1', path: '/developer/sprint-01', section: 2 },
   { title: 'Sprint 2', path: '/developer/sprint-02', section: 2 },
@@ -35,7 +36,11 @@ export const developerPages = [
   { title: 'Decision records', path: '/developer/decisions', section: 3 },
   { title: 'Connectors (ADR 01)', path: '/developer/adr-connectors', section: 3 },
   { title: 'Workflow storage (ADR 02)', path: '/developer/adr-workflow-storage', section: 3 },
-  { title: 'Engine execution (ADR 03)', path: '/developer/adr-engine', section: 3 }
+  { title: 'Engine execution (ADR 03)', path: '/developer/adr-engine', section: 3 },
+  { title: 'Graph execution (ADR 04)', path: '/developer/adr-engine-graph', section: 3 },
+  { title: 'Builder form (ADR 05)', path: '/developer/adr-builder-form', section: 3 },
+  { title: 'Service catalogue (ADR 06)', path: '/developer/adr-catalogue', section: 3 },
+  { title: 'Save-time validation (ADR 07)', path: '/developer/adr-workflow-storage-validation', section: 3 }
 ];
 
 export const allPages = [...userPages, ...developerPages];

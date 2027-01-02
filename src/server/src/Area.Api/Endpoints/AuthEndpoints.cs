@@ -3,6 +3,7 @@ using Area.Abstractions;
 using Area.Api.Auth;
 using Area.Infrastructure;
 using Area.Infrastructure.Entities;
+using Area.Infrastructure.OAuth;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -105,6 +106,18 @@ public static class AuthEndpoints
             .WithDescription(
                 "Returns the account the bearer token belongs to: its id, email and locale. "
                 + "Nothing to send but the token; a token whose account no longer exists answers 401.")
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        // The account and everything under it: the database cascade takes the rest (see the description).
+        app.MapDelete("/me", DeleteMe)
+            .RequireAuthorization()
+            .WithName("DeleteMe")
+            .WithTags("Auth")
+            .WithSummary("Delete the logged-in account, with its automations, its connections and its sessions.")
+            .WithDescription(
+                "Deletes the account the bearer token belongs to, for good: the cascade takes its identities, its encrypted service tokens, its confirmation links, its sessions, and its automations with their run history. "
+                + "A provider that publishes a revocation endpoint is told before the rows go, so a deleted account leaves no usable grant behind; the others keep theirs until it expires. "
+                + "Nothing is sent but the token, and the answer is 204 with an empty body. A token whose account is already gone answers 401, so a second delete is not a success.")
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;
@@ -215,6 +228,27 @@ public static class AuthEndpoints
         var userId = principal.UserId();
         var user = userId is null ? null : await db.Users.FindAsync([userId.Value], cancellationToken);
         return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(ToResponse(user));
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult>> DeleteMe(
+        ClaimsPrincipal principal,
+        [FromServices] AreaDb db,
+        [FromServices] ConnectionRemovals removals,
+        CancellationToken cancellationToken)
+    {
+        // Same rule as GET /me: a token outliving its account is not a success, it is 401.
+        var userId = principal.UserId();
+        var user = userId is null ? null : await db.Users.FindAsync([userId.Value], cancellationToken);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        // The providers are told first: once the cascade has taken user_services, no code can read the tokens back.
+        await removals.RevokeGrantsAsync(user.Id, cancellationToken);
+        db.Users.Remove(user);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<RedirectHttpResult, ContentHttpResult>> Confirm(

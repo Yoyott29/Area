@@ -1,3 +1,5 @@
+using Area.Infrastructure.OAuth;
+using Area.Infrastructure.Runs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +52,16 @@ public static class ServiceCollectionExtensions
         // Built now, not on first use: a missing key stops the start instead of the first OAuth callback.
         services.AddSingleton(TokenProtector.FromConfiguration(configuration));
         services.AddDbContext<AreaDb>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<ApiKeyConnections>();
+        services.AddScoped<RunReadStore>();
+        return services;
+    }
+
+    /// <summary>Says this service is connected with an API key the user pastes: PUT /connections/{serviceId}
+    /// stores it and GET /connections lists the service. Has no effect on an OAuth2 service.</summary>
+    public static IServiceCollection AddApiKeyService(this IServiceCollection services, string serviceId)
+    {
+        services.AddSingleton(new ApiKeyService(serviceId));
         return services;
     }
 

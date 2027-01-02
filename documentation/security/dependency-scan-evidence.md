@@ -104,3 +104,39 @@ replayed against the mobile app: its job has no step that could fail on an advis
 - **Other inputs are not scanned**: the packages of the documentation site (`documentation/AREA`, whose `docs`
   job installs and builds but does not audit), the container base images of `docker-compose.yml` and the
   Dockerfiles, and the versions of the GitHub Actions the workflows use.
+
+## Update 2027-01-01: three scans, and how a finding reaches the team
+
+This section replaces what is said above about the server and the mobile app having no scan.
+
+The CI now reports each component on the run's Summary page (Actions, the CI run, Summary). The `web` job
+runs `npm audit` and fails on high or critical. The `server-scan` job runs
+`dotnet list package --vulnerable --include-transitive` and fails on high or critical, or when the scan does
+not complete; moderate and low are listed only. The `mobile-scan` job runs `osv-scanner` on
+`src/mobile/pubspec.lock` and fails on any advisory; if the scanner could not be installed the job stays
+green with a warning and a summary reading NOT SCANNED, which is not a clean result.
+
+Observed by hand on 2027-01-01, not through a GitHub run. Server: 17 projects, no vulnerable package; a
+throwaway project with `System.Text.Json` 8.0.4 listed one High finding (GHSA-8g4q-xg66-9fp4) while the
+command itself exited 0, which is why the job reads the JSON. Web: 2 moderate (`minimatch`,
+`@isaacs/nonrecursive-glob-match`), none high. Mobile: 75 lock entries, 5 from the Flutter SDK without a
+usable version, 70 hosted packages queried against the OSV database (api.osv.dev), no advisory returned; the
+same query for `dio` 4.0.0 returned a High advisory. `osv-scanner` itself has not been run.
+
+### How a new vulnerability reaches the team
+
+The person who opens a pull request, or pushes to `main` or `dev`, sees the failed check on that pull request
+or commit, and the package and advisory on the run's Summary page. Whether GitHub also sends them an email
+depends on their notification settings. Nobody else is told automatically, so whoever sees a blocking finding
+has to raise it with the team. Moderate and low findings on the server and web do not turn anything red and
+are seen only by someone who opens the Summary.
+
+There is no guaranteed delay. The scans run on pull requests, pushes to `main` or `dev` and manual runs, not
+on a schedule: an advisory published today is seen at the next such run, however long that takes.
+
+### Accepting a finding
+
+An accepted finding is a row in the [finding register](#finding-register) with, in the Decision column, the
+reason it is accepted and the compensating measure that limits the risk in the meantime. The row does not
+silence a scan: an accepted high or critical finding (any finding on mobile) keeps its job red until the
+dependency is fixed or an exclusion is added to the scan, which is a separate, reviewed change.

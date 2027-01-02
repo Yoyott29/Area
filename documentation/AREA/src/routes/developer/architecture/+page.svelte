@@ -15,7 +15,7 @@
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/final-bug-triage-4-reactions.json"
 ><code>explorations/area-format/final-bug-triage-4-reactions.json</code></a>: a workflow with 4 reaction nodes on one path (final defense requirement).<br>
-These two files predate the node renames (<code>github.issue_opened</code> became <code>github.new_issue</code>, <code>discord.send_message</code> became <code>discord.send_webhook_message</code>) and are kept as they are because the engine tests load them as fixtures. The current node names are the ones in <code>GET /about.json</code> and in the examples of this page.</li>
+These two files predate the node renames and are kept as they are because the engine tests load them as fixtures. The current node names are the ones in <code>GET /about.json</code> and in the examples of this page.</li>
 <li><a
   href="https://github.com/Yoyott29/Area/blob/main/explorations/area-format/workflow.schema.json"
 ><code>explorations/area-format/workflow.schema.json</code></a>: JSON Schema of a workflow definition (both examples validate against it).</li>
@@ -157,6 +157,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 </blockquote>
 <p>That is 1 trigger, 1 condition and 3 reaction nodes (2 on the “then” branch, 1 on the “else” branch). It satisfies the MVP requirement “a trigger, at least two reactions, and one condition”.</p>
 <p>The Defense 2 demo runs the same shape with another condition: the issue <strong>title</strong> contains <code>urgent</code> (<code>&#123;&#123;trigger.title&#125;&#125;</code>, <code>contains</code>, <code>urgent</code>). Its step-by-step script is <code>src/mobile/DEMO.md</code>.</p>
+<p>What runs in this tree today is the second shape without the condition: a new issue posts to Discord through a webhook, and an ntfy push follows when the title contains <code>urgent</code>. The Gmail reaction moved after the defence with the sign-in work, which is why the demo needs no OAuth2 connection.</p>
 <h3 id="the-story-in-8-steps">The story in 8 steps</h3>
 <ol>
 <li><strong>Connect services (once).</strong> Only the services that act on a user's account need a connection. For Gmail, the user clicks <em>Connect Gmail</em>; the server answers with the URL of Google's OAuth2 consent page (<code>GET /connections/gmail/start</code>); Google redirects back to our server (<code>GET /connections/callback</code>) with a code; the server exchanges it for an access token and a refresh token (PKCE), <strong>encrypts them</strong> and stores them in <code>user_services</code>. GitHub goes through the same path (<code>GET /connections/github/start</code>, GitHub OAuth App configured with <code>GITHUB_OAUTH_*</code>). The web client starts both from the Services page (the mobile client does not offer the connection yet) and shows <code>GET /connections</code>: for each OAuth2 service, whether it is connected and which credential its nodes use (<code>user_grant</code>, <code>deployment_token</code> or <code>none</code>). The MVP workflow still needs no connection: a user without a GitHub grant reads public repositories with the server's token (<code>GITHUB_TOKEN</code>), ntfy needs no account, and the Discord webhook URL is a parameter of the reaction (<code>webhook_url</code>).</li>
@@ -268,7 +269,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
     subgraph Server[&quot;Application: Area.Api container :8080&quot;]
         direction TB
         EP[&quot;HTTP endpoints&lt;br/&gt;(minimal API, OpenAPI)&quot;]
-        AUTH[&quot;Auth&lt;br/&gt;local accounts, JWT&lt;br/&gt;(OIDC planned)&quot;]
+        AUTH[&quot;Auth&lt;br/&gt;local accounts, JWT&lt;br/&gt;(OIDC sign-in)&quot;]
         OAUTH[&quot;Service connections&lt;br/&gt;OAuth2 + token store&quot;]
         VAL[&quot;Workflow validator&lt;br/&gt;+ template references&quot;]
         REG[&quot;Node registry&lt;br/&gt;(built at startup)&quot;]
@@ -294,7 +295,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
         DCAPI[&quot;Discord webhooks&quot;]
         NTAPI[&quot;ntfy server&quot;]
         GAPI[&quot;Google APIs&lt;br/&gt;(Gmail, Drive, Calendar)&quot;]
-        IDP[&quot;OIDC provider&lt;br/&gt;(Google, planned)&quot;]
+        IDP[&quot;OIDC provider&lt;br/&gt;(Google)&quot;]
     end
 
     WEB -- &quot;REST + JSON&quot; --&gt; EP
@@ -364,7 +365,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <pre class="language-json">{@html `<code class="language-json"><span class="token punctuation">&#123;</span>
   <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"github"</span><span class="token punctuation">,</span> <span class="token property">"auth"</span><span class="token operator">:</span> <span class="token string">"oauth2"</span><span class="token punctuation">,</span>
   <span class="token property">"actions"</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">&#123;</span>
-    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"issue_opened"</span><span class="token punctuation">,</span> <span class="token property">"handler"</span><span class="token operator">:</span> <span class="token string">"GitHubIssueOpened"</span><span class="token punctuation">,</span>
+    <span class="token property">"name"</span><span class="token operator">:</span> <span class="token string">"new_issue"</span><span class="token punctuation">,</span> <span class="token property">"handler"</span><span class="token operator">:</span> <span class="token string">"GitHubNewIssue"</span><span class="token punctuation">,</span>
     <span class="token property">"params"</span><span class="token operator">:</span>  <span class="token punctuation">&#123;</span> <span class="token property">"repository"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"type"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"required"</span><span class="token operator">:</span> <span class="token boolean">true</span> <span class="token punctuation">&#125;</span> <span class="token punctuation">&#125;</span><span class="token punctuation">,</span>
     <span class="token property">"outputs"</span><span class="token operator">:</span> <span class="token punctuation">&#123;</span> <span class="token property">"title"</span><span class="token operator">:</span> <span class="token string">"string"</span><span class="token punctuation">,</span> <span class="token property">"labels"</span><span class="token operator">:</span> <span class="token string">"array&lt;string>"</span> <span class="token punctuation">&#125;</span>
   <span class="token punctuation">&#125;</span><span class="token punctuation">]</span>
@@ -373,14 +374,14 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <h3
   id="option-b-code-first-registry-c-types-are-the-source-of-truth"
 >Option B: code-first registry (C# types are the source of truth)</h3>
-<pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">IssueOpenedParams</span><span class="token punctuation">(</span>
+<pre class="language-csharp">{@html `<code class="language-csharp"><span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">NewIssueParams</span><span class="token punctuation">(</span>
     <span class="token punctuation">[</span><span class="token attribute"><span class="token target keyword">property</span><span class="token punctuation">:</span> <span class="token class-name">Description</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">"Owner of the repository (user or organisation)"</span><span class="token punctuation">)</span></span></span><span class="token punctuation">]</span> <span class="token class-name"><span class="token keyword">string</span></span> Owner<span class="token punctuation">,</span>
     <span class="token punctuation">[</span><span class="token attribute"><span class="token target keyword">property</span><span class="token punctuation">:</span> <span class="token class-name">Description</span><span class="token attribute-arguments"><span class="token punctuation">(</span><span class="token string">"Name of the repository"</span><span class="token punctuation">)</span></span></span><span class="token punctuation">]</span> <span class="token class-name"><span class="token keyword">string</span></span> Repo<span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">IssueOpenedOutput</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">int</span></span> Number<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Title<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Url<span class="token punctuation">,</span>
+<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">record</span> <span class="token class-name">NewIssueOutput</span><span class="token punctuation">(</span><span class="token class-name"><span class="token keyword">int</span></span> Number<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Title<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span></span> Url<span class="token punctuation">,</span>
     <span class="token class-name"><span class="token keyword">string</span></span> Author<span class="token punctuation">,</span> <span class="token class-name"><span class="token keyword">string</span><span class="token punctuation">[</span><span class="token punctuation">]</span></span> Labels<span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">class</span> <span class="token class-name">IssueOpenedTrigger</span> <span class="token punctuation">:</span> <span class="token type-list"><span class="token class-name">Trigger<span class="token punctuation">&lt;</span>IssueOpenedParams<span class="token punctuation">,</span> IssueOpenedOutput<span class="token punctuation">></span></span></span>
+<span class="token keyword">public</span> <span class="token keyword">sealed</span> <span class="token keyword">class</span> <span class="token class-name">NewIssueTrigger</span> <span class="token punctuation">:</span> <span class="token type-list"><span class="token class-name">Trigger<span class="token punctuation">&lt;</span>NewIssueParams<span class="token punctuation">,</span> NewIssueOutput<span class="token punctuation">></span></span></span>
 <span class="token punctuation">&#123;</span>
     <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Type <span class="token operator">=></span> <span class="token string">"github.new_issue"</span><span class="token punctuation">;</span>
     <span class="token keyword">public</span> <span class="token keyword">override</span> <span class="token return-type class-name"><span class="token keyword">string</span></span> Description <span class="token operator">=></span> <span class="token string">"Fires when an issue is opened in a repository."</span><span class="token punctuation">;</span>
@@ -388,7 +389,7 @@ These two files predate the node renames (<code>github.issue_opened</code> becam
 <span class="token punctuation">&#125;</span>
 
 <span class="token comment">// registration, in the connector</span>
-services<span class="token punctuation">.</span><span class="token generic-method"><span class="token function">AddNode</span><span class="token generic class-name"><span class="token punctuation">&lt;</span>IssueOpenedTrigger<span class="token punctuation">></span></span></span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span></code>`}</pre>
+services<span class="token punctuation">.</span><span class="token generic-method"><span class="token function">AddNode</span><span class="token generic class-name"><span class="token punctuation">&lt;</span>NewIssueTrigger<span class="token punctuation">></span></span></span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span></code>`}</pre>
 <p>At startup, DI builds the <code>NodeRegistry</code>. <code>about.json</code>, the parameter JSON Schemas (via .NET’s <code>JsonSchemaExporter</code>) and the list of published keys are <strong>generated</strong> from the registered types.</p>
 <h3
   id="option-c-everything-in-the-database-admin-defined"
@@ -988,7 +989,7 @@ services<span class="token punctuation">.</span><span class="token generic-metho
     <span class="token return-type class-name">Task<span class="token punctuation">&lt;</span>JsonObject<span class="token punctuation">?</span><span class="token punctuation">></span></span> <span class="token function">FindPreviousEffectAsync</span><span class="token punctuation">(</span><span class="token class-name">ReactionContext</span> ctx<span class="token punctuation">,</span> <span class="token class-name">CancellationToken</span> ct<span class="token punctuation">)</span><span class="token punctuation">;</span>
 <span class="token punctuation">&#125;</span></code>`}</pre>
 <ul>
-<li><code>gmail.send_mail</code> (planned, not registered yet) sets <code>Message-ID: &lt;&#123;runId&#125;.&#123;nodeId&#125;@area&gt;</code> and searches <code>rfc822msgid:</code> in Sent before retrying.</li>
+<li><code>gmail.send_email</code> (registered; this check is planned, not written) would set <code>Message-ID: &lt;&#123;runId&#125;.&#123;nodeId&#125;@area&gt;</code> and search <code>rfc822msgid:</code> in Sent before retrying.</li>
 <li><code>github.create_issue</code> (planned, not registered yet) writes <code>&lt;!-- area:&#123;key&#125; --&gt;</code> in the body and searches for it.</li>
 <li><code>discord.send_webhook_message</code> cannot check: on unknown outcome it is dead-lettered, a human decides to replay.</li>
 </ul>
@@ -1371,7 +1372,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 </tr>
 <tr>
 <td>Auth</td>
-<td>Register and login (local, one JWT valid 24 h); confirmation and OIDC not served yet</td>
+<td>Register and login (local, one JWT valid 24 h); e-mail confirmation and OIDC sign-in are served too</td>
 <td>OIDC done, SEC-AUTH (PKCE, rate limits, allow list) on web and mobile</td>
 </tr>
 <tr>
@@ -1477,7 +1478,7 @@ dotnet sln <span class="token punctuation">..</span>/Area.sln <span class="token
 <hr>
 <h2 id="12-open-questions">12. Open questions</h2>
 <ol>
-<li><strong>Discord connection:</strong> paste a webhook URL (simple, one channel per connection) or OAuth2 with the <code>webhook.incoming</code> scope (user picks the channel, counts as OAuth2)? And can a user have several Discord channels / GitHub accounts? Today: one connection per service per user (<code>unique(user_id, service_id)</code>).</li>
+<li><strong>Discord connection:</strong> paste a webhook URL (simple, one channel per connection) or OAuth2 with the <code>webhook.incoming</code> scope (user picks the channel, counts as OAuth2)? And can a user have several Discord channels / GitHub accounts? Today: the unique key is <code>(user_id, service_id, external_account)</code>, so two outside accounts of the same provider can sit under one AREA account, and reconnecting the same login folds onto the existing row.</li>
 <li><strong>Missing value policy:</strong> empty string + warning, and permanent failure only if a required param ends up empty. OK for everyone, including the mobile display of warnings?</li>
 <li><strong>Translations of the catalogue:</strong> client-side keys from node type ids (proposed) or server-side <code>.resx</code> with <code>Accept-Language</code>?</li>
 <li><strong>App sessions:</strong> bearer JWT + refresh token for both clients (proposed), or HttpOnly cookie for the web client (safer against XSS, needs CSRF protection)?</li>

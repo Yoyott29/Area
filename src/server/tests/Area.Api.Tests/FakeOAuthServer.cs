@@ -19,6 +19,7 @@ public sealed class FakeOAuthServer : HttpMessageHandler
     public const string AuthorizeUrl = "https://fake.test/authorize";
     public const string TokenUrl = "https://fake.test/token";
     public const string UserInfoUrl = "https://fake.test/userinfo";
+    public const string RevokeUrl = "https://fake.test/revoke";
     public const string RedirectUri = "http://localhost:8080/connections/callback";
 
     private readonly List<FakeCall> _calls = [];
@@ -35,6 +36,10 @@ public sealed class FakeOAuthServer : HttpMessageHandler
     public Func<FakeCall, Task<HttpResponseMessage>> OnUserInfo { get; set; } = _ => Task.FromResult(
         Json(HttpStatusCode.OK, new { email = "octo@example.com", sub = "42" }));
 
+    /// <summary>The revocation endpoint answers 200 with an empty object, which is what Google does.</summary>
+    public Func<FakeCall, Task<HttpResponseMessage>> OnRevoke { get; set; } = _ => Task.FromResult(
+        Json(HttpStatusCode.OK, new { }));
+
     public IReadOnlyList<FakeCall> Calls
     {
         get
@@ -48,9 +53,12 @@ public sealed class FakeOAuthServer : HttpMessageHandler
 
     public IReadOnlyList<FakeCall> TokenCalls => Calls.Where(c => c.Path == "/token").ToArray();
 
+    public IReadOnlyList<FakeCall> RevokeCalls => Calls.Where(c => c.Path == "/revoke").ToArray();
+
     /// <summary>The provider as the app sees it: endpoints on fake.test, serving the service of the same id.</summary>
-    public static OAuthProvider Provider(string id = "fake", string? userInfo = UserInfoUrl) => new(
-        id, id, AuthorizeUrl, TokenUrl, userInfo, "client-123", "secret-xyz", RedirectUri, "read write",
+    public static OAuthProvider Provider(
+        string id = "fake", string? userInfo = UserInfoUrl, string? revoke = RevokeUrl) => new(
+        id, id, AuthorizeUrl, TokenUrl, userInfo, revoke, "client-123", "secret-xyz", RedirectUri, "read write",
         new Dictionary<string, string>());
 
     public OAuthTokenClient Client() => new(new HttpClient(this));
@@ -82,6 +90,7 @@ public sealed class FakeOAuthServer : HttpMessageHandler
         {
             "/token" => await OnToken(call),
             "/userinfo" => await OnUserInfo(call),
+            "/revoke" => await OnRevoke(call),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
     }

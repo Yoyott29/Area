@@ -11,7 +11,7 @@
 🔴 = <strong>mandatory</strong> for the Defense 2. Without these tasks the MVP is not validated. <em>Bonus</em> tasks are done only once everything else is finished.</p>
 </blockquote>
 <blockquote>
-<p><strong>Changed on 08/12:</strong> the MVP workflow was "new GitHub issue → if label <code>bug</code>: Discord + Gmail, otherwise Discord only". It now uses only services that need no OAuth2 (public GitHub repository, Discord webhook, ntfy), so the Defense 2 no longer depends on OAuth2. Gmail (F10) and OAuth2 (F4) move after the Defense 2. The reasons are part of the plan analysis (<a href="https://github.com/Yoyott29/Area/issues/47" rel="nofollow">#47</a>).</p>
+<p><strong>Changed on 08/12:</strong> the MVP workflow was "new GitHub issue → if label <code>bug</code>: Discord + Gmail, otherwise Discord only". It now uses only services that need no OAuth2 (public GitHub repository, Discord webhook, ntfy), so the Defense 2 no longer depends on OAuth2. Gmail (F10) and OAuth2 (F4) move after the Defense 2. The reasons are part of the plan analysis (<a href="https://github.com/Yoyott29/Area/issues/47" rel="nofollow">#47</a>) and written in <a href="/developer/plan-changes">changes since the plan</a>.</p>
 </blockquote>
 
 <h2 id="what-the-defense-2-asks-for">What the Defense 2 asks for</h2>

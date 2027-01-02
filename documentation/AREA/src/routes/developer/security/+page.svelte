@@ -99,9 +99,9 @@ and the user. A corrupted or empty token is never returned as if it were valid.
 <p>
 The same holds when the key that wrote a blob is gone, for instance after <code>TOKEN_ENCRYPTION_KEY</code> was
 overwritten instead of kept next to a new version 2: those connections cannot be read and the user has to connect
-the service again. Nothing marks them as needing a reconnection today: a run that meets one fails as
-<code>unexpected_error</code>, is retried and then dead-lettered. The evidence note says what was shown and what
-was only read in the code.
+the service again. A run that meets one stops as <code>reconnect_required</code> on its first attempt and the row
+is flagged <code>needs_reconnect</code>, so the Services page asks for it too. The evidence note says what was shown
+and what was only read in the code.
 </p>
 <p>
 What is <em>not</em> detected: a whole blob copied from another row still opens. Only the version byte is

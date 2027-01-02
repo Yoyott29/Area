@@ -6,17 +6,22 @@
 		AuthNetworkError,
 		AuthResponseError,
 		loginWithPassword,
-		registerWithPassword
+		registerWithPassword,
+		resendConfirmation
 	} from '#lib/api/auth.js';
-	import { describeValidationErrors } from '#lib/api/validation-messages.js';
+	import { describeAuthRefusal, describeValidationErrors } from '#lib/api/validation-messages.js';
 	import ProviderLogin from './ProviderLogin.svelte';
 
-	let { mode } = $props();
+	let { mode, confirmed = null } = $props();
 	let email = $state('');
 	let password = $state('');
 	let submitting = $state(false);
 	let errorMessage = $state('');
-	let successMessage = $state('');
+	let registeredEmail = $state('');
+	let resendEmail = $state('');
+	let resending = $state(false);
+	let resendMessage = $state('');
+	let resendError = $state('');
 
 	const isRegister = $derived(mode === 'register');
 
@@ -24,7 +29,6 @@
 		event.preventDefault();
 		submitting = true;
 		errorMessage = '';
-		successMessage = '';
 
 		try {
 			const result = isRegister
@@ -32,109 +36,175 @@
 				: await loginWithPassword(email.trim(), password);
 
 			if (!result.response.ok) {
-				const status = result.response?.status;
-				if (status === 401) {
-					errorMessage = m.auth_invalid_credentials();
-				} else if (status === 409) {
-					errorMessage = m.auth_email_exists();
-				} else if (status === 400) {
-					const details = describeValidationErrors(result.error, (key, values) => m[key](values));
-					errorMessage = details.length ? details.join(' ') : m.auth_invalid_input();
-				} else if (!result.response) {
-					errorMessage = m.auth_network_error();
-				} else {
-					errorMessage = m.auth_server_error({ status });
-				}
+				errorMessage = describeFailure(result);
 				return;
 			}
 
 			if (isRegister) {
-				successMessage = m.auth_register_accepted();
+				registeredEmail = email.trim();
+				password = '';
 			} else {
 				await goto('/');
 			}
 		} catch (error) {
-			if (error instanceof AuthNetworkError) {
-				console.error('Authentication request failed', error);
-				errorMessage = m.auth_network_error();
-			} else if (error instanceof AuthConfigurationError) {
-				console.error('Authentication API URL is not configured', error);
-				errorMessage = m.auth_configuration_error();
-			} else if (error instanceof AuthResponseError) {
-				console.error('Authentication server returned an invalid response', error);
-				errorMessage = m.auth_unexpected_error();
-			} else {
-				console.error('Authentication request failed unexpectedly', error);
-				errorMessage = m.auth_unexpected_error();
-			}
+			errorMessage = describeException(error);
 		} finally {
 			submitting = false;
 		}
 	}
+
+	function describeFailure(result) {
+		const status = result.response.status;
+		const refusal = describeAuthRefusal(result);
+		if (refusal) return m[refusal.key](refusal.values);
+		if (status === 401) return m.auth_invalid_credentials();
+		if (status === 409) return m.auth_email_exists();
+		if (status === 400) {
+			const details = describeValidationErrors(result.error, (key, values) => m[key](values));
+			return details.length ? details.join(' ') : m.auth_invalid_input();
+		}
+		return m.auth_server_error({ status });
+	}
+
+	function describeException(error) {
+		if (error instanceof AuthNetworkError) {
+			console.error('Authentication request failed', error);
+			return m.auth_network_error();
+		}
+		if (error instanceof AuthConfigurationError) {
+			console.error('Authentication API URL is not configured', error);
+			return m.auth_configuration_error();
+		}
+		if (error instanceof AuthResponseError) {
+			console.error('Authentication server returned an invalid response', error);
+		} else {
+			console.error('Authentication request failed unexpectedly', error);
+		}
+		return m.auth_unexpected_error();
+	}
+
+	async function resend(event) {
+		event.preventDefault();
+		const address = registeredEmail || resendEmail.trim();
+		resending = true;
+		resendMessage = '';
+		resendError = '';
+
+		try {
+			const result = await resendConfirmation(address);
+			if (result.response.ok) {
+				resendMessage = m.auth_resend_accepted({ email: address });
+			} else {
+				resendError = describeFailure(result);
+			}
+		} catch (error) {
+			resendError = describeException(error);
+		} finally {
+			resending = false;
+		}
+	}
 </script>
 
-<section class="auth-panel" aria-labelledby="auth-title">
-	<h1 id="auth-title">{isRegister ? m.register_title() : m.login_title()}</h1>
-	{#if isRegister}
-		<p class="notice">{m.auth_password_hint()}</p>
+{#snippet resendOutcome()}
+	{#if resendError}
+		<p class="error" role="alert">{resendError}</p>
 	{/if}
+	<p class="success" role="status">{resendMessage}</p>
+{/snippet}
 
-	<ProviderLogin />
+<section class="auth-panel" aria-labelledby="auth-title">
+	<h1 id="auth-title">
+		{registeredEmail
+			? m.auth_check_mail_title()
+			: isRegister
+				? m.register_title()
+				: m.login_title()}
+	</h1>
 
-	<form method="post" onsubmit={submit}>
-		<label for="auth-email">{m.auth_email_label()}</label>
-		<input
-			id="auth-email"
-			name="email"
-			type="email"
-			autocomplete="email"
-			bind:value={email}
-			required
-			disabled={submitting}
-		/>
-
-		<label for="auth-password">{m.auth_password_label()}</label>
-		<input
-			id="auth-password"
-			name="password"
-			type="password"
-			autocomplete={isRegister ? 'new-password' : 'current-password'}
-			minlength={isRegister ? 8 : undefined}
-			maxlength="128"
-			bind:value={password}
-			required
-			disabled={submitting}
-		/>
-
-		{#if errorMessage}
-			<p class="error" role="alert">{errorMessage}</p>
+	{#if registeredEmail}
+		<p class="notice">{m.auth_check_mail({ email: registeredEmail })}</p>
+		<form method="post" onsubmit={resend}>
+			{@render resendOutcome()}
+			<button type="submit" disabled={resending}>
+				{resending ? m.auth_submitting() : m.auth_resend_submit()}
+			</button>
+		</form>
+		<p class="switch-link"><a href="/login">{m.login_link()}</a></p>
+	{:else}
+		{#if confirmed === true}
+			<p class="success" role="status">{m.auth_confirmed()}</p>
+		{:else if confirmed === false}
+			<p class="notice">{m.auth_confirm_link_invalid()}</p>
+			<form class="resend" method="post" onsubmit={resend}>
+				<label for="resend-email">{m.auth_email_label()}</label>
+				<input
+					id="resend-email"
+					name="email"
+					type="email"
+					autocomplete="email"
+					bind:value={resendEmail}
+					required
+					disabled={resending}
+				/>
+				{@render resendOutcome()}
+				<button type="submit" disabled={resending}>
+					{resending ? m.auth_submitting() : m.auth_resend_submit()}
+				</button>
+			</form>
 		{/if}
 
-		{#if successMessage}
-			<p class="success" role="status" aria-live="polite">{successMessage}</p>
-			<p>
-				<a href={isRegister ? '/login' : '/builder'}>
-					{isRegister ? m.login_link() : m.builder_link()}
-				</a>
-			</p>
-		{/if}
-
-		<button type="submit" disabled={submitting}>
-			{submitting
-				? m.auth_submitting()
-				: isRegister
-					? m.register_submit()
-					: m.login_submit()}
-		</button>
-	</form>
-
-	<p class="switch-link">
 		{#if isRegister}
-			{m.auth_have_account()} <a href="/login">{m.login_link()}</a>
-		{:else}
-			{m.auth_need_account()} <a href="/register">{m.register_link()}</a>
+			<p class="notice">{m.auth_password_hint()}</p>
 		{/if}
-	</p>
+
+		<ProviderLogin />
+
+		<form method="post" onsubmit={submit}>
+			<label for="auth-email">{m.auth_email_label()}</label>
+			<input
+				id="auth-email"
+				name="email"
+				type="email"
+				autocomplete="email"
+				bind:value={email}
+				required
+				disabled={submitting}
+			/>
+
+			<label for="auth-password">{m.auth_password_label()}</label>
+			<input
+				id="auth-password"
+				name="password"
+				type="password"
+				autocomplete={isRegister ? 'new-password' : 'current-password'}
+				minlength={isRegister ? 8 : undefined}
+				maxlength="128"
+				bind:value={password}
+				required
+				disabled={submitting}
+			/>
+
+			{#if errorMessage}
+				<p class="error" role="alert">{errorMessage}</p>
+			{/if}
+
+			<button type="submit" disabled={submitting}>
+				{submitting
+					? m.auth_submitting()
+					: isRegister
+						? m.register_submit()
+						: m.login_submit()}
+			</button>
+		</form>
+
+		<p class="switch-link">
+			{#if isRegister}
+				{m.auth_have_account()} <a href="/login">{m.login_link()}</a>
+			{:else}
+				{m.auth_need_account()} <a href="/register">{m.register_link()}</a>
+			{/if}
+		</p>
+	{/if}
 </section>
 
 <style>
@@ -157,6 +227,10 @@
 	form {
 		display: grid;
 		gap: 0.75rem;
+	}
+
+	.resend {
+		margin-bottom: 2rem;
 	}
 
 	label {

@@ -151,6 +151,22 @@ public sealed class RunWorkerTests
         Assert.True(Assert.Single(_queue.Failures).Decision.DeadLetter);
     }
 
+    [Theory]
+    [InlineData(1, 0, true)]
+    [InlineData(2, 0, false)]
+    [InlineData(2, 1, true)]
+    [InlineData(6, 4, false)]
+    [InlineData(6, 5, true)]
+    public async Task The_attempts_an_automation_chose_replace_the_servers_own_setting(int chosen, int alreadyMade, bool deadLetter)
+    {
+        _queue.Queue(AreaId, Definition, attempts: alreadyMade, retryMaxAttempts: chosen);
+        _poll = (_, _) => Task.FromException<PollResult>(new HttpRequestException("connection reset"));
+
+        await Worker().PassAsync(CancellationToken.None);
+
+        Assert.Equal(deadLetter, Assert.Single(_queue.Failures).Decision.DeadLetter);
+    }
+
     [Fact]
     public async Task A_retryable_failure_waits_the_backoff_and_the_wait_grows_by_the_configured_factor()
     {

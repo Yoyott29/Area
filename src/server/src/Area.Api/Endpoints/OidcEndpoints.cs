@@ -13,9 +13,21 @@ public sealed record LoginProvidersResponse(IReadOnlyList<string> Providers);
 public sealed record LoginTokenRequest(string Code, string State);
 
 /// <summary>
-/// Sign in with an identity provider (OpenID Connect). The web client asks start for the provider URL and
-/// opens it; the provider sends the browser to callback, which finds or creates the user and sends the
-/// browser on to the web client with a one-time code; the web client trades it at token for our JWT.
+/// What GET /auth/oidc/{providerId}/start answers to a signing-in client: the provider page to open, the time
+/// after which that attempt is refused, the client the sign-in was started for, and the address the server
+/// will send that client back to with the one-time code.
+/// </summary>
+public sealed record LoginStartResponse(
+    string AuthorizationUrl,
+    DateTimeOffset ExpiresAt,
+    string Client,
+    string ReturnUrl);
+
+/// <summary>
+/// Sign in with an identity provider (OpenID Connect). The client asks start for the provider URL and opens
+/// it; the provider sends the browser to callback, which finds or creates the user and sends the browser on to
+/// the address configured for that client with a one-time code; the client trades it at token for our JWT.
+/// A web browser sends nothing about itself; the phone app sends client=mobile to be sent back to the app.
 /// </summary>
 public static class OidcEndpoints
 {
@@ -36,21 +48,25 @@ public static class OidcEndpoints
             .WithName("StartLogin")
             .WithSummary("Begin signing in with an identity provider; returns the provider URL to open.")
             .WithDescription(
-                "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. "
+                "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404 with the code login_provider_unknown. "
+                + "A phone app sends client=mobile to be sent back to the app instead of to the web page: the server picks its own configured app address, and answers 409 with the code mobile_login_url_not_configured when it has none. Any other value, or none at all, means the web page; a name that is not web or mobile answers 400 with the code login_client_unknown. "
                 + "The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back. "
+                + "returnUrl is the address this server sends that client back to, read from its configuration: no request chooses it. "
                 + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireRateLimiting(AuthRateLimiting.PolicyName);
 
-        // Opened by the provider's redirect. It always answers with a redirect to the web client: a one-time
-        // code on success, an error code otherwise, both in the fragment so no server logs them.
+        // Opened by the provider's redirect. It always answers with a redirect to the client that started the
+        // sign-in: a one-time code on success, an error code otherwise, both in the fragment so no server logs them.
         oidc.MapGet("/callback", Callback)
             .WithName("CompleteLogin")
-            .WithSummary("Where the provider sends the user back; redirects to the web client with a one-time code.")
+            .WithSummary("Where the provider sends the user back; redirects to the signing-in client with a one-time code.")
             .WithDescription(
                 "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. "
-                + "It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. "
+                + "It redirects the browser to the address configured for the client that started that sign-in (the web page, or the app address of a sign-in started with client=mobile), with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. "
                 + "It answers 400 only when no identity provider is configured on this server. "
                 + "The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.")
             .WithoutBearer()
@@ -75,16 +91,37 @@ public static class OidcEndpoints
     private static Ok<LoginProvidersResponse> Providers([FromServices] LoginProviders? providers) =>
         TypedResults.Ok(new LoginProvidersResponse(providers?.Ids ?? []));
 
-    private static async Task<Results<Ok<AuthorizationStartResponse>, ProblemHttpResult>> Start(
+    private static async Task<Results<Ok<LoginStartResponse>, ProblemHttpResult>> Start(
         string providerId,
+        [FromQuery] string? client,
         [FromServices] LoginFlow flow,
+        [FromServices] LoginProviders providers,
         CancellationToken ct)
     {
-        var started = await flow.StartAsync(providerId, ct);
+        // A request names a client, never an address: only web and mobile are read, and each one is answered
+        // with the address this server has configured for it.
+        var kind = LoginClients.Normalize(client);
+        if (kind is null)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "login_client_unknown",
+                $"Unknown client '{client}': a sign-in is started for {string.Join(" or ", LoginClients.Known)}.");
+        }
+        if (providers.ById(providerId) is null)
+        {
+            return Problem(StatusCodes.Status404NotFound, "login_provider_unknown",
+                $"No identity provider '{providerId}' is configured for sign-in.");
+        }
+        if (providers.CallbackFor(kind) is not { } returnUrl)
+        {
+            return Problem(StatusCodes.Status409Conflict, "mobile_login_url_not_configured",
+                $"This server has no app address to return to: set {LoginProviders.MobileCallbackKey}.");
+        }
+
+        var started = await flow.StartAsync(providerId, kind, ct);
         return started is null
             ? Problem(StatusCodes.Status404NotFound, "login_provider_unknown",
                 $"No identity provider '{providerId}' is configured for sign-in.")
-            : TypedResults.Ok(new AuthorizationStartResponse(started.AuthorizationUrl, started.ExpiresAt));
+            : TypedResults.Ok(new LoginStartResponse(started.AuthorizationUrl, started.ExpiresAt, kind, returnUrl));
     }
 
     private static async Task<Results<RedirectHttpResult, ProblemHttpResult>> Callback(
@@ -96,7 +133,10 @@ public static class OidcEndpoints
         [FromServices] LoginHandoffs handoffs,
         CancellationToken ct)
     {
-        if (providers.WebCallbackUrl is not { } web)
+        // Which client started this sign-in, read from the state row and never from the request. An unknown,
+        // spent or connection state counts as web, so a browser that comes back late still lands on its page.
+        var target = providers.CallbackFor(await flow.ClientOfAsync(state, ct)) ?? providers.WebCallbackUrl;
+        if (target is not { } web)
         {
             return Problem(StatusCodes.Status400BadRequest, "invalid_callback", "No sign-in is configured.");
         }

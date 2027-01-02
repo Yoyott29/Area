@@ -103,7 +103,8 @@ void main() {
       _run('1', 'succeeded', [_trigger]),
       _run('2', 'succeeded', [_trigger, _failedDiscord]),
     ];
-    await tester.tap(find.text('Urgent issues'));
+    await openWorkflow(tester, 'Urgent issues');
+    await tester.tap(find.text('Executions'));
     await tester.pumpAndSettle();
     expect(h.areas.calls, contains('runs a1'));
     expect(find.text('Failed'), findsOneWidget);
@@ -117,7 +118,8 @@ void main() {
 
   Future<Harness> openRuns(WidgetTester tester) async {
     final h = await _open(tester);
-    await tester.tap(find.text('Urgent issues'));
+    await openWorkflow(tester, 'Urgent issues');
+    await tester.tap(find.text('Executions'));
     await tester.pumpAndSettle();
     return h;
   }

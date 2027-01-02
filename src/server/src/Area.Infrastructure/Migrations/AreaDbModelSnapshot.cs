@@ -64,11 +64,21 @@ namespace Area.Infrastructure.Migrations
                         .HasColumnName("next_poll_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("NotifyOnFailure")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("notify_on_failure");
+
                     b.Property<int>("PollIntervalSeconds")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(300)
                         .HasColumnName("poll_interval_seconds");
+
+                    b.Property<int?>("RetryMaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("retry_max_attempts");
 
                     b.Property<JsonElement>("TriggerState")
                         .ValueGeneratedOnAdd()
@@ -104,6 +114,8 @@ namespace Area.Infrastructure.Migrations
                     b.ToTable("areas", null, t =>
                         {
                             t.HasCheckConstraint("areas_poll_interval_seconds_check", "poll_interval_seconds >= 60");
+
+                            t.HasCheckConstraint("areas_retry_max_attempts_check", "retry_max_attempts BETWEEN 1 AND 6");
                         });
                 });
 
@@ -139,6 +151,10 @@ namespace Area.Infrastructure.Migrations
                     b.Property<string>("State")
                         .HasColumnType("text")
                         .HasColumnName("state");
+
+                    b.Property<string>("Client")
+                        .HasColumnType("text")
+                        .HasColumnName("client");
 
                     b.Property<string>("CodeVerifier")
                         .IsRequired()
@@ -250,6 +266,10 @@ namespace Area.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("event_key");
+
+                    b.Property<DateTimeOffset?>("FailureNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failure_notified_at");
 
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone")

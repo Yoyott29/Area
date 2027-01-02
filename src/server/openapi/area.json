@@ -18,7 +18,7 @@
         "type": "object"
       },
       "AreaResponse": {
-        "description": "One automation with its full workflow document. lastRunStatus and lastRunAt describe the most recent\nrun, whatever its status; both are null while the automation has no run.",
+        "description": "One automation with its full workflow document. lastRunStatus and lastRunAt describe the most recent\nrun, whatever its status; both are null while the automation has no run. retryMaxAttempts is absent while\nthe automation follows the server's own retry setting, and notifyOnFailure is absent while it is off.\nhookUrl is the address to show the user: a POST to it starts the automation.",
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -29,6 +29,12 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "hookUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "id": {
             "format": "uuid",
@@ -49,6 +55,19 @@
           },
           "name": {
             "type": "string"
+          },
+          "notifyOnFailure": {
+            "default": false,
+            "type": "boolean"
+          },
+          "retryMaxAttempts": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "updatedAt": {
             "format": "date-time",
@@ -180,7 +199,7 @@
         "type": "object"
       },
       "ConnectionStatusResponse": {
-        "description": "One OAuth2 service and the caller's connection to it. status is connected, needs_reconnect or\nnot_connected. credential names the token the service's nodes run on for this user: user_grant,\ndeployment_token or none.",
+        "description": "One service and the caller's connection to it. status is connected, needs_reconnect or not_connected.\ncredential names what the service's nodes run on for this user: user_grant (an outside sign-in),\napi_key (a stored key), deployment_token or none. externalAccount is null for a stored key. Never\ncarries a token or a key.",
         "properties": {
           "connectable": {
             "type": "boolean"
@@ -211,13 +230,28 @@
         "type": "object"
       },
       "CreateAreaRequest": {
-        "description": "Body of POST /areas: the name of the automation and its workflow document.",
+        "description": "Body of POST /areas: the name of the automation, its workflow document and its settings. retryMaxAttempts is\nthe number of attempts a run gets, from 1 (never retried) to 6, or the server's own setting when absent;\nnotifyOnFailure mails the owner when a run fails, and is false when absent.",
         "properties": {
           "definition": {
             "$ref": "#/components/schemas/JsonElement"
           },
           "name": {
             "type": "string"
+          },
+          "notifyOnFailure": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "retryMaxAttempts": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           }
         },
         "required": [
@@ -331,6 +365,31 @@
         "required": [
           "email",
           "password"
+        ],
+        "type": "object"
+      },
+      "LoginStartResponse": {
+        "description": "What GET /auth/oidc/{providerId}/start answers to a signing-in client: the provider page to open, the time\nafter which that attempt is refused, the client the sign-in was started for, and the address the server\nwill send that client back to with the one-time code.",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "returnUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "expiresAt",
+          "client",
+          "returnUrl"
         ],
         "type": "object"
       },
@@ -481,8 +540,70 @@
         ],
         "type": "object"
       },
+      "RunDay": {
+        "description": "The runs created on one UTC day. total also counts the runs that have not ended; failed counts failed and dead_letter.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "failed": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "succeeded": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "total",
+          "succeeded",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "RunPage": {
+        "description": "One page of runs, newest first. Send nextCursor back as cursor to read the next page; it is null on the last one.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummary"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "RunQueuedResponse": {
-        "description": "The run that was queued, by a manual trigger or by a replay. The answer does not wait for it to execute.",
+        "description": "The run that was queued, by a manual trigger, a replay or an incoming webhook. The answer does not wait for it to execute.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -597,6 +718,88 @@
         ],
         "type": "object"
       },
+      "RunSummary": {
+        "description": "One execution of any of the caller's automations. areaName is the automation's name today; branch is the\nside of the condition that ran, then or else, and null when no condition was evaluated. durationMs goes\nfrom createdAt to finishedAt, so it includes the time spent in the queue and between retries; it is null\nuntil the run ends. errorCode is the code of the error that ended the run or its last failed attempt.",
+        "properties": {
+          "areaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "durationMs": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventKey": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextAttemptAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunStepResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "areaId",
+          "areaName",
+          "status",
+          "branch",
+          "eventKey",
+          "createdAt",
+          "nextAttemptAt",
+          "finishedAt",
+          "durationMs",
+          "errorCode",
+          "steps"
+        ],
+        "type": "object"
+      },
       "ServerInfo": {
         "description": "The server's side of about.json: its clock in Unix seconds, the version of the document's shape and the\ncatalogue of services.",
         "properties": {
@@ -664,6 +867,70 @@
         ],
         "type": "object"
       },
+      "StatsResponse": {
+        "description": "The caller's figures over the last 30 UTC days, today included. totalRuns also counts the runs that have\nnot ended; failedRuns counts failed and dead_letter. successRate is succeededRuns divided by the runs that\nended, from 0 to 1, and null while none has. runsPerDay holds every day, oldest first, even without runs.",
+        "properties": {
+          "failedRuns": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "runsPerDay": {
+            "items": {
+              "$ref": "#/components/schemas/RunDay"
+            },
+            "type": "array"
+          },
+          "succeededRuns": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "successRate": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "totalRuns": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "totalRuns",
+          "succeededRuns",
+          "failedRuns",
+          "successRate",
+          "runsPerDay"
+        ],
+        "type": "object"
+      },
+      "StoreApiKeyRequest": {
+        "description": "Body of PUT /connections/{serviceId}: the API key to store, 1 to 4096 visible ASCII characters. Spaces\naround it are dropped.",
+        "properties": {
+          "apiKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiKey"
+        ],
+        "type": "object"
+      },
       "TokenResponse": {
         "description": "The access token to send as a bearer token on the protected routes, and when it stops working.",
         "properties": {
@@ -682,7 +949,7 @@
         "type": "object"
       },
       "UpdateAreaRequest": {
-        "description": "Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged.",
+        "description": "Body of PATCH /areas/{id}: the fields to change. An absent field is left unchanged. retryMaxAttempts is the\nnumber of attempts a run gets, from 1 (never retried) to 6; notifyOnFailure mails the owner when a run fails.",
         "properties": {
           "definition": {},
           "enabled": {
@@ -694,6 +961,21 @@
           "name": {
             "type": [
               "null",
+              "string"
+            ]
+          },
+          "notifyOnFailure": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "retryMaxAttempts": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
               "string"
             ]
           }
@@ -1783,7 +2065,7 @@
     },
     "/auth/oidc/callback": {
       "get": {
-        "description": "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. It redirects the browser to the web client with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. It answers 400 only when no identity provider is configured on this server. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
+        "description": "Opened by the identity provider's redirect, never called by a client: the provider supplies state, and code or error. It redirects the browser to the address configured for the client that started that sign-in (the web page, or the app address of a sign-in started with client=mobile), with a one-time code and the state in the URL fragment, or with an error code when the sign-in failed. It answers 400 only when no identity provider is configured on this server. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "CompleteLogin",
         "parameters": [
           {
@@ -1824,7 +2106,7 @@
           }
         },
         "security": [],
-        "summary": "Where the provider sends the user back; redirects to the web client with a one-time code.",
+        "summary": "Where the provider sends the user back; redirects to the signing-in client with a one-time code.",
         "tags": [
           "Auth"
         ]
@@ -1921,13 +2203,20 @@
     },
     "/auth/oidc/{providerId}/start": {
       "get": {
-        "description": "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404. The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
+        "description": "Starts a sign-in with the provider named in the path, an id taken from GET /auth/oidc/providers; an unknown id answers 404 with the code login_provider_unknown. A phone app sends client=mobile to be sent back to the app instead of to the web page: the server picks its own configured app address, and answers 409 with the code mobile_login_url_not_configured when it has none. Any other value, or none at all, means the web page; a name that is not web or mobile answers 400 with the code login_client_unknown. The client opens authorizationUrl in the browser before expiresAt, and keeps the state parameter of that URL to check it against the one that comes back. returnUrl is the address this server sends that client back to, read from its configuration: no request chooses it. The sign-in limit applies: ten requests a minute per client address, then 429 with a Retry-After header and the code rate_limited.",
         "operationId": "StartLogin",
         "parameters": [
           {
             "in": "path",
             "name": "providerId",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client",
             "schema": {
               "type": "string"
             }
@@ -1938,11 +2227,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthorizationStartResponse"
+                  "$ref": "#/components/schemas/LoginStartResponse"
                 }
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -1953,6 +2252,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [],
@@ -2068,7 +2377,7 @@
     },
     "/connections": {
       "get": {
-        "description": "Lists every OAuth2 service of the catalogue with the caller's connection status, the connected account, and the credential its nodes would run on. Nothing to send but the bearer token. A service with connectable false has no OAuth2 provider configured on this server, so it cannot be connected.",
+        "description": "Lists every service of the catalogue that is connected by OAuth2 or by an API key, with the caller's connection status, the connected account, and the credential its nodes would run on. Nothing to send but the bearer token. connectable is about the OAuth2 sign-in: false means no provider is configured on this server. A listed service whose auth in GET /about.json is not oauth2 takes a key instead, sent with PUT /connections/{serviceId}. No token and no key is ever returned.",
         "operationId": "ListConnections",
         "responses": {
           "200": {
@@ -2114,7 +2423,7 @@
             "Bearer": []
           }
         ],
-        "summary": "Connection status of every OAuth2 service, and which credential its nodes use.",
+        "summary": "Connection status of every service the user can connect, and which credential its nodes use.",
         "tags": [
           "Connections"
         ]
@@ -2201,6 +2510,128 @@
         },
         "security": [],
         "summary": "Where the provider sends the user back; stores the tokens of the connected account.",
+        "tags": [
+          "Connections"
+        ]
+      }
+    },
+    "/connections/{serviceId}": {
+      "delete": {
+        "description": "Removes the caller's stored account of the service named in the path, so its nodes fall back to the deployment's credential (github) or stop with not_connected (gmail). When the provider publishes a revocation endpoint, as Google does, the grant is revoked there before the row is dropped; a provider without one, like a GitHub OAuth App, keeps a token that stops being used here. The answer is 204 with an empty body, and the connection disappears from GET /connections. A service with no stored connection answers 404 with the code service_not_connected, which is also the answer of a second delete.",
+        "operationId": "DisconnectService",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Disconnect one service: forget its stored account and revoke its grant when the provider can be told.",
+        "tags": [
+          "Connections"
+        ]
+      },
+      "put": {
+        "description": "Connects the caller to the service named in the path with the API key of the body. The key is stored encrypted and never returned; it is not tried against the service. The answer is 204 with an empty body, and GET /connections then says connected with the credential api_key. Storing again replaces the key; DELETE /connections/{serviceId} removes it. An unknown service answers 404 with the code unknown_service, a service that takes no key answers 409 with the code service_takes_no_key, and an unusable key answers 400.",
+        "operationId": "StoreServiceKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "example1": {
+                  "summary": "Une clé d'API",
+                  "value": {
+                    "apiKey": "your-api-key"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StoreApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Store the API key of a service that is connected with one, in place of the previous key.",
         "tags": [
           "Connections"
         ]
@@ -2542,7 +2973,75 @@
         ]
       }
     },
+    "/hooks/{areaId}": {
+      "post": {
+        "description": "Queues a run of the automation named in the path, for a service that calls a URL when something happens. No token: whoever knows the address can call it, so treat it as a secret. GET /areas/{id} returns the full address as hookUrl. The run polls the trigger at once like a manual one, so the reactions run only when it finds a new event; the body sent is ignored. An unknown id answers 404, and a paused automation (enabled false) answers 409 with the code area_paused and queues nothing.",
+        "operationId": "ReceiveHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "areaId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunQueuedResponse"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [],
+        "summary": "Start an automation from another service.",
+        "tags": [
+          "Hooks"
+        ]
+      }
+    },
     "/me": {
+      "delete": {
+        "description": "Deletes the account the bearer token belongs to, for good: the cascade takes its identities, its encrypted service tokens, its confirmation links, its sessions, and its automations with their run history. A provider that publishes a revocation endpoint is told before the rows go, so a deleted account leaves no usable grant behind; the others keep theirs until it expires. Nothing is sent but the token, and the answer is 204 with an empty body. A token whose account is already gone answers 401, so a second delete is not a success.",
+        "operationId": "DeleteMe",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Delete the logged-in account, with its automations, its connections and its sessions.",
+        "tags": [
+          "Auth"
+        ]
+      },
       "get": {
         "description": "Returns the account the bearer token belongs to: its id, email and locale. Nothing to send but the token; a token whose account no longer exists answers 401.",
         "operationId": "GetMe",
@@ -2571,6 +3070,169 @@
           "Auth"
         ]
       }
+    },
+    "/runs": {
+      "get": {
+        "description": "Lists the runs of every automation of the caller with their steps, one page at a time. Reduce the list with areaId and status; an areaId that is unknown or belongs to another user gives an empty page. To read on, repeat the request with the same filters and the nextCursor of the answer as cursor.",
+        "operationId": "ListRuns",
+        "parameters": [
+          {
+            "description": "Only the runs of this automation.",
+            "in": "query",
+            "name": "areaId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs in this status.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "queued",
+                "running",
+                "waiting_retry",
+                "succeeded",
+                "failed",
+                "dead_letter"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many runs to return, from 1 to 50 (default 20). Values outside the range are clamped.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The nextCursor of the previous page. Leave it out to read the first page.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example1": {
+                    "summary": "Un run passé par la branche then, et une page suivante",
+                    "value": {
+                      "items": [
+                        {
+                          "areaId": "c4a9e3d2-18b7-4f60-b5a1-92d7e6f03b18",
+                          "areaName": "Prévenir quand alice ouvre une issue",
+                          "branch": "then",
+                          "createdAt": "2026-12-13T09:10:00+00:00",
+                          "durationMs": 1250,
+                          "errorCode": null,
+                          "eventKey": "poll:2026-12-13T09:10:00.0000000+00:00",
+                          "finishedAt": "2026-12-13T09:10:01.25+00:00",
+                          "id": "5c1d8e47-92b3-4d6a-8f1e-7a2b9c3d4e50",
+                          "nextAttemptAt": null,
+                          "status": "succeeded",
+                          "steps": [
+                            {
+                              "attempts": 1,
+                              "errorCode": null,
+                              "errorMessage": null,
+                              "nodeId": "trigger",
+                              "nodeType": "github.new_issue",
+                              "status": "succeeded"
+                            },
+                            {
+                              "attempts": 1,
+                              "errorCode": null,
+                              "errorMessage": null,
+                              "nodeId": "is_alice",
+                              "nodeType": "core.condition",
+                              "status": "succeeded"
+                            },
+                            {
+                              "attempts": 1,
+                              "errorCode": null,
+                              "errorMessage": null,
+                              "nodeId": "notify_alice",
+                              "nodeType": "ntfy.send_notification",
+                              "status": "succeeded"
+                            }
+                          ]
+                        }
+                      ],
+                      "nextCursor": "639327498000000000_5c1d8e4792b34d6a8f1e7a2b9c3d4e50"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RunPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The executions of all the caller's automations, newest first.",
+        "tags": [
+          "Runs"
+        ]
+      }
+    },
+    "/stats": {
+      "get": {
+        "description": "Returns the runs per day, the success rate and the number of failures over all the caller's automations, for the last 30 UTC days including today. Nothing to send but the bearer token. A run counts on the day it was created, and a deleted automation takes its runs out of the figures.",
+        "operationId": "GetStats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The caller's run figures over the last 30 days.",
+        "tags": [
+          "Runs"
+        ]
+      }
     }
   },
   "tags": [
@@ -2579,6 +3241,12 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Runs"
+    },
+    {
+      "name": "Hooks"
     },
     {
       "name": "Areas"

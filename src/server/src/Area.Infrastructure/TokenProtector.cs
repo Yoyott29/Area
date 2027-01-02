@@ -170,8 +170,10 @@ public sealed class TokenProtector
         }
         catch (CryptographicException exception)
         {
-            throw new InvalidOperationException(
-                $"Cannot decrypt the {kind} token of service '{service.ServiceId}' for user {service.UserId}.",
+            // The fix is known and single: consent again. Say it, so a lost key does not read like a server fault.
+            throw new TokenUnreadableException(
+                $"The {kind} token of service '{service.ServiceId}' for user {service.UserId} cannot be read; "
+                + "connect this service again from the Services page.",
                 exception);
         }
     }
