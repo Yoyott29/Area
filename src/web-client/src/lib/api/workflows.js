@@ -222,6 +222,16 @@ export async function listWorkflowRuns(id, signal) {
 	return body;
 }
 
+export async function triggerWorkflowRun(id) {
+	const { body, response } = await request(`/areas/${encodeURIComponent(id)}/runs`, {
+		method: 'POST'
+	});
+	if (!body || typeof body.id !== 'string' || typeof body.status !== 'string') {
+		throw new WorkflowApiError('invalid_response', { status: response.status });
+	}
+	return body;
+}
+
 export async function replayWorkflowRun(id, runId) {
 	const { body, response } = await request(
 		`/areas/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/replay`,

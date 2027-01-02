@@ -1,7 +1,7 @@
 <script>
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { node, values, fieldPrefix, onchange, errors = {} } = $props();
+	let { node, values, fieldPrefix, onchange, errors = {}, references = [] } = $props();
 
 	const properties = $derived(Object.entries(node?.params?.properties ?? {}));
 	const required = $derived(new Set(node?.params?.required ?? []));
@@ -43,6 +43,14 @@
 		} catch {
 			input.setCustomValidity(m.builder_invalid_json());
 		}
+	}
+
+	function insertReference(name, reference) {
+		const current = values[name];
+		const next = typeof current === 'string'
+			? `${current}${current && !current.endsWith(' ') ? ' ' : ''}${reference}`
+			: reference;
+		onchange(name, next);
 	}
 </script>
 
@@ -127,6 +135,16 @@
 				{#if schema.description}
 					<p id={`${fieldId}-help`} class="field-help">{schema.description}</p>
 				{/if}
+				{#if references.length && schema.type === 'string'}
+					<div class="reference-picker" aria-label={m.builder_data_mapping_label()}>
+						<span>{m.builder_data_mapping_label()}</span>
+						{#each references as reference (reference)}
+							<button type="button" onclick={() => insertReference(name, reference)}>
+								{reference}
+							</button>
+						{/each}
+					</div>
+				{/if}
 				{#if fieldErrors.length}
 					<p id={`${fieldId}-error`} class="field-error">{fieldErrors.join(' ')}</p>
 				{/if}
@@ -202,5 +220,30 @@
 		color: #aab9b1;
 		font-size: 0.9rem;
 		line-height: 1.5;
+	}
+
+	.reference-picker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		color: #aab9b1;
+		font-size: 0.82rem;
+	}
+
+	.reference-picker button {
+		min-height: 2rem;
+		padding: 0.35rem 0.55rem;
+		border: 1px solid #53675e;
+		border-radius: 0.4rem;
+		background: #18211d;
+		color: #ffb17e;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.reference-picker button:focus-visible {
+		outline: 3px solid #ff8a3d;
+		outline-offset: 2px;
 	}
 </style>

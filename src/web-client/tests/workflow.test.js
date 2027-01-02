@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
 	createWorkflowDefinition,
 	defaultNodeParameters,
+	fromDefinition,
 	parameterErrorsFromProblem,
+	toDefinition,
 	validateNodeParameters
 } from '../src/lib/workflows/workflow.js';
 
@@ -103,6 +105,46 @@ test('validates required fields and node schema constraints', () => {
 		{ field: 'repository', rule: 'pattern' }
 	]);
 	assert.deepEqual(validateNodeParameters(node, { minutes: 5, repository: 'area-team/area' }), []);
+});
+
+test('round trips server definitions through the canvas graph for Then and Else branches', () => {
+	const original = createWorkflowDefinition({
+		trigger,
+		triggerParams: { minutes: 5 },
+		includeCondition: true,
+		conditionLeft: '{{trigger.fired_at}}',
+		conditionOperator: 'contains',
+		conditionRight: 'T',
+		reactions,
+		elseReactions: [{ type: 'ntfy.send_notification', params: { message: '{{trigger.title}}' } }]
+	});
+
+	const graph = fromDefinition(original);
+	assert.equal(graph.schemaVersion, 2);
+	assert.equal(graph.nodes.some((node) => node.role === 'trigger'), true);
+	assert.equal(graph.nodes.some((node) => node.role === 'condition'), true);
+
+	const roundTrip = toDefinition(graph);
+	assert.deepEqual(roundTrip.trigger, original.trigger);
+	assert.deepEqual(roundTrip.condition, original.condition);
+	assert.deepEqual(roundTrip.then, original.then);
+	assert.deepEqual(roundTrip.else, original.else);
+});
+
+test('supports four or more reactions in the canvas graph round trip', () => {
+	const original = createWorkflowDefinition({
+		trigger,
+		triggerParams: { minutes: 5 },
+		includeCondition: false,
+		reactions: Array.from({ length: 4 }, (_, index) => ({
+			type: 'discord.send_message',
+			params: { content: `Reaction ${index + 1}` }
+		}))
+	});
+
+	const roundTrip = toDefinition(fromDefinition(original));
+	assert.equal(roundTrip.steps.length, 4);
+	assert.equal(roundTrip.steps[3].params.content, 'Reaction 4');
 });
 
 test('uses catalog defaults for the initial parameter values', () => {

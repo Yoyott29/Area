@@ -66,6 +66,127 @@ export function createWorkflowDefinition({
 	return definition;
 }
 
+export function fromDefinition(definition) {
+	if (!definition || typeof definition !== 'object') {
+		throw new TypeError('Invalid workflow definition');
+	}
+
+	const nodes = [];
+	const edges = [];
+	if (definition.trigger) {
+		nodes.push({
+			id: definition.trigger.id || 'trigger',
+			type: definition.trigger.type,
+			params: { ...(definition.trigger.params ?? {}) },
+			x: 80,
+			y: 80,
+			role: 'trigger'
+		});
+	}
+
+	let previousId = definition.trigger?.id || 'trigger';
+	if (definition.condition) {
+		const conditionId = definition.condition.id || 'condition';
+		nodes.push({
+			id: conditionId,
+			type: definition.condition.type,
+			params: { ...(definition.condition.params ?? {}) },
+			x: 80,
+			y: 220,
+			role: 'condition'
+		});
+		edges.push({ id: `${previousId}-${conditionId}`, source: previousId, target: conditionId });
+		previousId = conditionId;
+	}
+
+	function addBranch(reactions, branch, startX) {
+		let parentId = previousId;
+		for (const [index, reaction] of (reactions ?? []).entries()) {
+			const id = reaction.id || `${branch === 'else' ? 'else_reaction' : 'reaction'}_${index + 1}`;
+			nodes.push({
+				id,
+				type: reaction.type,
+				params: { ...(reaction.params ?? {}) },
+				x: startX + index * 220,
+				y: branch === 'else' ? 420 : 360,
+				role: 'reaction',
+				branch
+			});
+			edges.push({
+				id: `${parentId}-${id}`,
+				source: parentId,
+				target: id,
+				branch
+			});
+			parentId = id;
+		}
+	}
+
+	if (definition.condition) {
+		addBranch(definition.then ?? [], 'then', 80);
+		addBranch(definition.else ?? [], 'else', 80);
+	} else {
+		addBranch(definition.steps ?? [], 'then', 80);
+	}
+
+	return { schemaVersion: 2, nodes, edges };
+}
+
+export function toDefinition(graph) {
+	if (!graph || !Array.isArray(graph.nodes)) {
+		throw new TypeError('Invalid workflow graph');
+	}
+
+	const ordered = (a, b) =>
+		(Number(a.x) - Number(b.x)) || (Number(a.y) - Number(b.y));
+	const trigger = graph.nodes.find((node) => node.role === 'trigger' || node.type?.startsWith?.('timer.') || node.type?.includes?.('.trigger'));
+	const condition = graph.nodes.find((node) => node.role === 'condition' || node.type === 'core.condition');
+	const reactions = graph.nodes
+		.filter((node) => node.role === 'reaction' || (node !== trigger && node !== condition && node.type))
+		.filter((node) => node.id !== trigger?.id && node.id !== condition?.id)
+		.sort(ordered);
+
+	if (!trigger) throw new TypeError('A trigger node is required');
+
+	const definition = {
+		schemaVersion: 1,
+		trigger: {
+			id: trigger.id,
+			type: trigger.type,
+			params: { ...(trigger.params ?? {}) }
+		}
+	};
+
+	if (condition) {
+		definition.steps = [];
+		definition.condition = {
+			id: condition.id,
+			type: 'core.condition',
+			params: { ...(condition.params ?? {}) }
+		};
+		const thenNodes = reactions.filter((node) => node.branch !== 'else');
+		const elseNodes = reactions.filter((node) => node.branch === 'else');
+		definition.then = thenNodes.map((node) => ({
+			id: node.id,
+			type: node.type,
+			params: { ...(node.params ?? {}) }
+		}));
+		definition.else = elseNodes.map((node) => ({
+			id: node.id,
+			type: node.type,
+			params: { ...(node.params ?? {}) }
+		}));
+	} else {
+		definition.steps = reactions.map((node) => ({
+			id: node.id,
+			type: node.type,
+			params: { ...(node.params ?? {}) }
+		}));
+	}
+
+	return definition;
+}
+
 const PARAMETER_ERROR_PATH = /^definition\.(trigger|condition|steps|then|else)(?:\[(\d+)\])?\.params\.([^.[]+)/;
 
 // Turns a 400 body ({ errors, codes } keyed by path) into the parameter each error belongs to.
