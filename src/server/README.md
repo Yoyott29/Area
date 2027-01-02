@@ -74,6 +74,8 @@ from `GET /auth/oidc/providers`; with `docker compose up` that is `google`, once
 in `.env`. With no provider configured, the login page shows the password form only.
 
 1. `GET /auth/oidc/{provider}/start` returns the provider URL (authorization code + PKCE, scope `openid email profile`).
+   A phone app adds `?client=mobile` to be sent back to the app instead of to the web page; the answer carries
+   `client` and `returnUrl`, the address the server will send that client to.
 2. The provider sends the browser to `GET /auth/oidc/callback`. The server reads the identity from the userinfo
    endpoint (`sub`, `email`, `email_verified`) and signs in the user linked to that identity in `user_identities`.
    A first sign-in creates a passwordless account, or joins the password account that has the same email when the
@@ -106,6 +108,21 @@ callback redirects to.
 
 A machine reached over plain `http` by its network address (`http://192.168.1.20:8081`) is refused: serve the web
 client over https, or reach it as `localhost`.
+
+### Which address the phone app returns to
+
+The app has no page on `http`, so it asks for its own sign-in: `GET /auth/oidc/{provider}/start?client=mobile`.
+The server answers with `returnUrl`, the address it has configured under `Area__Mobile__LoginCallbackUrl`
+(`MOBILE_LOGIN_CALLBACK_URL` in `.env`, example `area://login/callback`), records the client with the state, and
+sends that sign-in's callback there with the one-time code in the fragment. The app then calls
+`POST /auth/oidc/token` exactly like the web client.
+
+An empty setting is fine for a stack without the app: nothing changes for the web flow, and a start that asks for
+`client=mobile` answers `409` with `"code": "mobile_login_url_not_configured"`. Set, the value is checked at start
+like a web entry, with one addition: a scheme of its own is accepted when it has a host and no fragment
+(`area://login/callback`), because the one-time code is written into the fragment. An app scheme stays refused for
+a web page, so the web rule is not loosened. `client=desktop`, or any other name, answers `400` with
+`"code": "login_client_unknown"`: a request names a client, it never names an address.
 
 ## Rate limit on sign-in
 

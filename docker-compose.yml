@@ -90,6 +90,10 @@ services:
       # above). Each must be https, or http on localhost / 127.0.0.1, or the server refuses to start. The
       # browser is always sent to the one above: no request chooses.
       Area__Web__LoginCallbackUrls: ${LOGIN_CALLBACK_URLS:-}
+      # The address the phone app returns to when it starts a sign-in with "?client=mobile" (example:
+      # area://login/callback). Empty: the app gets a 409 saying so, and the web flow is untouched. Checked
+      # at start like a web page: https, http on localhost / 127.0.0.1, or an app scheme with a host.
+      Area__Mobile__LoginCallbackUrl: ${MOBILE_LOGIN_CALLBACK_URL:-}
       # Rate limit of the sign-in endpoints (login, register, and the three OpenID Connect steps): requests
       # per window, per client address and per endpoint. Empty: 10 per 60 seconds. A request over the limit
       # gets a 429 with a Retry-After header.
