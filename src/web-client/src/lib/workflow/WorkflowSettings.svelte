@@ -69,7 +69,9 @@
 				type="checkbox"
 				role="switch"
 				checked={settings.retryMaxAttempts > 1}
-				aria-describedby="setting-retry-hint"
+				aria-describedby={settings.retryMaxAttempts === null
+					? 'setting-retry-hint setting-retry-inherited'
+					: 'setting-retry-hint'}
 				aria-disabled={saving}
 				onclick={holdWhileSaving}
 				onchange={(event) =>
@@ -77,6 +79,9 @@
 			/>
 			<label for="setting-retry">{m.wf_settings_retry_label()}</label>
 			<p id="setting-retry-hint">{m.wf_settings_retry_hint({ count: attempts })}</p>
+			{#if settings.retryMaxAttempts === null}
+				<p id="setting-retry-inherited">{m.wf_settings_retry_inherited()}</p>
+			{/if}
 		</div>
 
 		<div class="setting">

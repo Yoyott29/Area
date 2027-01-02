@@ -281,6 +281,7 @@
 	"wf_settings_loading": "Chargement de l’automatisation…",
 	"wf_settings_retry_label": "Réessayer en cas d’échec",
 	"wf_settings_retry_hint": "Activé, une exécution en échec est tentée jusqu’à {count} fois au total.",
+	"wf_settings_retry_inherited": "Cette automatisation suit le réglage de nouvelle tentative du serveur tant que vous ne le changez pas.",
 	"wf_settings_notify_label": "Me prévenir en cas d’échec",
 	"wf_settings_notify_hint": "Envoie une notification quand une exécution échoue.",
 	"wf_settings_unavailable": "Le serveur n’a pas renvoyé les réglages de cette automatisation.",

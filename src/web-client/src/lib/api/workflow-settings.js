@@ -5,18 +5,28 @@ export const MAX_ATTEMPTS = 6;
 // Used when retry is switched on and no earlier count is known. The contract names no default.
 export const DEFAULT_RETRY_ATTEMPTS = 3;
 
-/** The two settings of an area as the API returned it, or null when either is missing or invalid. */
+/**
+ * The two settings of an area as the API returned it, or null when one is present and invalid.
+ * Absence is a value here, because the server says so on the response record: `retryMaxAttempts`
+ * is omitted while the automation follows the server's own retry setting, and `notifyOnFailure` is
+ * omitted while it is off. So an absent count is `null` -- the client does not know it, and the page
+ * says the setting comes from the server -- and an absent flag means off.
+ */
 export function readSettings(area) {
 	const { retryMaxAttempts, notifyOnFailure } = area ?? {};
-	if (
-		!Number.isInteger(retryMaxAttempts) ||
-		retryMaxAttempts < MIN_ATTEMPTS ||
-		retryMaxAttempts > MAX_ATTEMPTS ||
-		typeof notifyOnFailure !== 'boolean'
-	) {
+	if (retryMaxAttempts !== undefined && retryMaxAttempts !== null) {
+		if (
+			!Number.isInteger(retryMaxAttempts) ||
+			retryMaxAttempts < MIN_ATTEMPTS ||
+			retryMaxAttempts > MAX_ATTEMPTS
+		) {
+			return null;
+		}
+	}
+	if (notifyOnFailure !== undefined && typeof notifyOnFailure !== 'boolean') {
 		return null;
 	}
-	return { retryMaxAttempts, notifyOnFailure };
+	return { retryMaxAttempts: retryMaxAttempts ?? null, notifyOnFailure: notifyOnFailure ?? false };
 }
 
 export function readHookUrl(area) {

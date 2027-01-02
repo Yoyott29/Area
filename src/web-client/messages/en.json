@@ -281,6 +281,7 @@
 	"wf_settings_loading": "Loading the automation…",
 	"wf_settings_retry_label": "Retry on failure",
 	"wf_settings_retry_hint": "When on, a failed run is tried up to {count} times in total.",
+	"wf_settings_retry_inherited": "This automation follows the server's own retry setting until you change it.",
 	"wf_settings_notify_label": "Notify me on failure",
 	"wf_settings_notify_hint": "Send a notification when a run fails.",
 	"wf_settings_unavailable": "The server did not return the settings of this automation.",
