@@ -188,6 +188,9 @@ public static class AreaEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // GET /runs and GET /stats: the same runs, across every automation of the user.
+        app.MapRunEndpoints();
+
         // The public address other services call to start an automation.
         app.MapHookEndpoints();
         return app;

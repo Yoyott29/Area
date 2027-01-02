@@ -1,4 +1,5 @@
 using Area.Infrastructure.OAuth;
+using Area.Infrastructure.Runs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(TokenProtector.FromConfiguration(configuration));
         services.AddDbContext<AreaDb>(options => options.UseNpgsql(connectionString));
         services.AddScoped<ApiKeyConnections>();
+        services.AddScoped<RunReadStore>();
         return services;
     }
 

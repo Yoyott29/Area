@@ -90,8 +90,8 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     private static readonly string[] BearerOperations =
     [
         "CreateArea", "DeleteArea", "DeleteMe", "DisconnectService", "GetArea", "GetAreaRun", "GetMe",
-        "ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ReplayAreaRun",
-        "StartConnection", "StoreServiceKey", "TriggerAreaRun", "UpdateArea",
+        "GetStats", "ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ListRuns",
+        "ReplayAreaRun", "StartConnection", "StoreServiceKey", "TriggerAreaRun", "UpdateArea",
     ];
 
     private static readonly string[] PublicOperations =
@@ -101,7 +101,7 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     ];
 
     private static readonly string[] ListOperations =
-        ["ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ListLoginProviders"];
+        ["ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ListLoginProviders", "ListRuns"];
 
     [Fact]
     public async Task Every_operation_has_a_description()
