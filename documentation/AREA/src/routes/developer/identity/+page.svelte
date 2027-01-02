@@ -457,13 +457,13 @@ the same way until the user connects again, which overwrites the row.
 <tbody>
 <tr>
 <td>The user disconnects a service in AREA</td>
-<td><strong>Nothing: there is no such operation.</strong> <code>ConnectionEndpoints</code> maps <code>GET /connections</code>, <code>GET /connections/&lt;serviceId&gt;/start</code> and <code>GET /connections/callback</code>, and no delete; the web client's <code>connections.js</code> has no call for it.</td>
-<td>A connected account cannot be removed from the product. It can only be overwritten by connecting again, or left to turn <code>needs_reconnect</code>. The only way to stop AREA from using it is to revoke AREA at the provider.</td>
+<td><code>DELETE /connections/&lt;serviceId&gt;</code> (<code>ConnectionEndpoints.Disconnect</code>): <code>ConnectionRemovals.DisconnectAsync</code> revokes the grant at the provider when it publishes a revocation endpoint, then deletes the rows of that user and service. 204 on the way out, 404 with <code>service_not_connected</code> when no account is stored, which is also the answer of a second delete.</td>
+<td>The connection disappears from <code>GET /connections</code> as <code>not_connected</code>: its nodes fall back to the deployment's credential (GitHub) or stop with <code>not_connected</code> (Gmail, Notion). A run in flight keeps the token it had read, and a refresh racing the delete writes nothing. The button that calls this belongs to the clients (the Services pages).
 </tr>
 <tr>
 <td>AREA tells the provider the grant is revoked</td>
-<td><strong>Never.</strong> <code>OAuthProvider</code> has no revocation endpoint, and <code>OAuthTokenClient</code> has no call for it.</td>
-<td>Tokens stay valid at the provider until they expire or the user revokes AREA there, whatever happens in AREA.</td>
+<td>On a disconnect and on an account delete, and only where the provider publishes one: <code>OAuthProvider.RevocationEndpoint</code> (Google's documented URL is known, a GitHub OAuth App publishes none) and <code>OAuthTokenClient.RevokeAccessTokenAsync</code>, which posts the access token the RFC 7009 way. Best effort: a provider that does not answer is logged and the row goes anyway.</td>
+<td>A revoked grant stops working at the provider as well as here. Where there is no endpoint, tokens stay valid there until they expire or the user revokes AREA, whatever happens in AREA.</td>
 </tr>
 <tr>
 <td>The user revokes AREA at the provider</td>
@@ -472,8 +472,8 @@ the same way until the user connects again, which overwrites the row.
 </tr>
 <tr>
 <td>The user deletes their AREA account</td>
-<td><strong>Nothing: there is no endpoint that deletes a user</strong> (<code>AuthEndpoints</code> maps <code>register</code>, <code>login</code> and <code>/me</code>; no code calls <code>Remove</code> on <code>db.Users</code>). The only thing in place is the database: <code>users</code> is referenced with <code>ON DELETE CASCADE</code> by <code>user_identities</code>, <code>user_services</code>, <code>oauth_states</code>, <code>areas</code>, <code>refresh_tokens</code> and <code>email_confirmations</code>. A <code>DELETE</code> on a <code>users</code> row, run by hand, removes the rows, including the encrypted tokens.</td>
-<td>No product path to erase a person's data. When a row is deleted by hand, the grants are not revoked at the provider. <code>GET /me</code> answers 401 for a deleted user, but a JWT already issued stays valid until its <code>exp</code> on any route that does not read the user.</td>
+<td><code>DELETE /me</code> (<code>AuthEndpoints.DeleteMe</code>): the grants are revoked first, then <code>db.Users.Remove</code> and the cascade of <code>users</code> takes <code>user_identities</code>, <code>user_services</code>, <code>oauth_states</code>, <code>areas</code> with their <code>runs</code>, <code>run_steps</code> and <code>seen_events</code>, <code>refresh_tokens</code> and <code>email_confirmations</code>. 204, and 401 when the account is already gone.</td>
+<td>A person's data leaves through the product, encrypted tokens included. Every foreign key reaches <code>users</code>, directly or through <code>areas</code>, so nothing is left behind, and the grants are named before the tokens disappear. <code>GET /me</code> answers 401 for a deleted user, but a JWT already issued stays valid until its <code>exp</code> on any route that does not read the user.</td>
 </tr>
 <tr>
 <td>A user deletes one AREA (workflow)</td>
@@ -497,7 +497,7 @@ the same way until the user connects again, which overwrites the row.
 <tr><td><code>active</code></td><td><code>active</code>, new tokens</td><td>A refresh (<code>ConnectionTokens.RefreshAsync</code>) or a new consent</td></tr>
 <tr><td><code>active</code></td><td><code>needs_reconnect</code></td><td><code>ConnectionTokens.NeedsReconnectAsync</code>: <code>invalid_grant</code> at a refresh, or no refresh token when one is due</td></tr>
 <tr><td><code>needs_reconnect</code></td><td><code>active</code></td><td>Only a new consent, which writes the row again (<code>SaveAsync</code> sets <code>Status</code> to <code>active</code>)</td></tr>
-<tr><td>any</td><td>(no row)</td><td>Only a manual delete in the database, or the cascade of a deleted <code>users</code> row</td></tr>
+<tr><td>any</td><td>(no row)</td><td><code>DELETE /connections/&lt;serviceId&gt;</code> (<code>ConnectionRemovals.DisconnectAsync</code>), the cascade of a deleted <code>users</code> row (<code>DELETE /me</code>), or a manual delete in the database</td></tr>
 </tbody>
 </table>
 
@@ -518,9 +518,9 @@ status, the provider subjects in <code>user_identities</code>, the password hash
 a code: the exchange also needs the client secret.
 </li>
 <li>
-<strong>An attacker with the database and the key</strong> (or the process environment) gets every token. A
-stolen token then works at the provider until it expires or the user revokes AREA there; since AREA never
-revokes (section 3.5), deleting the row does not make a copied token useless.
+<strong>An attacker with the database and the key</strong> (or the process environment) gets every token. A stolen token then works at the provider until it expires or the user revokes AREA there; a disconnect
+revokes it where the provider publishes a revocation endpoint and nowhere else (section 3.5), so deleting
+the row alone does not make a copied token useless.
 </li>
 <li>
 <strong>An attacker who can write to the database</strong> cannot read tokens, but ciphertext is not bound to
@@ -537,8 +537,7 @@ repeated here, and the connection and login callbacks have no log test (see
 
 <h2 id="6-what-the-code-does-not-do">6. What the code does not do, in one list</h2>
 <ul>
-<li>No way for a user to disconnect a service, and no revocation at the provider.</li>
-<li>No way for a user to delete their account; only the database cascade exists.</li>
+<li>No revocation where the provider publishes no revocation endpoint: a disconnected GitHub grant stays valid there until it expires.</li>
 <li>No unlinking of an external identity, and no way to add a password to an account created by Google.</li>
 <li>No email confirmation: the table exists, nothing uses it, so a password account's email is never proved.</li>
 <li>No nonce and no ID token validation in the login flow; the identity comes from the userinfo endpoint.</li>

@@ -89,8 +89,9 @@ public class OpenApiContractTests(WebApplicationFactory<Program> factory) : ICla
     // The operations behind RequireAuthorization(), and the ones anyone can call.
     private static readonly string[] BearerOperations =
     [
-        "CreateArea", "DeleteArea", "GetArea", "GetAreaRun", "GetMe", "ListAreaDeadLetters", "ListAreaRuns",
-        "ListAreas", "ListConnections", "ReplayAreaRun", "StartConnection", "TriggerAreaRun", "UpdateArea",
+        "CreateArea", "DeleteArea", "DeleteMe", "DisconnectService", "GetArea", "GetAreaRun", "GetMe",
+        "ListAreaDeadLetters", "ListAreaRuns", "ListAreas", "ListConnections", "ReplayAreaRun",
+        "StartConnection", "StoreServiceKey", "TriggerAreaRun", "UpdateArea",
     ];
 
     private static readonly string[] PublicOperations =
