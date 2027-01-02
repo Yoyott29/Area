@@ -167,8 +167,7 @@ void main() {
     expect(detail.triggerType, 'github.new_issue');
     expect(detail.condition!.comparison, 'greater_than');
     expect(detail.condition!.right, '10');
-    expect(
-        detail.thenActions, ['ntfy.send_notification', 'gmail.send_email']);
+    expect(detail.thenActions, ['ntfy.send_notification', 'gmail.send_email']);
     expect(detail.elseActions, isEmpty);
   });
 

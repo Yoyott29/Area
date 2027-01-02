@@ -12,8 +12,8 @@ enum WorkflowState {
         WorkflowState.active => area.enabled,
         WorkflowState.paused => !area.enabled,
         // The last run ended badly, whether the automation is on or off.
-        WorkflowState.failing => area.lastRunStatus == 'failed' ||
-            area.lastRunStatus == 'dead_letter',
+        WorkflowState.failing =>
+          area.lastRunStatus == 'failed' || area.lastRunStatus == 'dead_letter',
       };
 }
 
